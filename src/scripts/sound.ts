@@ -15,6 +15,10 @@
  *   paper     band-passed noise in short rustles, and soft clicks (Splunk)
  *   hush      almost nothing: one held tone that breathes (the essay)
  *   murmur    noise through three moving vowel-like filters, like a room of voices (workshop)
+ *   melody    the thread's tune: soft plucks through a short echo, one pattern a scene over
+ *             that scene's chord, a little busier at each stop, all of it at the overview
+ *             (whole), and a three-note chime each time the thread reaches a new stop. It
+ *             leads; the pads and textures sit under it (Andrew chose it Nov 29 2026)
  *
  * The page tells the engine which two scenes it is between and how far (mix), from its own
  * scroll loop. Changes go out as setTargetAtTime, so nothing ever jumps, and a mix that has
@@ -27,7 +31,7 @@
  * With reduced motion sound is still offered, but calm: slower changes, no clicks or blips.
  */
 
-export const SCENES = ['paper', 'dojo', 'sales', 'pine', 'splunk', 'essay', 'workshop', 'more'] as const;
+export const SCENES = ['paper', 'dojo', 'sales', 'pine', 'splunk', 'essay', 'workshop', 'more', 'whole'] as const;
 export type Scene = (typeof SCENES)[number];
 
 type Preset = {
@@ -57,11 +61,32 @@ const PRESETS: Record<Scene, Preset> = {
   essay: { chord: [N.E3, N.B3, N.E4], cutoff: 520, pad: 0.25, room: 0.05, shimmer: 0, pulse: 0, paper: 0, hush: 1, murmur: 0 },
   workshop: { chord: [N.G2, N.D3, N.B3], cutoff: 1100, pad: 0.6, room: 0.2, shimmer: 0, pulse: 0, paper: 0, hush: 0, murmur: 1 },
   more: { chord: [N.C3, N.G3, N.E4], cutoff: 1800, pad: 0.6, room: 0.15, shimmer: 0.35, pulse: 0, paper: 0.35, hush: 0, murmur: 0 },
+  // The overview: home (the paper's D) but open and bright, the whole tune over it.
+  whole: { chord: [N.D3, N.A3, N.Fs4], cutoff: 2800, pad: 0.75, room: 0, shimmer: 0.5, pulse: 0, paper: 0, hush: 0, murmur: 0 },
 };
+
+/**
+ * The thread's tune: sixteen eighth notes a bar at 84 beats a minute. A digit is a note of
+ * the scene's chord, two octaves of it (0 to 2 the chord an octave up, 3 to 5 two up); a dot
+ * is a rest. Each stop is a little fuller than the paper; the overview plays every step.
+ */
+const PATTERNS: Record<Scene, string> = {
+  paper: '0.......2.......',
+  dojo: '0...2...1...3...',
+  sales: '0.2.1...3.2.4...',
+  pine: '0...1...0...2...',
+  splunk: '0.1.2.1.3.2.1.2.',
+  essay: '2.......1.......',
+  workshop: '0.2.4.2.1.3.5.3.',
+  more: '0.2.3.4.2.3.5.4.',
+  whole: '0.2.3.4.5.4.3.2.',
+};
+const STEP_S = 60 / 84 / 2;
 const PRESET_LIST = SCENES.map((s) => PRESETS[s]);
 const LAYERS = ['room', 'shimmer', 'pulse', 'paper', 'hush', 'murmur'] as const;
 // Each layer's full level, balanced by ear against the pad so no one texture leads.
-const LAYER_GAIN: Record<(typeof LAYERS)[number], number> = { room: 0.36, shimmer: 0.05, pulse: 0.16, paper: 0.6, hush: 0.16, murmur: 0.9 };
+// Turned down when the melody came in, so the textures sit under it.
+const LAYER_GAIN: Record<(typeof LAYERS)[number], number> = { room: 0.16, shimmer: 0.035, pulse: 0.1, paper: 0.28, hush: 0.12, murmur: 0.3 };
 
 // Master, at full. Rendered offline for 30 s each, every held scene averages between about
 // -37.5 (the paper) and -33 dBFS (Dojo, Pinecone), so neighbours sit within a few dB of
@@ -97,6 +122,11 @@ export class Engine {
   bellEnv: GainNode;
   bellOsc: OscillatorNode;
   tapEnv: GainNode;
+  melodyBus: GainNode;
+  /** The sequencer: the next step's number and when it plays (audio clock), and the scene last heard. */
+  nextStep = 0;
+  stepTime = 0;
+  lastScene = -1;
   calm: boolean;
   /** Last values sent, so a mix that has not moved is not sent again. */
   sent = new Float32Array(16).fill(-1);
@@ -249,6 +279,22 @@ export class Engine {
     this.bellEnv = gain(0, this.master);
     this.bellOsc = osc('sine', 440, this.bellEnv);
 
+    // Melody: soft plucks through a gentle low-pass and a short echo.
+    {
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 2600;
+      lp.Q.value = 0.3;
+      lp.connect(this.master);
+      this.melodyBus = gain(0.55, lp);
+      const delay = ctx.createDelay(1);
+      delay.delayTime.value = STEP_S * 1.5;
+      const feedback = gain(0.3, delay);
+      delay.connect(feedback);
+      delay.connect(gain(0.26, this.master));
+      this.melodyBus.connect(delay);
+    }
+
     this.schedule();
   }
 
@@ -373,6 +419,8 @@ export class Engine {
         g.setTargetAtTime(0.9, now, 0.002);
         g.setTargetAtTime(0, now + 0.006, 0.012);
       }
+      const scene = this.a < 0 ? -1 : this.t < 0.5 ? this.a : this.b;
+      if (scene >= 0) this.sequence(scene);
       const shimmer = this.level('shimmer');
       if (!this.calm && shimmer > 0.2 && Math.random() < 0.1 * shimmer) {
         this.blipOsc.frequency.setValueAtTime(1800 + Math.floor(Math.random() * 6) * 320, now);
@@ -383,6 +431,54 @@ export class Engine {
       }
     };
     step();
+  }
+
+  /** One soft pluck at `when` (audio clock): a triangle with a quiet octave, a quick attack and a long fall. */
+  pluck(f: number, when: number, vel: number) {
+    const ctx = this.ctx;
+    const g = ctx.createGain();
+    g.gain.value = 0;
+    g.connect(this.melodyBus);
+    const o = ctx.createOscillator();
+    o.type = 'triangle';
+    o.frequency.value = f;
+    o.connect(g);
+    const o2 = ctx.createOscillator();
+    o2.type = 'sine';
+    o2.frequency.value = f * 2;
+    const g2 = ctx.createGain();
+    g2.gain.value = 0.22;
+    o2.connect(g2);
+    g2.connect(g);
+    g.gain.setValueAtTime(0, when);
+    g.gain.linearRampToValueAtTime(vel, when + 0.006);
+    g.gain.setTargetAtTime(0, when + 0.012, this.calm ? 0.6 : 0.42);
+    o.start(when);
+    o2.start(when);
+    o.stop(when + 3.5);
+    o2.stop(when + 3.5);
+  }
+
+  /** Plays the scene's pattern a quarter second ahead, and a chime when the thread reaches a new stop. */
+  sequence(scene: number) {
+    const now = this.ctx.currentTime;
+    // Back from silence or a hidden tab: start again on the next step instead of catching up.
+    if (this.stepTime < now) this.stepTime = now + 0.05;
+    const chord = PRESET_LIST[scene].chord;
+    const tones = [chord[0] * 2, chord[1] * 2, chord[2] * 2, chord[0] * 4, chord[1] * 4, chord[2] * 4];
+    if (scene !== this.lastScene) {
+      if (this.lastScene >= 0 && scene > 0) [3, 4, 5].forEach((n, i) => this.pluck(tones[n], this.stepTime + i * 0.09, 0.06));
+      this.lastScene = scene;
+    }
+    const pattern = PATTERNS[SCENES[scene]];
+    while (this.stepTime < now + 0.25) {
+      const i = this.nextStep % 16;
+      const c = pattern[i];
+      // Calm (reduced motion): half the notes, on the beat only.
+      if (c !== '.' && !(this.calm && i % 4 !== 0)) this.pluck(tones[Number(c)], this.stepTime, i === 0 ? 0.13 : 0.1);
+      this.stepTime += STEP_S;
+      this.nextStep++;
+    }
   }
 
   /** A soft note, higher for a bigger value (0 to 100). */

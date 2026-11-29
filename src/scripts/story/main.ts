@@ -627,7 +627,7 @@ export function start() {
       const w = window as unknown as { __story?: unknown; __storyLog?: unknown[] };
       const c = world?.camera.position;
       const m = world?.camera.matrixWorld.elements;
-      w.__story = { lenis, layout, measures: devMeasures };
+      w.__story = { lenis, layout, measures: devMeasures, world };
       w.__storyLog?.push({
         t, y, v: lenis.velocity, now, ground, folded: lastFolded, landed: lastLanded, shade: lastShade, clear: lastClear, measures: devMeasures,
         cam: c ? [+c.x.toFixed(3), +c.y.toFixed(3), +c.z.toFixed(3)] : null,

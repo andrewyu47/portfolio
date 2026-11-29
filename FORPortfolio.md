@@ -32,7 +32,7 @@ Three layers sit on top of each other:
    - **Salesforce:** the camera slides sideways. Docs pages fan out and stream sparks into one small amber "skill" cube.
    - **Pinecone:** it pushes forward to bars rising to 11, 89, 18 and 4, with the large model's bars as glass behind them.
    - **Splunk:** it climbs to 64 scattered pages that snap into a neat grid.
-   - **Workshop:** it drops down over 216 little lights facing one lamp on a small stage.
+   - **Workshop:** a crossroads. Paths branch out from one fork across the floor, and 216 lights come on along them, from the fork outward.
    - **Side projects:** it slides sideways while paper drifts past.
 2. **The page** (`src/pages/index.astro`). The text sections are see-through over the canvas. Each act has a tall "stage" where the title pins in place while its scene plays. Then the reading column scrolls up over the scene, with a dusk shade down the left so it stays readable.
 3. **The glue** (`src/scripts/story/main.ts`). It runs the loading bar, smooth scrolling (Lenis), the fade-ins, and the sideways card rail. The cards rise and tilt as they travel, like paper in a draft. It measures where every section sits and hands that to the world, which turns scroll position into camera position.
@@ -47,7 +47,11 @@ At the end it runs backwards. A sheet with the same dotted path and dot flies in
 
 The scenes used to be separate sets the camera flew between, and the page didn't feel continuous. (An orange dot and dotted line on the opening were an early try at fixing that. They led nowhere, so they're gone.) "The Last Boring Slide", the reference video, flows because one object, the slide and its red line, persists and turns into everything, and because at the end it zooms out to show the whole path.
 
-So one teal thread (`world.ts`, "The thread") now runs through every set: down the Dojo aisle, into the Salesforce skill cube, along the front of the Pinecone bars, under the Splunk grid, under the essay's words, through the workshop crowd and up the lamp post, then out along the side projects. Its head grows with the scroll, reaching each set a little before the camera does, so the camera seems to follow it. A small light marks each set it has passed.
+So one teal thread (`world.ts`, "The thread") now runs through every set: down the Dojo aisle, into the Salesforce skill cube, along the front of the Pinecone bars, under the Splunk grid, under the essay's words, to the fork where the workshop's paths split (a crossroads of lit paths replaced the lamp-and-cone set, which read as phallic), then out along the side projects. Its head grows with the scroll, reaching each set a little before the camera does, so the camera seems to follow it. A small light marks each set it has passed.
+
+Between two sets the head moves with the scroll, but never off the screen or behind the reading column: where the scroll would put it out of view, it takes the nearest point of that stretch that is in view (`headAt()` in `world.ts`). A test walks the whole page and checks it (`tests/navigation.spec.mjs`, "the thread"). Before that it ran on its own clock and could vanish between the Dojo and Salesforce.
+
+The music follows the thread too (`src/scripts/sound.ts`, still off until the speaker is pressed): soft plucks through a short echo, one pattern for each scene over that scene's chord. Each stop is a little busier than the last, the overview plays every step, and a three-note chime marks each new stop. The old pads and room textures stay underneath, turned down.
 
 After the side projects the camera climbs until the whole thread is in view (`overviewStation()` finds the closest spot that fits all of it), the fog thins so every set shows, and "The whole timeline" list is read over that view. Pointing at a stop in the list lights its set below. Then the paper flies back in, and the page ends flat.
 
@@ -69,7 +73,7 @@ For a while there were two layouts: this story, and the same story laid sideways
 
 ## The look, in one breath
 
-One palette, black, teal, white and grey, with a light and a dark mode (the half-moon in the masthead; it follows the system until you choose). In light mode the paper is a white grey (`#F3F5F5`) with near-black ink, and the world is a black teal. The teal (`#0B5F69` on paper, `#7FCFCF` at night) is the one from the earlier lab-manual site, and it marks anything that stands for a person or a result: lit chairs, crowd lights, the key bar, links. The type is Literata everywhere, light and big for titles. Anybody, set wide and small in capitals, is the only other voice, used for labels. Every page (home, /resume, /404, the unlisted /for/ pages) uses `src/styles/story.css`, so it all reads as one system. Colors live only in `src/lib/palettes.ts`. The five themes and the picker that came before (Nov 28 to 29) are in `_archive/2026-11-palettes/`.
+One palette, black, teal, white and grey, with a light and a dark mode (the half-moon in the masthead; it follows the system until you choose). In light mode the paper is a white grey (`#F3F5F4`) with near-black ink, and the world is a black teal. The teal (`#086A55` on paper, `#72D8B8` at night) started from the earlier lab-manual site's and was pushed greener, and it marks anything that stands for a person or a result: lit chairs, crowd lights, the key bar, links. The type is Literata, light and big for titles. Anybody, set wide, is the only other voice: small capitals for labels, and big and heavy for the name on the opening ("Andrew."), which replaced an italic serif on Nov 29 2026. Every page (home, /resume, /404, the unlisted /for/ pages) uses `src/styles/story.css`, so it all reads as one system. Colors live only in `src/lib/palettes.ts`. The five themes and the picker that came before (Nov 28 to 29) are in `_archive/2026-11-palettes/`.
 
 ## How to change things
 

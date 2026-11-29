@@ -18,8 +18,8 @@
  *   essay         a line of words ("the limits of language") drifts apart into fragments,
  *                 and some of it is lost in the fog
  *   splunk        60+ scattered pages snap into order
- *   workshop      a crowd of 216 lights facing one lamp on a small stage; the camera
- *                 cranes down over them toward the lamp
+ *   workshop      a crossroads: paths branch out from one fork across the floor, and 216
+ *                 lights come on along them, from the fork outward
  *   more          pages drift past while the cards travel sideways
  *   return        the paper flies back from the middle distance and fills the screen
  *
@@ -593,55 +593,69 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   splunkPages.frustumCulled = false;
   scene.add(splunkPages);
 
-  // ---------- Workshop: 200+ lights facing one lamp ----------
+  // ---------- Workshop: a crossroads, 200+ lights along the paths ----------
+  // A talk about positioning yourself to make good decisions: from one fork, three ways out
+  // across the floor, each splitting twice more, and the crowd's lights spread along the paths.
+  // They come on from the fork outward. (It replaced a lamp on a post over a crowd, Nov 29 2026.)
   const W = new THREE.Vector3(0, 0, -112);
   const CROWD = 216;
   const crowd = glow(CROWD);
+  /** How far each light is from the fork, 0 to 10 (it comes on in that order). */
   const crowdRow = new Float32Array(CROWD);
+  const fork = new THREE.Vector3(W.x, 0.06, W.z - 1);
+  const paths: { a: THREE.Vector3; b: THREE.Vector3; d0: number }[] = [];
+  {
+    const branch = (from: THREE.Vector3, angle: number, len: number, depth: number, d0: number) => {
+      const to = new THREE.Vector3(from.x + Math.sin(angle) * len, 0.06, from.z - Math.cos(angle) * len);
+      paths.push({ a: from, b: to, d0 });
+      if (depth < 2) for (const side of [-1, 1]) branch(to, angle + side * (0.44 - depth * 0.12), len * 0.8, depth + 1, d0 + len);
+    };
+    for (const a of [-0.62, 0, 0.62]) branch(fork, a, 6, 0, 0);
+  }
+  const pathMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false });
+  const pathMesh = new THREE.Mesh(
+    mergeGeometries(paths.map((p) => new THREE.TubeGeometry(new THREE.LineCurve3(p.a, p.b), 6, 0.03, 5, false)))!,
+    pathMat,
+  );
   {
     const pos = crowd.geometry.getAttribute('position') as THREE.BufferAttribute;
     const size = crowd.geometry.getAttribute('aSize') as THREE.BufferAttribute;
     const r = rng(200);
+    const lens = paths.map((p) => p.a.distanceTo(p.b));
+    const total = lens.reduce((x, l) => x + l, 0);
+    const maxD = Math.max(...paths.map((p, i) => p.d0 + lens[i]));
     let placed = 0;
-    for (let row = 0; placed < CROWD; row++) {
-      const radius = 4 + row * 1.15;
-      const n = Math.min(CROWD - placed, Math.round(radius * 2.1));
-      for (let k = 0; k < n; k++) {
-        const a = -1.1 + (k / Math.max(1, n - 1)) * 2.2 + (r() - 0.5) * 0.04;
-        pos.setXYZ(placed, W.x + Math.sin(a) * radius, W.y + 1.05 + (r() - 0.5) * 0.18 + row * 0.12, W.z - 8 + Math.cos(a) * radius);
-        size.setX(placed, 0.72 + r() * 0.2);
-        crowdRow[placed] = row;
+    paths.forEach((p, i) => {
+      const n = i === paths.length - 1 ? CROWD - placed : Math.round((CROWD * lens[i]) / total);
+      const side = new THREE.Vector3(-(p.b.z - p.a.z), 0, p.b.x - p.a.x).normalize();
+      for (let k = 0; k < n && placed < CROWD; k++) {
+        const t = (k + 0.5) / n;
+        const off = (r() - 0.5) * 0.7;
+        pos.setXYZ(
+          placed,
+          p.a.x + (p.b.x - p.a.x) * t + side.x * off,
+          0.32 + (r() - 0.5) * 0.12,
+          p.a.z + (p.b.z - p.a.z) * t + side.z * off,
+        );
+        size.setX(placed, 0.62 + r() * 0.2);
+        crowdRow[placed] = ((p.d0 + lens[i] * t) / maxD) * 10;
         placed++;
       }
-    }
+    });
   }
+  // A light at the fork, where the thread arrives.
   const lamp = glow(1);
-  (lamp.geometry.getAttribute('position') as THREE.BufferAttribute).setXYZ(0, W.x, W.y + 2.6, W.z - 8);
-  (lamp.geometry.getAttribute('aSize') as THREE.BufferAttribute).setX(0, 3.2);
-  const stage = new THREE.Mesh(new THREE.BoxGeometry(5, 0.4, 2.4), new THREE.MeshLambertMaterial());
-  stage.position.set(W.x, W.y + 0.2, W.z - 9);
+  (lamp.geometry.getAttribute('position') as THREE.BufferAttribute).setXYZ(0, fork.x, fork.y + 0.25, fork.z);
+  (lamp.geometry.getAttribute('aSize') as THREE.BufferAttribute).setX(0, 2.2);
   // The floor fades in only as the camera heads for the workshop; seen from the essay or
   // Splunk it was a dark oval near the horizon.
   const floorMat = new THREE.MeshLambertMaterial({ transparent: true, opacity: 0 });
   const floor = new THREE.Mesh(new THREE.CircleGeometry(30, 48), floorMat);
   floor.rotation.x = -Math.PI / 2;
-  floor.position.set(W.x, W.y, W.z);
-  // The lamp itself: a post, a shade, a soft cone of light, and a warm pool on the floor.
-  const lampAt = new THREE.Vector3(W.x, W.y + 2.6, W.z - 8);
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 2.2, 10), new THREE.MeshLambertMaterial());
-  post.position.set(lampAt.x, W.y + 1.5, lampAt.z - 0.05);
-  const lampShade = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.26, 24, 1, true), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
-  lampShade.position.copy(lampAt).add(new THREE.Vector3(0, 0.1, 0));
-  const beam = new THREE.Mesh(
-    new THREE.ConeGeometry(1.9, 2.4, 48, 1, true),
-    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }),
-  );
-  beam.position.copy(lampAt).add(new THREE.Vector3(0, -1.2, 0));
-  const lampLight = new THREE.PointLight('#ffffff', 0, 34, 1.1);
-  lampLight.position.copy(lampAt);
+  floor.position.set(W.x, W.y, W.z - 8);
   const crowdBase = Float32Array.from((crowd.geometry.getAttribute('position') as THREE.BufferAttribute).array as Float32Array);
   let crowdMoved = false;
-  scene.add(floor, stage, post, lampShade, beam, lampLight, crowd, lamp);
+  scene.add(floor, pathMesh, crowd, lamp);
 
   // ---------- More: pages drifting past ----------
   const M = new THREE.Vector3(0, 4, -160);
@@ -672,8 +686,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
 
   // ---------- The thread: one teal line through every set ----------
   // It starts on the landed paper and runs down the Dojo aisle, into the skill, along the
-  // front of the Pinecone bars, under the Splunk grid, under the essay's words, through the
-  // workshop crowd and up the lamp post, then out along the side projects. Its head grows
+  // front of the Pinecone bars, under the Splunk grid, under the essay's words, to the fork
+  // where the workshop's paths split, then out along the side projects. Its head grows
   // with the scroll, a little ahead of the camera, so the camera seems to follow it from set
   // to set. At the end the camera climbs and the whole thread shows at once, every set a
   // light on it: the timeline, from above (overview).
@@ -696,7 +710,15 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   let focusNode = -1;
   /** Scroll offset to how far along the thread its head is (0 to 1), eased between keys. */
   let headKeys: { y: number; u: number }[] = [];
+  /**
+   * Between two sets the head moves with the camera, not on a clock of its own: how far it has
+   * gone from one set's light to the next is how far the camera's gaze has turned from the one
+   * set to the next, a touch ahead. On its own schedule it could run out of frame while the
+   * camera turned, and seemed to vanish and come back (Andrew, Dojo to Salesforce).
+   */
+  let headLegs: { y0: number; y1: number; from: THREE.Vector3; to: THREE.Vector3; u0: number; u1: number; pts?: THREE.Vector3[] }[] = [];
   const headPos = new THREE.Vector3();
+  const headAim = new THREE.Vector3();
   scene.add(threadMesh, beads, nodes, head);
   const fogBase = fog.density;
 
@@ -730,14 +752,15 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       [V(E.x, E.y - 0.95, E.z + 0.35), 'essay'],
       [V(E.x + 3.4, E.y - 0.95, E.z + 0.35)],
       [V(26, 2.5, -86)],
-      [V(W.x + 2.5, 0.06, W.z + 7)],
-      [V(W.x, 0.06, W.z - 3)],
-      [V(lampAt.x, 0.06, lampAt.z + 0.6)],
-      [V(lampAt.x, lampAt.y - 0.32, lampAt.z + 0.12), 'workshop'],
-      [V(lampAt.x + 1.2, lampAt.y + 3, lampAt.z - 7)],
-      [V(M.x + 6, M.y - 2.4, M.z + 3), 'moreIn'],
-      [V(M.x + 26, M.y - 2.4, M.z + 3)],
-      [V(M.x + 46, M.y - 2.4, M.z + 3), 'more'],
+      [V(W.x + 2.5, 0.06, W.z + 8)],
+      [V(W.x, 0.06, W.z + 3)],
+      [fork.clone(), 'workshop'],
+      [V(W.x, 0.07, W.z - 6)],
+      [V(W.x + 1.6, 0.07, W.z - 10.5)],
+      [V(W.x + 4, 3, W.z - 20)],
+      [V(M.x + 6, M.y - 1.1, M.z + 2), 'moreIn'],
+      [V(M.x + 26, M.y - 1.1, M.z + 2)],
+      [V(M.x + 46, M.y - 1.1, M.z + 2), 'more'],
     ];
     const curve = new THREE.CatmullRomCurve3(
       pts.map((p) => p[0]),
@@ -773,6 +796,31 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
 
   /** How far along the thread its head is at this scroll offset. */
   function headAt(y: number) {
+    for (const g of headLegs) {
+      if (y >= g.y0 && y < g.y1) {
+        // It moves with the scroll, but never off the screen or behind the reading column:
+        // where the scroll would put it out of view, it takes the nearest point of this
+        // stretch of thread that is in view (right of the column on a wide screen).
+        const pts = g.pts!;
+        const n = pts.length;
+        const xMin = mobile || camera.aspect < 1 ? -0.9 : -0.05;
+        const seen = (k: number) => {
+          headAim.copy(pts[k]).project(camera);
+          return headAim.z < 1 && headAim.x > xMin && headAim.x < 0.92 && headAim.y > -0.88 && headAim.y < 0.85;
+        };
+        const want = Math.round(smooth(clamp((y - g.y0) / Math.max(1, g.y1 - g.y0))) * (n - 1));
+        let pick = want;
+        if (!seen(want)) {
+          pick = -1;
+          for (let d = 1; d < n && pick < 0; d++) {
+            if (want - d >= 0 && seen(want - d)) pick = want - d;
+            else if (want + d < n && seen(want + d)) pick = want + d;
+          }
+          if (pick < 0) pick = want;
+        }
+        return lerp(g.u0, g.u1, pick / (n - 1));
+      }
+    }
     const k = headKeys;
     if (!k.length || y <= k[0].y) return 0;
     for (let i = 1; i < k.length; i++) {
@@ -920,9 +968,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     const essayB = station(E, new THREE.Vector3(1.2, 0.1, narrow ? 13.5 : 9.8), 0.5);
     const splA = station(Q, new THREE.Vector3(0, -1.5, narrow ? 21 : 14.5), 0.52);
     const splB = station(Q, new THREE.Vector3(1.6, 0.5, narrow ? 19 : 13), 0.52);
-    const wsA = station(W.clone().add(new THREE.Vector3(0, 1, -4)), new THREE.Vector3(0, 9, narrow ? 26 : 20), 0.3);
-    const wsB = station(W.clone().add(new THREE.Vector3(0, 1.6, -8)), new THREE.Vector3(0, 1.4, narrow ? 12 : 8.5), 0.26);
-    // Leaving the workshop the camera cranes up over the lamp and the stage (wsUp), already
+    const wsA = station(W.clone().add(new THREE.Vector3(0, 0, -6)), new THREE.Vector3(0, 11, narrow ? 26 : 20), 0.3);
+    const wsB = station(W.clone().add(new THREE.Vector3(0, 0, -9)), new THREE.Vector3(0, 7.5, narrow ? 17 : 12.5), 0.26);
+    // Leaving the workshop the camera cranes up over the far ends of the paths (wsUp), already
     // drifting right, then runs on to the right past the drifting pages: one heading the
     // whole way, never a stop and a turn.
     const wsUp = { pos: new THREE.Vector3(W.x + 2, W.y + 7.5, W.z - 5), look: new THREE.Vector3(W.x + 4, W.y + 5, W.z - 28) };
@@ -955,6 +1003,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     // while the act is read.
     const hk: { y: number; u: number }[] = [{ y: foldEnd - vh * 0.3, u: 0 }];
     const nodeOf = (scene: string) => tagged[scene === 'dojo' ? 'dojo' : scene] ?? 0;
+    const legs: typeof headLegs = [];
+    let prevScene = 'dojo';
+    let prevLook = dojoB.look;
     for (const a of layout.acts) {
       const st = stations[a.scene];
       if (!st) continue;
@@ -963,7 +1014,11 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
         arrive = Math.max(prev + vh * 0.5, a.top + vh * 0.25);
         k.push({ y: arrive, st: st[0] });
         approach[a.scene] = [prev, arrive];
+        // From a little before the leaving key: the smoothed camera starts to turn that early.
+        legs.push({ y0: prev - vh * (BLUR / 2 + LEAD), y1: arrive, from: prevLook, to: st[0].look, u0: nodeOf(prevScene), u1: nodeOf(a.scene) });
       }
+      prevScene = a.scene;
+      prevLook = st[1].look;
       const leave = Math.max(arrive + 1, Math.min(a.bottom - vh, a.leave ?? a.bottom - vh));
       k.push({ y: leave, st: st[1] });
       if (a.scene === 'dojo') hk.push({ y: a.stageTop + (a.stageH - vh) * 0.82, u: nodeOf('dojo') });
@@ -980,7 +1035,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       k.push({ y: Math.max(prev + 1, at), st: moreA });
       k.push({ y: Math.max(prev + 2, layout.more.top + layout.more.trip), st: moreB });
       hk.push({ y: Math.max(prev + 1, at), u: tagged.moreIn });
+      legs.push({ y0: prev - vh * (BLUR / 2 + LEAD), y1: Math.max(prev + 1, at), from: prevLook, to: moreA.look, u0: nodeOf(prevScene), u1: tagged.moreIn });
       hk.push({ y: Math.max(prev + 2, layout.more.top + layout.more.trip), u: 1 });
+      legs.push({ y0: Math.max(prev + 1, at), y1: Math.max(prev + 2, layout.more.top + layout.more.trip), from: moreA.look, to: moreB.look, u0: tagged.moreIn, u1: 1 });
     }
     // The overview: past the side projects the camera climbs until the whole thread is in
     // view, then turns slowly over it while the whole timeline is read, and the paper comes
@@ -997,6 +1054,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     }
     k.push({ y: layout.returnTop + layout.returnH - vh, st: last });
     headKeys = hk.sort((a, b) => a.y - b.y);
+    for (const g of legs) g.pts = Array.from({ length: 64 }, (_, i) => threadCurve!.getPointAt(lerp(g.u0, g.u1, i / 63)));
+    headLegs = legs;
     keys = k.sort((a, b) => a.y - b.y);
     for (let i = 1; i < keys.length; i++) keys[i].y = Math.max(keys[i].y, keys[i - 1].y + 1);
     spline();
@@ -1438,13 +1497,13 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     const [wsAway, wsGrow] = flockAt('workshop', y);
     const dWs = camera.position.distanceTo(W);
     const nearWs = dWs < Math.max(80, fogFar) || ov > 0;
-    crowd.visible = lamp.visible = stage.visible = post.visible = lampShade.visible = beam.visible = nearWs;
-    // The floor, the lamp and its beam come up together while the camera heads for the workshop.
+    crowd.visible = lamp.visible = pathMesh.visible = nearWs;
+    // The floor and the paths come up together while the camera heads for the workshop.
     const wsIn = smooth(clamp((approachOf('workshop', y) - 0.05) / 0.8));
     floorMat.opacity = wsIn;
     floor.visible = nearWs && floorMat.opacity > 0.001;
     const wsLight = Math.max(Math.min(nearFade(dWs, 80), wsIn), ov);
-    lampLight.intensity = 0;
+    pathMat.opacity = 0.42 * wsLight;
     if (nearWs) {
       const al = crowd.geometry.getAttribute('aAlpha') as THREE.BufferAttribute;
       for (let i = 0; i < CROWD; i++) {
@@ -1474,8 +1533,6 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       const on = clamp(wsP * 3);
       la.setX(0, (0.6 + 0.4 * on) * wsLight);
       la.needsUpdate = true;
-      lampLight.intensity = (3 + 7 * on) * wsLight;
-      beam.material.opacity = (0.03 + 0.045 * on) * wsLight;
     }
 
     // More: pages drift and turn.
@@ -1651,8 +1708,6 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       m.blending = blend;
       m.uniforms.uDay.value = w.day ? 1 : 0;
     }
-    beam.material.blending = blend;
-    beam.material.color.set(w.beam);
     stars.visible = !w.day;
     glowOf(stars).set(w.star);
     glowOf(seatGlow).set(w.lit);
@@ -1685,11 +1740,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       for (let n = 0; n < 4; n++) gridCols.setXYZ(j++, c.r, c.g, c.b);
     }
     gridCols.needsUpdate = true;
-    (stage.material as THREE.MeshLambertMaterial).color.set(w.stage);
     floorMat.color.set(w.floor);
-    (post.material as THREE.MeshLambertMaterial).color.set(w.post);
-    lampShade.material.color.set(w.lit);
-    lampLight.color.set(w.beam);
+    pathMat.color.set(w.ghost);
     (wordMat.uniforms.uPaper.value as THREE.Color).set(w.page);
     (wordMat.uniforms.uInk.value as THREE.Color).set(w.pageInk);
     dirty = true;
@@ -1781,7 +1833,12 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   }
   canvas.dataset.ratio = String(ratios[0]);
 
-  return { frame, setLayout, setPalette, ground, band, warm, invalidate, degrade, renderer, camera, setPine, pickPine, pineTagAt, focus };
+  /** Where the thread's head is on screen (x and y from -1 to 1), and whether it is drawn: for tests. */
+  const headScreen = () => {
+    const p = headPos.clone().project(camera);
+    return { x: p.x, y: p.y, front: p.z < 1, shown: head.visible };
+  };
+  return { frame, setLayout, setPalette, ground, band, warm, invalidate, degrade, renderer, camera, setPine, pickPine, pineTagAt, focus, headScreen };
 }
 
 export type World = ReturnType<typeof createWorld>;

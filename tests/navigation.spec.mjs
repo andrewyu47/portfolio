@@ -202,6 +202,29 @@ test.describe('the rail', () => {
   });
 });
 
+test.describe('the thread', () => {
+  test('its head stays on screen from the Dojo to the whole timeline', async ({ page }) => {
+    // Reads the world's own numbers, which only the dev server exposes.
+    test.skip(!!process.env.SITE_URL, 'needs the dev server');
+    test.setTimeout(180000);
+    await page.goto('/');
+    await ready(page);
+    await page.waitForTimeout(800);
+    const L = await page.evaluate(() => window.__story.layout);
+    let checked = 0;
+    const off = [];
+    for (let y = L.breakTop + L.breakH; y < L.overview.top; y += L.vh * 0.15) {
+      await page.evaluate((y) => window.__story.lenis.scrollTo(y, { immediate: true, force: true }), y);
+      await page.waitForTimeout(50);
+      const h = await page.evaluate(() => window.__story.world.headScreen());
+      checked++;
+      if (!h.front || Math.abs(h.x) > 1 || Math.abs(h.y) > 1) off.push(Math.round(y));
+    }
+    // A moment at a set's light, while the last of its words is read, may sit just past an edge.
+    expect(off.length, `off screen at ${off.join(', ')}`).toBeLessThanOrEqual(Math.ceil(checked * 0.04));
+  });
+});
+
 test.describe('the whole timeline', () => {
   test('every stop, oldest first, each a link back up to its part', async ({ page }) => {
     await page.goto('/');

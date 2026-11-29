@@ -123,6 +123,16 @@ html.gl.shade .scrim {
   line-height: 0.95;
   letter-spacing: -0.035em;
 }
+/* The name: the site's wide label face, set big and heavy in teal (Andrew chose it over
+   the italic serif on Nov 29 2026). */
+.opening__hello em {
+  font-family: var(--wide);
+  font-style: normal;
+  font-stretch: 125%;
+  font-weight: 620;
+  letter-spacing: -0.02em;
+  font-size: 0.86em;
+}
 .opening__lede {
   margin-top: clamp(28px, 3.4vw, 48px);
   max-width: 21ch;

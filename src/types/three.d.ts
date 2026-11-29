@@ -4,6 +4,8 @@
 declare module 'three' {
   export const CatmullRomCurve3: any;
   export type CatmullRomCurve3 = any;
+  export const LineCurve3: any;
+  export type LineCurve3 = any;
   export const TubeGeometry: any;
   export type TubeGeometry = any;
   export const Box3: any;
