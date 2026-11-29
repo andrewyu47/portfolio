@@ -831,59 +831,119 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   let headLegs: { y0: number; y1: number; from: THREE.Vector3; to: THREE.Vector3; u0: number; u1: number; pts?: THREE.Vector3[] }[] = [];
   const headPos = new THREE.Vector3();
   /**
-   * The thread's tip: a pencil, for an English major, its point on the line and turned each
-   * frame to the way the line runs on screen, so it reads as drawing it (an orb, a mouse
-   * cursor and an arrowhead came first). It keeps one size on screen and is never hidden
-   * behind a set. Drawn on a canvas, so a mode change redraws it in the new teal.
+   * The thread's tip: a fountain pen, for an English major, its nib on the line (a pencil, an
+   * orb, a mouse cursor and an arrowhead came first). It aims at the set it is going to, so on
+   * a branch it points at that set and does not flip when the line turns back (Andrew,
+   * Salesforce). It keeps one size on screen and is never hidden behind a set. Drawn on a
+   * canvas at twice its size for sharp edges, so a mode change redraws it in the new colors.
    */
   const cursorCanvas = document.createElement('canvas');
-  cursorCanvas.width = 256;
-  cursorCanvas.height = 64;
+  cursorCanvas.width = 512;
+  cursorCanvas.height = 128;
   const cursorTex = new THREE.CanvasTexture(cursorCanvas);
   cursorTex.colorSpace = THREE.SRGBColorSpace;
+  cursorTex.anisotropy = 4;
   const cursor = new THREE.Sprite(new THREE.SpriteMaterial({ map: cursorTex, sizeAttenuation: false, depthTest: false, depthWrite: false, transparent: true, fog: false }));
-  // The pencil points right in its image; its point, at the right edge, sits on the thread.
+  // The pen points right in its image; its nib, at the right edge, sits on the thread.
   cursor.center.set(0.985, 0.5);
   let arrowAngle = 0;
   const ahead = new THREE.Vector3();
   const tipNdc = new THREE.Vector3();
+  const aimNdc = new THREE.Vector3();
   cursor.renderOrder = 20;
   cursor.visible = false;
-  function drawCursor(fill: string, edge: string, wood: string, lead: string) {
+  /** The pen, drawn pointing right on a 256 by 64 grid: a teal barrel, steel trim, a nib. */
+  function drawCursor(accent: string, body: string) {
     const g = cursorCanvas.getContext('2d')!;
+    g.setTransform(2, 0, 0, 2, 0, 0);
     g.clearRect(0, 0, 256, 64);
+    const steel = (y0: number, y1: number) => {
+      const m = g.createLinearGradient(0, y0, 0, y1);
+      m.addColorStop(0, '#fbfcfc');
+      m.addColorStop(0.35, '#d3d9dc');
+      m.addColorStop(0.7, '#98a2a7');
+      m.addColorStop(1, '#6b757a');
+      return m;
+    };
+    // Light across a round body: a bright band above the middle, darker toward the bottom.
+    const sheen = (y0: number, y1: number) => {
+      const m = g.createLinearGradient(0, y0, 0, y1);
+      m.addColorStop(0, 'rgba(255,255,255,0.08)');
+      m.addColorStop(0.26, 'rgba(255,255,255,0.40)');
+      m.addColorStop(0.48, 'rgba(255,255,255,0.04)');
+      m.addColorStop(1, 'rgba(0,0,0,0.32)');
+      return m;
+    };
+    const edge = 'rgba(0,0,0,0.38)';
     g.lineJoin = 'round';
-    g.lineWidth = 3;
+    // The barrel, rounded at the end, with a soft shadow so it stands off the scene.
+    const barrel = new Path2D();
+    barrel.roundRect(12, 22, 166, 20, [10, 2, 2, 10]);
+    g.save();
+    g.shadowColor = 'rgba(0,0,0,0.3)';
+    g.shadowBlur = 4;
+    g.fillStyle = body;
+    g.fill(barrel);
+    g.restore();
+    g.fillStyle = sheen(22, 42);
+    g.fill(barrel);
+    g.lineWidth = 1;
     g.strokeStyle = edge;
-    // The end: a ferrule band and a rounded eraser cap.
-    g.fillStyle = edge;
+    g.stroke(barrel);
+    // The grip, tapering to the nib, a shade darker than the barrel.
+    const grip = new Path2D();
+    grip.moveTo(178, 23);
+    grip.lineTo(205, 26);
+    grip.lineTo(205, 38);
+    grip.lineTo(178, 41);
+    grip.closePath();
+    g.fillStyle = body;
+    g.fill(grip);
+    g.fillStyle = 'rgba(0,0,0,0.22)';
+    g.fill(grip);
+    g.fillStyle = sheen(23, 41);
+    g.fill(grip);
+    g.stroke(grip);
+    // The nib: steel shoulders to a point, a slit down the middle and a breather hole.
+    const nib = new Path2D();
+    nib.moveTo(203, 25.5);
+    nib.bezierCurveTo(222, 25.5, 238, 29.5, 252, 32);
+    nib.bezierCurveTo(238, 34.5, 222, 38.5, 203, 38.5);
+    nib.closePath();
+    g.fillStyle = steel(25.5, 38.5);
+    g.fill(nib);
+    g.lineWidth = 0.8;
+    g.strokeStyle = 'rgba(40,46,50,0.6)';
+    g.stroke(nib);
     g.beginPath();
-    g.roundRect(8, 20, 22, 24, 6);
-    g.fill();
-    // The body, in the teal, with a lighter facet down its middle.
-    g.fillStyle = fill;
-    g.beginPath();
-    g.rect(28, 20, 160, 24);
-    g.fill();
+    g.moveTo(226, 32);
+    g.lineTo(251, 32);
+    g.lineWidth = 0.9;
+    g.strokeStyle = 'rgba(30,36,40,0.8)';
     g.stroke();
-    g.fillStyle = 'rgba(255,255,255,0.22)';
-    g.fillRect(30, 27, 156, 6);
-    // The sharpened wood, then the lead to a point at the right edge.
-    g.fillStyle = wood;
     g.beginPath();
-    g.moveTo(188, 20);
-    g.lineTo(234, 30);
-    g.lineTo(234, 34);
-    g.lineTo(188, 44);
-    g.closePath();
+    g.arc(225, 32, 1.7, 0, Math.PI * 2);
+    g.fillStyle = 'rgba(30,36,40,0.85)';
     g.fill();
-    g.stroke();
-    g.fillStyle = lead;
+    // Trim: a steel band where the cap meets the barrel, with a ring of the teal inside it.
+    g.fillStyle = steel(21.5, 42.5);
+    g.fillRect(116, 21.5, 12, 21);
+    g.fillStyle = accent;
+    g.fillRect(119.5, 21.5, 5, 21);
+    g.fillStyle = sheen(21.5, 42.5);
+    g.fillRect(119.5, 21.5, 5, 21);
+    // The clip along the cap, ending in a small ball, and a steel finial at the end.
+    g.fillStyle = steel(17, 23);
     g.beginPath();
-    g.moveTo(222, 27.5);
-    g.lineTo(252, 32);
-    g.lineTo(222, 36.5);
-    g.closePath();
+    g.roundRect(24, 18, 76, 4.5, 2);
+    g.fill();
+    g.beginPath();
+    g.arc(99, 20.2, 2.8, 0, Math.PI * 2);
+    g.fill();
+    g.fillRect(24, 18, 7, 5.5);
+    g.fillStyle = steel(25, 39);
+    g.beginPath();
+    g.roundRect(5, 25, 9, 14, [7, 1, 1, 7]);
     g.fill();
     cursorTex.needsUpdate = true;
   }
@@ -1925,27 +1985,52 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
           }
           needle.rotation.y = needleAngle;
         }
-        // Turn the arrowhead to the way the line runs on screen just ahead of the tip.
+        // Aim the pen at the set it is going to, on screen. Parked on a set (the set is under
+        // the nib) it keeps the way it came in, so it points into the set, not back along the
+        // line that returns from it. Before the first set and after the last it follows the line.
         const step = 0.006;
-        const back = u + step > 1;
-        threadCurve.getPointAt(back ? Math.max(0, u - step) : u + step, ahead);
-        tipNdc.copy(headPos).project(camera);
+        let tgt = -1;
+        for (let i = 1; i < NODE_NAMES.length; i++) {
+          if (nodeU[i] >= u - 0.003) {
+            tgt = i;
+            break;
+          }
+        }
+        const inU = tgt >= 0 ? Math.min(u, nodeU[tgt]) : u;
+        threadCurve.getPointAt(Math.max(0, inU - step), ahead);
+        threadCurve.getPointAt(Math.max(step, inU), tipNdc);
         ahead.project(camera);
-        let dx = (ahead.x - tipNdc.x) * camera.aspect;
-        let dy = ahead.y - tipNdc.y;
-        if (back) {
-          dx = -dx;
-          dy = -dy;
+        tipNdc.project(camera);
+        let dx = (tipNdc.x - ahead.x) * camera.aspect;
+        let dy = tipNdc.y - ahead.y;
+        const inLen = Math.hypot(dx, dy);
+        if (inLen > 1e-6) {
+          dx /= inLen;
+          dy /= inLen;
+        }
+        if (tgt >= 0) {
+          threadCurve.getPointAt(nodeU[tgt], aimNdc);
+          aimNdc.project(camera);
+          tipNdc.copy(headPos).project(camera);
+          const ax = (aimNdc.x - tipNdc.x) * camera.aspect;
+          const ay = aimNdc.y - tipNdc.y;
+          const aLen = Math.hypot(ax, ay);
+          if (aimNdc.z < 1 && tipNdc.z < 1 && aLen > 1e-6) {
+            // Far from the set it points at it; close in, the way in takes over.
+            const k = smooth(clamp(aLen / 0.12));
+            dx = lerp(dx, ax / aLen, k);
+            dy = lerp(dy, ay / aLen, k);
+          }
         }
         if (dx * dx + dy * dy > 1e-10) {
           const want = Math.atan2(dy, dx);
           let d = want - arrowAngle;
           d = Math.atan2(Math.sin(d), Math.cos(d));
-          arrowAngle += d * (1 - Math.exp(-dtH * 12));
+          arrowAngle += d * (1 - Math.exp(-dtH * 8));
           if (Math.abs(d) > 0.002) dirty = true;
         }
         (cursor.material as THREE.SpriteMaterial).rotation = arrowAngle;
-        const cs = (mobile ? 0.06 : 0.042) * lerp(1, 1.2, ov);
+        const cs = (mobile ? 0.068 : 0.05) * lerp(1, 1.2, ov);
         cursor.scale.set(cs * 2.6, cs * 0.65, 1);
       }
     }
@@ -2064,7 +2149,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     glowOf(nodes).set(w.lit);
     glowOf(head).set(w.lamp);
     glowOf(carriers).set(w.lit);
-    drawCursor(w.lit, next.css.onDusk, w.page, next.css.dusk);
+    drawCursor(next.css.onDusk, w.lit);
 
     paperColor.set(next.css.paper);
     (sheetMat.uniforms.uPaper.value as THREE.Color).copy(paperColor);
@@ -2183,7 +2268,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   /** Where the thread's head is on screen (x and y from -1 to 1), and whether it is drawn: for tests. */
   const headScreen = () => {
     const p = headPos.clone().project(camera);
-    return { x: p.x, y: p.y, front: p.z < 1, shown: cursor.visible };
+    return { x: p.x, y: p.y, front: p.z < 1, shown: cursor.visible, angle: arrowAngle };
   };
   /** Where the carriers are on screen (tests): how many are lit and in view. */
   const carryScreen = () => {
