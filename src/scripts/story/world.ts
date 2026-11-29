@@ -1783,7 +1783,10 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       threadMesh.visible = segs > 0;
       beads.visible = nodes.visible = grown;
       head.visible = false;
-      cursor.visible = grown;
+      // The pencil fades as the camera rises, so the reveal is just the tree.
+      const penFade = 1 - smooth(clamp(ov * 1.6));
+      (cursor.material as THREE.SpriteMaterial).opacity = penFade;
+      cursor.visible = grown && penFade > 0.01;
       if (grown) {
         const ba = beads.geometry.getAttribute('aAlpha') as THREE.BufferAttribute;
         const bs = beads.geometry.getAttribute('aSize') as THREE.BufferAttribute;
