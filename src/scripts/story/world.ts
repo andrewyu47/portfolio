@@ -19,7 +19,7 @@
  *                 and some of it is lost in the fog
  *   splunk        60+ scattered pages snap into order
  *   workshop      a compass rose drawn in light on the floor, turning with the scroll, 216
- *                 lights in rings around it, and a needle that points at the pencil
+ *                 lights in rings around it, and the pen itself becomes its needle
  *   more          pages drift past while the cards travel sideways
  *   return        the paper flies back from the middle distance and fills the screen
  *
@@ -629,8 +629,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   // ---------- Workshop: a compass, 200+ lights in rings around it ----------
   // A talk about positioning yourself to make good decisions: a compass rose drawn in light on
   // the floor, the crowd's lights in rings around it (they come on ring by ring, from the
-  // inside), and a needle at the pivot that points at the pencil as it comes, rests on it,
-  // and follows it out. The rose turns slowly with the scroll. (A lamp over a crowd came first, then a crossroads; Andrew chose the compass.)
+  // inside). The pen that draws the thread becomes the needle: on the pivot it grows to the
+  // rose's size and swings, overshoots and settles toward the last branch (Andrew; a needle
+  // of its own came first). The rose turns slowly with the scroll. (A lamp over a crowd came first, then a crossroads; Andrew chose the compass.)
   // It stands at the top of the trunk.
   const W = at(T_TOP).add(new THREE.Vector3(0, 0, 1));
   const CROWD = 216;
@@ -670,19 +671,6 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     m.position.set(fork.x, 0.06, fork.z);
     return m;
   })();
-  // The needle: a flat diamond on the pivot, its north half in the teal, its south half paper.
-  const needleN = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
-  const needleS = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
-  const tri = (pts: number[]) => {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts), 3));
-    return g;
-  };
-  const NL = ROSE * 0.85;
-  const NW = ROSE * 0.11;
-  const needle = new THREE.Group();
-  needle.add(new THREE.Mesh(tri([0, 0, -NL, NW, 0, 0, -NW, 0, 0]), needleN), new THREE.Mesh(tri([0, 0, NL, -NW, 0, 0, NW, 0, 0]), needleS));
-  needle.position.set(fork.x, 0.14, fork.z);
   {
     const pos = crowd.geometry.getAttribute('position') as THREE.BufferAttribute;
     const size = crowd.geometry.getAttribute('aSize') as THREE.BufferAttribute;
@@ -703,12 +691,13 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       }
     });
   }
-  // Settles pointing out along the twig the side projects travel.
+  // The needle settles pointing out along the twig the side projects travel.
   const toTwig = at(T_TWIG).sub(at(T_TOP)).normalize();
-  const NEEDLE_TO = Math.atan2(-toTwig.x, -toTwig.z);
-  /** The needle's heading, eased toward the pencil (see the thread, below). */
-  let needleAngle = NEEDLE_TO;
-  const needleTo = new THREE.Vector3();
+  /** The pen's half-length as the needle, and its swing (radians per second). */
+  const NL = ROSE * 0.85;
+  let penSpin = 0;
+  const needleA = new THREE.Vector3();
+  const needleB = new THREE.Vector3();
   // A light at the pivot (kept off: the pencil arriving there is enough).
   const lamp = glow(1);
   (lamp.geometry.getAttribute('position') as THREE.BufferAttribute).setXYZ(0, fork.x, fork.y + 0.25, fork.z);
@@ -722,13 +711,12 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   const crowdBase = Float32Array.from((crowd.geometry.getAttribute('position') as THREE.BufferAttribute).array as Float32Array);
   let crowdMoved = false;
   // The floor is see-through, and these lights write no depth, so left to the renderer's
-  // distance sort the floor could paint over them: it goes down first, then the rose, the
-  // needle and the lights.
+  // distance sort the floor could paint over them: it goes down first, then the rose and the
+  // lights.
   floor.renderOrder = -1;
   roseMesh.renderOrder = 1;
-  needle.renderOrder = 2;
   crowd.renderOrder = 3;
-  scene.add(floor, roseMesh, needle, crowd, lamp);
+  scene.add(floor, roseMesh, crowd, lamp);
 
   // ---------- More: pages drifting past ----------
   // The side projects travel out the last branch, from the top to the right and a little
@@ -1857,7 +1845,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     const [wsAway, wsGrow] = flockAt('workshop', y);
     const dWs = camera.position.distanceTo(W);
     const nearWs = dWs < Math.max(80, fogFar) || ov > 0;
-    crowd.visible = roseMesh.visible = needle.visible = nearWs;
+    crowd.visible = roseMesh.visible = nearWs;
     // No light at the fork: the cursor arriving there is enough.
     lamp.visible = false;
     // The floor and the rose come up together while the camera heads for the workshop.
@@ -1866,8 +1854,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     floor.visible = nearWs && floorMat.opacity > 0.001;
     const wsLight = Math.max(Math.min(nearFade(dWs, 80), wsIn), ov);
     roseMat.opacity = 0.5 * wsLight;
-    needleN.opacity = needleS.opacity = 0.95 * wsLight;
-    // The rose turns slowly with the scroll; the needle follows the pencil (with the thread, below).
+    // The rose turns slowly with the scroll; the pen is its needle (with the thread, below).
     roseMesh.rotation.y = (y / L.vh) * 0.35;
     if (nearWs) {
       const al = crowd.geometry.getAttribute('aAlpha') as THREE.BufferAttribute;
@@ -2008,24 +1995,6 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
         na.needsUpdate = ns.needsUpdate = true;
         threadCurve.getPointAt(Math.min(1, u), headPos);
         cursor.position.copy(headPos);
-        // The compass needle points at the pencil: toward it as it comes, along the line it
-        // draws while it stands on the pivot, and after it as it leaves along the last branch.
-        if (needle.visible) {
-          needleTo.copy(headPos).sub(fork);
-          needleTo.y = 0;
-          if (needleTo.lengthSq() < 0.8) {
-            threadCurve.getTangentAt(Math.min(0.999, u), needleTo);
-            needleTo.y = 0;
-          }
-          if (needleTo.lengthSq() > 1e-6) {
-            const want = Math.atan2(-needleTo.x, -needleTo.z);
-            let dn = want - needleAngle;
-            dn = Math.atan2(Math.sin(dn), Math.cos(dn));
-            needleAngle += dn * (1 - Math.exp(-dtH * 6));
-            if (Math.abs(dn) > 0.002) dirty = true;
-          }
-          needle.rotation.y = needleAngle;
-        }
         // Aim the pen at the set it is going to, on screen. Parked on a set (the set is under
         // the nib) it keeps the way it came in, so it points into the set, not back along the
         // line that returns from it. Before the first set and after the last it follows the line.
@@ -2063,16 +2032,46 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
             dy = lerp(dy, ay / aLen, k);
           }
         }
+        // On the compass the pen is the needle: its middle on the pivot, as long as the rose,
+        // pointing out along the last branch. It comes in on its nib and grows into place.
+        const wsU = nodeU[NODE_NAMES.indexOf('workshop')];
+        const onRose = smooth(clamp(1 - Math.abs(u - wsU) / 0.01));
+        let needleLen = 0;
+        if (onRose > 0) {
+          needleA.copy(fork).addScaledVector(toTwig, -NL).project(camera);
+          needleB.copy(fork).addScaledVector(toTwig, NL).project(camera);
+          const nx = (needleB.x - needleA.x) * camera.aspect;
+          const ny = needleB.y - needleA.y;
+          needleLen = Math.hypot(nx, ny);
+          if (needleA.z < 1 && needleB.z < 1 && needleLen > 1e-6) {
+            dx = lerp(dx, nx / needleLen, onRose);
+            dy = lerp(dy, ny / needleLen, onRose);
+          } else needleLen = 0;
+        }
         if (dx * dx + dy * dy > 1e-10) {
           const want = Math.atan2(dy, dx);
           let d = want - arrowAngle;
           d = Math.atan2(Math.sin(d), Math.cos(d));
-          arrowAngle += d * (1 - Math.exp(-dtH * 8));
+          if (onRose > 0.5) {
+            // A needle finding north: a spring, so it swings past and settles.
+            penSpin += (d * 55 - penSpin * 6) * dtH;
+            arrowAngle += penSpin * dtH;
+            if (Math.abs(penSpin) > 0.01) dirty = true;
+          } else {
+            penSpin = 0;
+            arrowAngle += d * (1 - Math.exp(-dtH * 8));
+          }
           if (Math.abs(d) > 0.002) dirty = true;
         }
         (cursor.material as THREE.SpriteMaterial).rotation = arrowAngle;
         const cs = (mobile ? 0.068 : 0.05) * lerp(1, 1.2, ov);
-        cursor.scale.set(cs * 2.6, cs * 0.65, 1);
+        // A non-attenuated sprite's width w covers w * P11 of the screen (in height units);
+        // the drawn pen spans 0.965 of its image.
+        const needleW = needleLen / (camera.projectionMatrix.elements[5] * 0.965);
+        const sw = needleLen > 0 ? lerp(cs * 2.6, needleW, onRose) : cs * 2.6;
+        cursor.scale.set(sw, sw / 4, 1);
+        // Its nib on the thread, or its middle on the pivot.
+        cursor.center.set(lerp(0.985, 0.502, needleLen > 0 ? onRose : 0), 0.5);
       }
     }
 
@@ -2213,8 +2212,6 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     gridCols.needsUpdate = true;
     floorMat.color.set(w.floor);
     roseMat.color.set(w.ghost);
-    needleN.color.set(w.lit);
-    needleS.color.set(w.page);
     (wordMat.uniforms.uPaper.value as THREE.Color).set(w.page);
     (wordMat.uniforms.uInk.value as THREE.Color).set(w.pageInk);
     dirty = true;
