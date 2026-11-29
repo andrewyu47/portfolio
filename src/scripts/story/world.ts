@@ -13,6 +13,8 @@
  *   dojo          103 seats rise from the paper; about 70 of them light up
  *   sales         docs pages stream into one small skill
  *   pine          bars rise to 11, 89, 18 and 4 (small model), the large model as ghosts behind
+ *   essay         a line of words ("the limits of language") drifts apart into fragments,
+ *                 and some of it is lost in the fog
  *   splunk        60+ scattered pages snap into order
  *   workshop      a crowd of 216 lights facing one lamp on a small stage; the camera
  *                 cranes down over them toward the lamp
@@ -26,10 +28,14 @@
  * The page hands over its layout (scroll offsets of each part) with setLayout(), then calls
  * frame(scrollY, seconds) every animation frame. frame() returns false when nothing needed
  * drawing (the screen is all paper), so the caller can idle.
+ *
+ * Colors come from the theme the page is showing (src/lib/palettes.ts). setPalette() recolors
+ * everything in place, changing only colors and uniforms, never geometry or shaders.
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { currentVariant, type Variant } from '../../lib/palettes';
 
 export type ActLayout = { scene: string; top: number; bottom: number; stageTop: number; stageH: number };
 export type Layout = {
@@ -47,9 +53,6 @@ export type Layout = {
 type Station = { pos: THREE.Vector3; look: THREE.Vector3 };
 type Key = { y: number; st: Station; ease: boolean };
 
-const PAPER = '#eee8dc';
-const AMBER = '#e7a33e';
-const AMBER_INK = '#8a4f0f';
 const FOV = 40;
 const D = 10; // camera distance to the paper sheet
 
@@ -71,8 +74,9 @@ function rng(seed: number) {
 
 /** Soft round lights: one shader for seats, crowd, sparks and stars. */
 function glowMaterial(color: string, scale: number) {
+  // Additive on a night world, painted (normal blending) on a daylight one: see setPalette.
   return new THREE.ShaderMaterial({
-    uniforms: { uColor: { value: new THREE.Color(color) }, uScale: { value: scale }, uMax: { value: 90 } },
+    uniforms: { uColor: { value: new THREE.Color(color) }, uScale: { value: scale }, uMax: { value: 90 }, uDay: { value: 0 } },
     vertexShader: /* glsl */ `
       attribute float aSize;
       attribute float aAlpha;
@@ -87,12 +91,14 @@ function glowMaterial(color: string, scale: number) {
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 uColor;
+      uniform float uDay;
       varying float vAlpha;
       void main() {
         float d = length(gl_PointCoord - 0.5);
         float a = smoothstep(0.5, 0.0, d);
         a = a * a;
-        gl_FragColor = vec4(uColor * (0.75 + a), a * vAlpha);
+        // By night a light brightens to white at its heart; by day it is painted in its own color.
+        gl_FragColor = vec4(mix(uColor * (0.75 + a), uColor, uDay), a * vAlpha);
         #include <colorspace_fragment>
       }`,
     transparent: true,
@@ -114,14 +120,22 @@ function points(n: number, color: string, scale: number) {
 export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }) {
   const { mobile } = opts;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !mobile, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 2));
+  // Quality steps, sharpest first. The dusk is soft (fog, glows), and the paper's picture is
+  // at most 2048 px wide, so 1.5 looks the same as 2 on a Retina screen at about half the
+  // pixels. degrade() steps down when frames run slow (main.ts watches the frame times).
+  const dpr = window.devicePixelRatio || 1;
+  const ratios = [...new Set([1.5, 1.25, 1].map((r) => Math.min(dpr, r)))];
+  let level = 0;
+  renderer.setPixelRatio(ratios[0]);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NoToneMapping;
 
+  let pal: Variant = currentVariant();
   const scene = new THREE.Scene();
-  const fogColor = new THREE.Color('#1d2145');
-  scene.background = new THREE.Color('#15192f');
-  scene.fog = new THREE.FogExp2(fogColor, mobile ? 0.026 : 0.022);
+  const background = new THREE.Color(pal.css.dusk);
+  scene.background = background;
+  const fog = new THREE.FogExp2(pal.world.skyMid, mobile ? 0.026 : 0.022);
+  scene.fog = fog;
 
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 700);
   scene.add(camera);
@@ -134,9 +148,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       depthWrite: false,
       fog: false,
       uniforms: {
-        uTop: { value: new THREE.Color('#0c0f22') },
-        uMid: { value: new THREE.Color('#1d2145') },
-        uGlow: { value: new THREE.Color('#5b3f52') },
+        uTop: { value: new THREE.Color() },
+        uMid: { value: new THREE.Color() },
+        uGlow: { value: new THREE.Color() },
       },
       vertexShader: /* glsl */ `
         varying vec3 vDir;
@@ -166,14 +180,15 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   scene.add(sky);
 
   // ---------- Light ----------
-  scene.add(new THREE.HemisphereLight('#b9c4e4', '#1a1d38', 1.6));
-  const sun = new THREE.DirectionalLight('#ffd8a6', 1.6);
+  const hemi = new THREE.HemisphereLight('#ffffff', '#000000', 1.6);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight('#ffffff', 1.6);
   sun.position.set(6, 12, 8);
   scene.add(sun);
 
   const scaleFor = () => (canvas.clientHeight * renderer.getPixelRatio()) / (2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2)));
   const glowMats: THREE.ShaderMaterial[] = [];
-  const glow = (n: number, color = AMBER) => {
+  const glow = (n: number, color = '#ffffff') => {
     const p = points(n, color, scaleFor());
     glowMats.push(p.material as THREE.ShaderMaterial);
     return p;
@@ -182,7 +197,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   // ---------- Stars ----------
   const rand = rng(7);
   const starCount = mobile ? 500 : 1300;
-  const stars = glow(starCount, '#f4ead6');
+  const stars = glow(starCount);
   (stars.material as THREE.ShaderMaterial).fog = false;
   {
     const pos = stars.geometry.getAttribute('position') as THREE.BufferAttribute;
@@ -201,17 +216,20 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   scene.add(stars);
 
   // ---------- Paper ----------
-  const paperColor = new THREE.Color(PAPER);
+  const paperColor = new THREE.Color(pal.css.paper);
   function paperCanvas(withPath: boolean, draw?: (g: CanvasRenderingContext2D, k: number) => void) {
     const c = document.createElement('canvas');
     const pr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = Math.min(2048, Math.round(canvas.clientWidth * pr));
-    const h = Math.min(2048, Math.round(canvas.clientHeight * pr));
-    const k = w / canvas.clientWidth;
+    // Before the page shows the canvas it has no size yet; draw at the window's size then.
+    const cw = canvas.clientWidth || window.innerWidth;
+    const ch = canvas.clientHeight || window.innerHeight;
+    const w = Math.min(2048, Math.round(cw * pr));
+    const h = Math.min(2048, Math.round(ch * pr));
+    const k = w / cw;
     c.width = w;
     c.height = h;
     const g = c.getContext('2d')!;
-    g.fillStyle = PAPER;
+    g.fillStyle = pal.css.paper;
     g.fillRect(0, 0, w, h);
     if (draw) {
       try {
@@ -221,7 +239,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       }
     }
     if (withPath) {
-      g.strokeStyle = AMBER_INK;
+      g.strokeStyle = pal.css.amberInk;
       g.lineWidth = 1.6 * k;
       g.lineCap = 'round';
       g.setLineDash([5 * k, 7 * k]);
@@ -230,11 +248,11 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       g.lineTo(w * 0.72, h * 0.5);
       g.stroke();
       g.setLineDash([]);
-      g.fillStyle = AMBER_INK;
+      g.fillStyle = pal.css.amberInk;
       g.beginPath();
       g.arc(w * 0.72, h * 0.5, 10 * k, 0, Math.PI * 2);
       g.fill();
-      g.fillStyle = AMBER;
+      g.fillStyle = pal.css.amber;
       g.beginPath();
       g.arc(w * 0.72, h * 0.5, 8 * k, 0, Math.PI * 2);
       g.fill();
@@ -242,6 +260,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
+    // Upload now (with its mipmaps), not on the first frame of the fold, which hitched.
+    renderer.initTexture(t);
     return t;
   }
   let texPage = paperCanvas(false);
@@ -256,7 +276,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       uHasMap: { value: 0 },
       uPaper: { value: paperColor.clone() },
       uShade: { value: 1 },
+      uFloor: { value: 0.5 },
       uFade: { value: 0 },
+      uInk: { value: 1 },
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -270,9 +292,10 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       uniform vec3 uPaper;
       uniform float uShade;
       uniform float uFade;
+      uniform float uInk;
       varying vec2 vUv;
       void main() {
-        vec3 c = uHasMap > 0.5 ? texture2D(map, vUv).rgb : uPaper;
+        vec3 c = uHasMap > 0.5 ? mix(uPaper, texture2D(map, vUv).rgb, uInk) : uPaper;
         c *= uShade;
         float far = smoothstep(0.3, 1.0, vUv.y);
         float side = 1.0 - smoothstep(0.0, 0.14, min(vUv.x, 1.0 - vUv.x));
@@ -285,10 +308,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   });
   const sheet = new THREE.Mesh(sheetGeo, sheetMat);
   scene.add(sheet);
-  const back = new THREE.Mesh(
-    sheetGeo,
-    new THREE.MeshLambertMaterial({ color: paperColor, side: THREE.BackSide }),
-  );
+  const backMat = new THREE.MeshLambertMaterial({ color: paperColor, side: THREE.BackSide });
+  const back = new THREE.Mesh(sheetGeo, backMat);
   sheet.add(back);
 
   // ---------- Dojo: 103 seats, about 70 lit ----------
@@ -316,8 +337,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   order.forEach((seat, rank) => (litRank[seat] = rank));
   const seatGlow = glow(SEATS);
   scene.add(seats, seatGlow);
-  const dim = new THREE.Color('#59608c');
-  const lit = new THREE.Color(AMBER);
+  const dim = new THREE.Color();
+  const lit = new THREE.Color();
   const tmpC = new THREE.Color();
   for (let i = 0; i < SEATS; i++) seats.setColorAt(i, dim);
 
@@ -325,7 +346,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   const S = new THREE.Vector3(44, 2.2, -26);
   const PAGES_S = 14;
   const pageGeo = new THREE.PlaneGeometry(1, 1.32);
-  const pageMat = new THREE.MeshLambertMaterial({ color: paperColor, side: THREE.DoubleSide });
+  const pageMat = new THREE.MeshLambertMaterial({ color: '#ffffff', side: THREE.DoubleSide });
   const salesPages = new THREE.InstancedMesh(pageGeo, pageMat, PAGES_S);
   const salesPagePose: { p: THREE.Vector3; r: THREE.Euler }[] = [];
   {
@@ -343,7 +364,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   skill.position.copy(skillPos);
   const skillCore = new THREE.Mesh(
     new THREE.BoxGeometry(1, 1, 1),
-    new THREE.MeshBasicMaterial({ color: AMBER, transparent: true, opacity: 0.85 }),
+    new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85 }),
   );
   skillCore.scale.setScalar(0.62);
   const skillEdges = new THREE.LineSegments(
@@ -352,7 +373,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   );
   skill.add(skillCore, skillEdges);
   const SPARKS = mobile ? 160 : 260;
-  const sparks = glow(SPARKS, '#f3d7a0');
+  const sparks = glow(SPARKS);
   const sparkSeed = Array.from({ length: SPARKS }, (_, i) => ({ page: i % PAGES_S, off: rand(), lift: (rand() - 0.5) * 2.2, speed: 0.18 + rand() * 0.16 }));
   const skillHalo = glow(1);
   (skillHalo.geometry.getAttribute('position') as THREE.BufferAttribute).setXYZ(0, skillPos.x, skillPos.y, skillPos.z);
@@ -365,16 +386,13 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   const BAR_H = 0.055;
   const barGeo = new THREE.BoxGeometry(0.9, 1, 0.9).translate(0, 0.5, 0);
   const smallBars = small.map((v, i) => {
-    const m = new THREE.Mesh(
-      barGeo,
-      new THREE.MeshLambertMaterial({ color: i === 1 ? AMBER : '#8e93b8', emissive: i === 1 ? '#6b3c08' : '#000000' }),
-    );
+    const m = new THREE.Mesh(barGeo, new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#000000' }));
     m.position.set(P.x + (i - 1.5) * 1.6, P.y, P.z);
     scene.add(m);
     return m;
   });
-  const ghostMat = new THREE.MeshBasicMaterial({ color: '#9db8da', transparent: true, opacity: 0.12, depthWrite: false });
-  const ghostLine = new THREE.LineBasicMaterial({ color: '#9db8da', transparent: true, opacity: 0.55 });
+  const ghostMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.12, depthWrite: false });
+  const ghostLine = new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55 });
   const largeBars = large.map((v, i) => {
     const g = new THREE.Group();
     g.add(new THREE.Mesh(barGeo, ghostMat), new THREE.LineSegments(new THREE.EdgesGeometry(barGeo), ghostLine));
@@ -382,9 +400,159 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     scene.add(g);
     return g;
   });
-  const grid = new THREE.GridHelper(16, 16, '#3a4070', '#2a2f58');
+  const grid = new THREE.GridHelper(16, 16, '#ffffff', '#ffffff');
   grid.position.copy(P).add(new THREE.Vector3(0, 0.001, -0.6));
   scene.add(grid);
+
+  // ---------- Essay: a line of words drifts apart into fragments ----------
+  // The words are the end of the essay's title as the page prints it ("the limits of
+  // language"), cut into slips at each space and a few times inside each word. The slips
+  // carry a mask of the words, colored in the shader, so a theme change is two uniforms.
+  const E = new THREE.Vector3(31, 4, -63);
+  const FRAGS = 24;
+  const essayTitle = document.getElementById('essay-h')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  const phrase = essayTitle.split(/,\s*(?:and\s+)?/).pop()!.replace(/\.$/, '');
+  const phraseCanvas = document.createElement('canvas');
+  phraseCanvas.width = 2048;
+  phraseCanvas.height = 256;
+  const phraseTex = new THREE.CanvasTexture(phraseCanvas);
+  phraseTex.colorSpace = THREE.NoColorSpace;
+  phraseTex.anisotropy = 4;
+  const fragGeo = new THREE.PlaneGeometry(1, 1);
+  const fragUv = new THREE.InstancedBufferAttribute(new Float32Array(FRAGS * 2), 2);
+  const fragFade = new THREE.InstancedBufferAttribute(new Float32Array(FRAGS).fill(1), 1);
+  fragGeo.setAttribute('aUv', fragUv);
+  fragGeo.setAttribute('aFade', fragFade);
+  const wordMat = new THREE.ShaderMaterial({
+    uniforms: THREE.UniformsUtils.merge([
+      THREE.UniformsLib.fog,
+      { map: { value: null }, uPaper: { value: new THREE.Color() }, uInk: { value: new THREE.Color() } },
+    ]),
+    vertexShader: /* glsl */ `
+      attribute vec2 aUv;
+      attribute float aFade;
+      varying vec2 vUv;
+      varying float vFade;
+      #include <fog_pars_vertex>
+      void main() {
+        vUv = vec2(aUv.x + uv.x * aUv.y, uv.y);
+        vFade = aFade;
+        vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D map;
+      uniform vec3 uPaper;
+      uniform vec3 uInk;
+      varying vec2 vUv;
+      varying float vFade;
+      #include <fog_pars_fragment>
+      void main() {
+        float ink = texture2D(map, vUv).r;
+        gl_FragColor = vec4(mix(uPaper, uInk, ink), vFade);
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }`,
+    fog: true,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  wordMat.uniforms.map.value = phraseTex;
+  const words = new THREE.InstancedMesh(fragGeo, wordMat, FRAGS);
+  words.count = 0;
+  words.frustumCulled = false;
+  type Frag = { cx: number; w: number; word: number; dir: THREE.Vector3; rot: THREE.Euler; loss: number; delay: number };
+  const frags: Frag[] = [];
+  let slipW = 1;
+  let slipH = 1;
+  let nWords = 1;
+  let phraseFont = '';
+  const CRUMBS = mobile ? 28 : 44;
+  const crumbs = glow(CRUMBS);
+  const crumbSeed = Array.from({ length: CRUMBS }, () => ({ frag: 0, edge: 0, y: 0, dir: new THREE.Vector3() }));
+  scene.add(words, crumbs);
+
+  /** Draws the phrase into its mask and cuts it into slips. Run again once the page's font has loaded. */
+  function drawPhrase() {
+    const font = `italic 300 150px 'Literata Story', Georgia, serif`;
+    const real = !!document.fonts?.check(font);
+    if (!phrase || (phraseFont && (phraseFont === 'real' || !real))) return;
+    phraseFont = real ? 'real' : 'fallback';
+    const g = phraseCanvas.getContext('2d')!;
+    g.fillStyle = '#000';
+    g.fillRect(0, 0, phraseCanvas.width, phraseCanvas.height);
+    let size = 150;
+    g.font = font;
+    let tw = g.measureText(phrase).width;
+    if (tw > phraseCanvas.width - 160) {
+      size = Math.floor((size * (phraseCanvas.width - 160)) / tw);
+      g.font = `italic 300 ${size}px 'Literata Story', Georgia, serif`;
+      tw = g.measureText(phrase).width;
+    }
+    const pad = size * 0.45;
+    const x0 = (phraseCanvas.width - tw) / 2;
+    g.fillStyle = '#fff';
+    g.textBaseline = 'middle';
+    g.fillText(phrase, x0, phraseCanvas.height * 0.54);
+    phraseTex.needsUpdate = true;
+
+    // Cut points: the middle of each space, and one to three cuts inside each word.
+    const r = rng(2022);
+    const cuts = [x0 - pad];
+    const parts = phrase.split(' ');
+    nWords = parts.length;
+    const wordOf: number[] = [];
+    let at = 0;
+    parts.forEach((wd, wi) => {
+      const a = x0 + g.measureText(phrase.slice(0, at)).width;
+      const b = x0 + g.measureText(phrase.slice(0, at + wd.length)).width;
+      const inner = Math.min(3, Math.max(1, Math.round((b - a) / (size * 1.2))));
+      for (let k = 1; k <= inner; k++) cuts.push(a + ((b - a) * (k + (r() - 0.5) * 0.5)) / (inner + 1));
+      const next = at + wd.length + 1;
+      cuts.push(wi === parts.length - 1 ? b + pad : (b + x0 + g.measureText(phrase.slice(0, next)).width) / 2);
+      at = next;
+    });
+    cuts.sort((p, q) => p - q);
+    const n = Math.min(FRAGS, cuts.length - 1);
+    const left = cuts[0];
+    const width = cuts[n] - left;
+    slipW = mobile ? 4.2 : 5.6;
+    slipH = (slipW * phraseCanvas.height) / width;
+    frags.length = 0;
+    for (let k = 0; k < n; k++) {
+      const mid = (cuts[k] + cuts[k + 1]) / 2;
+      let word = 0;
+      for (let wi = 0, acc = 0; wi < parts.length; wi++) {
+        const end = x0 + g.measureText(phrase.slice(0, acc + parts[wi].length)).width;
+        word = wi;
+        if (mid <= end + size * 0.15) break;
+        acc += parts[wi].length + 1;
+      }
+      wordOf.push(word);
+      frags.push({
+        cx: ((mid - left) / width - 0.5) * slipW,
+        w: ((cuts[k + 1] - cuts[k]) / width) * slipW,
+        word,
+        dir: new THREE.Vector3((r() - 0.5) * 1.6, (r() - 0.62) * 2.6, -0.5 - r() * 4.5),
+        rot: new THREE.Euler((r() - 0.5) * 1.4, (r() - 0.5) * 1.8, (r() - 0.5) * 1.2),
+        loss: 0.2 + r() * 0.8,
+        delay: r(),
+      });
+      fragUv.setXY(k, cuts[k] / phraseCanvas.width, (cuts[k + 1] - cuts[k]) / phraseCanvas.width);
+    }
+    fragUv.needsUpdate = true;
+    words.count = n;
+    crumbSeed.forEach((c) => {
+      c.frag = Math.floor(r() * n);
+      c.edge = r() < 0.5 ? -0.5 : 0.5;
+      c.y = (r() - 0.5) * 0.8;
+      c.dir.set((r() - 0.5) * 1.2, -0.4 - r() * 1.6, (r() - 0.5) * 1.4);
+    });
+    renderer.initTexture(phraseTex);
+  }
+  drawPhrase();
 
   // ---------- Splunk: scattered pages snap into order ----------
   const Q = new THREE.Vector3(20, 16, -74);
@@ -429,26 +597,29 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       }
     }
   }
-  const lamp = glow(1, '#ffe3b0');
+  const lamp = glow(1);
   (lamp.geometry.getAttribute('position') as THREE.BufferAttribute).setXYZ(0, W.x, W.y + 2.6, W.z - 8);
   (lamp.geometry.getAttribute('aSize') as THREE.BufferAttribute).setX(0, 3.2);
-  const stage = new THREE.Mesh(new THREE.BoxGeometry(5, 0.4, 2.4), new THREE.MeshLambertMaterial({ color: '#3a3f72' }));
+  const stage = new THREE.Mesh(new THREE.BoxGeometry(5, 0.4, 2.4), new THREE.MeshLambertMaterial());
   stage.position.set(W.x, W.y + 0.2, W.z - 9);
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(30, 48), new THREE.MeshLambertMaterial({ color: '#2a2f5c' }));
+  // The floor fades in only as the camera heads for the workshop; seen from the essay or
+  // Splunk it was a dark oval near the horizon.
+  const floorMat = new THREE.MeshLambertMaterial({ transparent: true, opacity: 0 });
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(30, 48), floorMat);
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(W.x, W.y, W.z);
   // The lamp itself: a post, a shade, a soft cone of light, and a warm pool on the floor.
   const lampAt = new THREE.Vector3(W.x, W.y + 2.6, W.z - 8);
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 2.2, 10), new THREE.MeshLambertMaterial({ color: '#15182e' }));
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 2.2, 10), new THREE.MeshLambertMaterial());
   post.position.set(lampAt.x, W.y + 1.5, lampAt.z - 0.05);
-  const lampShade = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.26, 24, 1, true), new THREE.MeshBasicMaterial({ color: AMBER, side: THREE.DoubleSide }));
+  const lampShade = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.26, 24, 1, true), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
   lampShade.position.copy(lampAt).add(new THREE.Vector3(0, 0.1, 0));
   const beam = new THREE.Mesh(
     new THREE.ConeGeometry(1.9, 2.4, 48, 1, true),
-    new THREE.MeshBasicMaterial({ color: '#ffc46e', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }),
   );
   beam.position.copy(lampAt).add(new THREE.Vector3(0, -1.2, 0));
-  const lampLight = new THREE.PointLight('#ffc98a', 0, 34, 1.1);
+  const lampLight = new THREE.PointLight('#ffffff', 0, 34, 1.1);
   lampLight.position.copy(lampAt);
   scene.add(floor, stage, post, lampShade, beam, lampLight, crowd, lamp);
 
@@ -486,6 +657,14 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   let keys: Key[] = [];
   let L: Layout | null = null;
   const actOf = (name: string) => L?.acts.find((a) => a.scene === name);
+
+  /** Point sizes follow the drawing buffer, so they keep their look at every quality step. */
+  function sizeGlows() {
+    for (const m of glowMats) {
+      m.uniforms.uScale.value = scaleFor();
+      m.uniforms.uMax.value = 70 * renderer.getPixelRatio();
+    }
+  }
 
   function placeSeats() {
     const cols = Math.max(6, Math.round(Math.sqrt((SEATS * sheetW) / sheetH) * 1.05));
@@ -528,10 +707,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    for (const m of glowMats) {
-      m.uniforms.uScale.value = scaleFor();
-      m.uniforms.uMax.value = 70 * renderer.getPixelRatio();
-    }
+    sizeGlows();
 
     sheetH = 2 * D * Math.tan(THREE.MathUtils.degToRad(FOV / 2));
     sheetW = sheetH * camera.aspect;
@@ -543,6 +719,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     returnSheet.material.map = texPath;
     returnSheet.material.needsUpdate = true;
     placeSeats();
+    drawPhrase();
 
     const narrow = camera.aspect < 1;
     const sheetView: Station = { pos: new THREE.Vector3(0, sheetH / 2, D), look: new THREE.Vector3(0, sheetH / 2, 0) };
@@ -555,6 +732,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     const pineA = station(pineC, new THREE.Vector3(3.6, 1.2, narrow ? 17 : 11));
     const pineB = station(pineC, new THREE.Vector3(-2.2, 1.4, narrow ? 16 : 10.5));
     // Splunk's page grid sits well right of the reading column, so text never lands on a light page.
+    const essayA = station(E.clone().add(new THREE.Vector3(0, 0.3, 0)), new THREE.Vector3(-1.4, 0.8, narrow ? 15 : 11), 0.5);
+    const essayB = station(E, new THREE.Vector3(1.2, 0.1, narrow ? 13.5 : 9.8), 0.5);
     const splA = station(Q, new THREE.Vector3(0, -1.5, narrow ? 21 : 14.5), 0.52);
     const splB = station(Q, new THREE.Vector3(1.6, 0.5, narrow ? 19 : 13), 0.52);
     const wsA = station(W.clone().add(new THREE.Vector3(0, 1, -4)), new THREE.Vector3(0, 9, narrow ? 26 : 20), 0.3);
@@ -571,6 +750,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       dojo: [dojoA, dojoB],
       sales: [salesA, salesB],
       pine: [pineA, pineB],
+      essay: [essayA, essayB],
       splunk: [splA, splB],
       workshop: [wsA, wsB],
     };
@@ -626,6 +806,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   const q = new THREE.Quaternion();
   const v = new THREE.Vector3();
   const sc = new THREE.Vector3();
+  const eu = new THREE.Euler();
+  const salesStack = new THREE.Vector3(S.x - 3.6, S.y, S.z);
   let dirty = true;
   let lastAllPaper = false;
 
@@ -653,8 +835,10 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     // fold it carries the picture of that text, and the page hides its copy.
     sheetMat.uniforms.map.value = texPage;
     sheetMat.uniforms.uHasMap.value = fold > 0 ? 1 : 0;
-    sheetMat.uniforms.uShade.value = lerp(1, 0.5, smooth(clamp((fold - 0.5) / 0.5)));
+    sheetMat.uniforms.uShade.value = lerp(1, pal.world.floorShade, smooth(clamp((fold - 0.5) / 0.5)));
     sheetMat.uniforms.uFade.value = smooth(clamp((fold - 0.55) / 0.45));
+    // The opening's words leave the paper as it lands, so they never sit behind the first title.
+    sheetMat.uniforms.uInk.value = 1 - smooth(clamp((fold - 0.6) / 0.3));
 
     // Dojo seats rise as the paper lands, then light up.
     const dojoP = stageProgress('dojo', y);
@@ -696,9 +880,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       for (let i = 0; i < PAGES_S; i++) {
         const pose = salesPagePose[i];
         const fan = easeOut(clamp(salesP * 2.2 - i * 0.04));
-        v.copy(pose.p).lerp(new THREE.Vector3(S.x - 3.6, S.y, S.z), 1 - fan);
+        v.copy(pose.p).lerp(salesStack, 1 - fan);
         v.y += Math.sin(time * 0.6 + i) * 0.06;
-        q.setFromEuler(new THREE.Euler(pose.r.x * fan, pose.r.y, pose.r.z * fan));
+        q.setFromEuler(eu.set(pose.r.x * fan, pose.r.y, pose.r.z * fan));
         m4.compose(v, q, sc.set(1, 1, 1));
         salesPages.setMatrixAt(i, m4);
       }
@@ -741,6 +925,53 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       g.scale.set(1, Math.max(0.001, large[i] * BAR_H * t), 1);
     });
 
+    // Essay: the line of words holds, then comes apart. Words drift away from each other,
+    // each one breaks into its slips, and some slips fade into the fog.
+    const essayP = stageProgress('essay', y);
+    const nearEssay = words.count > 0 && camera.position.distanceTo(E) < 50;
+    words.visible = crumbs.visible = nearEssay;
+    if (nearEssay) {
+      const t = clamp((essayP - 0.12) / 0.74);
+      // The line fades up as the camera leaves Pinecone, so it never hangs behind that title.
+      const ea = actOf('essay');
+      const appear = ea ? smooth(clamp((y - (ea.top - L.vh * 1.1)) / (L.vh * 0.9))) : 1;
+      const bob = Math.sin(time * 0.5) * 0.05;
+      for (let k = 0; k < words.count; k++) {
+        const f = frags[k];
+        const e = easeInOut(clamp(t * 1.3 - f.delay * 0.3));
+        const spread = (f.word - (nWords - 1) / 2) * 0.55 * smooth(clamp(t * 1.6));
+        v.set(E.x + f.cx + spread, E.y + bob, E.z).addScaledVector(f.dir, e * e * 1.6);
+        v.y += Math.sin(time * 0.7 + k) * 0.06 * e;
+        q.setFromEuler(eu.set(f.rot.x * e, f.rot.y * e, f.rot.z * e));
+        const shrink = 1 - 0.4 * e * f.loss;
+        // Whole, the slips meet edge to edge; the seams open as the line comes apart.
+        m4.compose(v, q, sc.set(f.w * shrink * lerp(1.004, 0.95, e), slipH * shrink, 1));
+        words.setMatrixAt(k, m4);
+        fragFade.setX(k, (1 - e * f.loss * 0.92) * appear);
+      }
+      words.instanceMatrix.needsUpdate = true;
+      fragFade.needsUpdate = true;
+      const cp = crumbs.geometry.getAttribute('position') as THREE.BufferAttribute;
+      const ca = crumbs.geometry.getAttribute('aAlpha') as THREE.BufferAttribute;
+      const cs = crumbs.geometry.getAttribute('aSize') as THREE.BufferAttribute;
+      for (let i = 0; i < CRUMBS; i++) {
+        const c = crumbSeed[i];
+        const f = frags[c.frag];
+        if (!f) continue;
+        const e = easeInOut(clamp(t * 1.3 - f.delay * 0.3));
+        const spread = (f.word - (nWords - 1) / 2) * 0.55 * smooth(clamp(t * 1.6));
+        cp.setXYZ(
+          i,
+          E.x + f.cx + spread + c.edge * f.w + f.dir.x * e * e * 1.6 + c.dir.x * e,
+          E.y + bob + c.y * slipH + f.dir.y * e * e * 1.6 + c.dir.y * e,
+          E.z + f.dir.z * e * e * 1.6 + c.dir.z * e,
+        );
+        ca.setX(i, Math.sin(Math.PI * e) * 0.8 * appear);
+        cs.setX(i, 0.16);
+      }
+      cp.needsUpdate = ca.needsUpdate = cs.needsUpdate = true;
+    }
+
     // Splunk: scattered pages fall into a grid.
     const splP = stageProgress('splunk', y);
     const nearSplunk = camera.position.distanceTo(Q) < 70;
@@ -752,7 +983,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
         v.lerpVectors(s.p, ordered[i], t);
         const wob = (1 - t) * 0.3;
         v.y += Math.sin(time * 0.7 + i) * wob;
-        q.setFromEuler(new THREE.Euler(s.r.x * (1 - t) + time * 0.1 * (1 - t), s.r.y * (1 - t), s.r.z * (1 - t)));
+        q.setFromEuler(eu.set(s.r.x * (1 - t) + time * 0.1 * (1 - t), s.r.y * (1 - t), s.r.z * (1 - t)));
         m4.compose(v, q, sc.set(1, 1, 1));
         splunkPages.setMatrixAt(i, m4);
       }
@@ -762,7 +993,10 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     // Workshop: the crowd comes on row by row from the front.
     const wsP = stageProgress('workshop', y);
     const nearWs = camera.position.distanceTo(W) < 80;
-    crowd.visible = lamp.visible = floor.visible = stage.visible = post.visible = lampShade.visible = beam.visible = nearWs;
+    crowd.visible = lamp.visible = stage.visible = post.visible = lampShade.visible = beam.visible = nearWs;
+    const wa = actOf('workshop');
+    floorMat.opacity = wa ? smooth(clamp((y - (wa.top - L.vh * 0.9)) / (L.vh * 0.8))) : 1;
+    floor.visible = nearWs && floorMat.opacity > 0.001;
     lampLight.intensity = 0;
     if (nearWs) {
       const al = crowd.geometry.getAttribute('aAlpha') as THREE.BufferAttribute;
@@ -785,7 +1019,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     if (nearMore) {
       for (let i = 0; i < DRIFT; i++) {
         const d = drift[i];
-        q.setFromEuler(new THREE.Euler(d.r.x + time * d.spin, d.r.y + time * d.spin * 0.7, d.r.z));
+        q.setFromEuler(eu.set(d.r.x + time * d.spin, d.r.y + time * d.spin * 0.7, d.r.z));
         v.copy(d.p);
         v.y += Math.sin(time * 0.4 + i) * 0.4;
         m4.compose(v, q, sc.set(1.3, 1.3, 1.3));
@@ -811,6 +1045,79 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     return true;
   }
 
+  // ---------- Colors ----------
+  const glowOf = (p: THREE.Points) => (p.material as THREE.ShaderMaterial).uniforms.uColor.value as THREE.Color;
+  const skyU = (sky.material as THREE.ShaderMaterial).uniforms;
+  const gridCols = grid.geometry.getAttribute('color') as THREE.BufferAttribute;
+  const ca = new THREE.Color();
+  const cb = new THREE.Color();
+
+  /** Recolors the whole world for a theme and mode: colors, uniforms and blending only. */
+  function setPalette(next: Variant) {
+    pal = next;
+    const w = next.world;
+    background.set(next.css.dusk);
+    fog.color.set(w.skyMid);
+    skyU.uTop.value.set(w.skyTop);
+    skyU.uMid.value.set(w.skyMid);
+    skyU.uGlow.value.set(w.skyGlow);
+    hemi.color.set(w.hemiSky);
+    hemi.groundColor.set(w.hemiGround);
+    hemi.intensity = w.hemi;
+    sun.color.set(w.sun);
+    sun.intensity = w.sunI;
+
+    // Added light glows on a night sky; on a daylight one it would wash out, so it is painted.
+    const blend = w.day ? THREE.NormalBlending : THREE.AdditiveBlending;
+    for (const m of glowMats) {
+      m.blending = blend;
+      m.uniforms.uDay.value = w.day ? 1 : 0;
+    }
+    beam.material.blending = blend;
+    beam.material.color.set(w.beam);
+    stars.visible = !w.day;
+    glowOf(stars).set(w.star);
+    glowOf(seatGlow).set(w.lit);
+    glowOf(sparks).set(w.spark);
+    glowOf(skillHalo).set(w.lit);
+    glowOf(crowd).set(w.lit);
+    glowOf(lamp).set(w.lamp);
+    glowOf(crumbs).set(w.lit);
+
+    paperColor.set(next.css.paper);
+    (sheetMat.uniforms.uPaper.value as THREE.Color).copy(paperColor);
+    backMat.color.copy(paperColor);
+    dim.set(w.seat);
+    lit.set(w.lit);
+    pageMat.color.set(w.page);
+    skillCore.material.color.set(w.lit);
+    skillEdges.material.color.set(w.page);
+    smallBars.forEach((b, i) => {
+      const m = b.material as THREE.MeshLambertMaterial;
+      m.color.set(i === 1 ? w.lit : w.bar);
+      m.emissive.set(i === 1 ? w.litGlow : '#000000');
+    });
+    ghostMat.color.set(w.ghost);
+    ghostLine.color.set(w.ghost);
+    // GridHelper colors its middle line apart from the rest, four vertices a line.
+    ca.set(w.gridA);
+    cb.set(w.gridB);
+    for (let i = 0, j = 0; i <= 16; i++) {
+      const c = i === 8 ? ca : cb;
+      for (let n = 0; n < 4; n++) gridCols.setXYZ(j++, c.r, c.g, c.b);
+    }
+    gridCols.needsUpdate = true;
+    (stage.material as THREE.MeshLambertMaterial).color.set(w.stage);
+    floorMat.color.set(w.floor);
+    (post.material as THREE.MeshLambertMaterial).color.set(w.post);
+    lampShade.material.color.set(w.lit);
+    lampLight.color.set(w.beam);
+    (wordMat.uniforms.uPaper.value as THREE.Color).set(w.page);
+    (wordMat.uniforms.uInk.value as THREE.Color).set(w.pageInk);
+    dirty = true;
+  }
+  setPalette(pal);
+
   /** Paper or dusk under the masthead at this scroll position. */
   function ground(y: number): 'paper' | 'dusk' {
     if (!L) return 'paper';
@@ -822,15 +1129,73 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     return 'dusk';
   }
 
-  function warm() {
-    renderer.compile(scene, camera);
+  /**
+   * Readies everything up front, behind the loader: every shader (compile() skips hidden
+   * objects, and their first appearance mid-scroll hitched), and every buffer and texture,
+   * by drawing the whole world once with nothing hidden or culled. compileAsync waits for
+   * the GPU to finish linking, so a cold first visit does not finish that work mid-fold.
+   */
+  async function warm() {
+    const hidden: { visible: boolean }[] = [];
+    const culled: { frustumCulled: boolean }[] = [];
+    const show = () => {
+      scene.traverse((o: { visible: boolean; frustumCulled: boolean }) => {
+        if (!o.visible) {
+          hidden.push(o);
+          o.visible = true;
+        }
+        if (o.frustumCulled) {
+          culled.push(o);
+          o.frustumCulled = false;
+        }
+      });
+      returnSheet.visible = true;
+      sheetMat.uniforms.map.value = texPage;
+      sheetMat.uniforms.uHasMap.value = 1;
+    };
+    const restore = () => {
+      hidden.forEach((o) => (o.visible = false));
+      culled.forEach((o) => (o.frustumCulled = true));
+      hidden.length = culled.length = 0;
+      // The draw measured each instanced set before its instances were placed; measure again
+      // when it is first really drawn, or the set is culled as if it sat in one spot.
+      scene.traverse((o: { isInstancedMesh?: boolean; boundingSphere?: unknown; boundingBox?: unknown }) => {
+        if (o.isInstancedMesh) o.boundingSphere = o.boundingBox = null;
+      });
+      dirty = true;
+    };
+    show();
+    try {
+      if (renderer.compileAsync) await renderer.compileAsync(scene, camera);
+      else renderer.compile(scene, camera);
+    } catch {
+      renderer.compile(scene, camera);
+    }
+    restore();
+    // Visibility may have changed while the compile was waiting; show everything again for the one draw.
+    show();
+    renderer.render(scene, camera);
+    restore();
   }
 
   function invalidate() {
     dirty = true;
   }
 
-  return { frame, setLayout, ground, warm, invalidate, renderer };
+  /** One quality step down (a lower pixel ratio). Returns false when already at the lowest. */
+  function degrade() {
+    if (level >= ratios.length - 1) return false;
+    level++;
+    renderer.setPixelRatio(ratios[level]);
+    renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+    sizeGlows();
+    canvas.dataset.ratio = String(ratios[level]);
+    dirty = true;
+    return true;
+  }
+  canvas.dataset.ratio = String(ratios[0]);
+
+  return { frame, setLayout, setPalette, ground, warm, invalidate, degrade, renderer };
 }
 
 export type World = ReturnType<typeof createWorld>;

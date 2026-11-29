@@ -12,26 +12,14 @@
  */
 
 :root {
-  --paper: #eee8dc;
-  --paper-2: #e3dccd;
-  --ink: #221e2b;
-  --ink-2: #5e5866;
-  --amber: #e7a33e;
-  --amber-ink: #8a4f0f;
-  --dusk: #15192f;
-  --dusk-2: #20264a;
-  --mist: #c9c4d6;
-  --on-dusk: #f1ebdf;
-  --sky: #9db8da;
-
+  /* Colors (--paper, --ink, --dusk, --on-dusk, --amber, ...) come from src/lib/palettes.ts,
+     written into the page head by Page.astro, one set per theme and mode. */
   --serif: 'Literata Story', 'Iowan Old Style', Georgia, serif;
   --wide: 'Anybody Story', ui-sans-serif, system-ui, sans-serif;
 
   --gutter: clamp(16px, 4.4vw, 72px);
   --max: 1320px;
   --ease: cubic-bezier(0.22, 0.8, 0.2, 1);
-
-  color-scheme: light;
 }
 
 *,
@@ -328,7 +316,7 @@ html[data-ground='dusk'] .mast {
   inset: -2px 0 -84px 0;
   z-index: -1;
   pointer-events: none;
-  background: linear-gradient(to bottom, var(--paper) 42%, rgb(238 232 220 / 0.85) 62%, rgb(238 232 220 / 0));
+  background: linear-gradient(to bottom, var(--paper) 42%, color-mix(in srgb, var(--paper) 85%, transparent) 62%, color-mix(in srgb, var(--paper) 0%, transparent));
 }
 .mast::after {
   content: '';
@@ -336,7 +324,7 @@ html[data-ground='dusk'] .mast {
   inset: -2px 0 -84px 0;
   z-index: -1;
   pointer-events: none;
-  background: linear-gradient(to bottom, var(--dusk) 40%, rgb(21 25 47 / 0.85) 62%, rgb(21 25 47 / 0));
+  background: linear-gradient(to bottom, var(--dusk) 40%, color-mix(in srgb, var(--dusk) 85%, transparent) 62%, color-mix(in srgb, var(--dusk) 0%, transparent));
   opacity: 0;
 }
 html[data-ground='dusk'] .mast::before {
@@ -357,4 +345,137 @@ html[data-ground='dusk'] body {
 .mast--static::before,
 .mast--static::after {
   display: none;
+}
+
+/* ---------- The color control, at the right of the masthead ----------
+   Each swatch is the page in miniature: its paper folding into its world, with the world's
+   one light in it. A chip always shows its theme's light paper and world, in either mode,
+   since in dark mode every theme's paper and world are near black. The half-moon beside
+   them turns the paper dark. Only with script, since only script can apply a choice. */
+
+.tone {
+  display: none;
+}
+.js .tone {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  align-self: center;
+  pointer-events: auto;
+  margin-left: 14px;
+}
+.mast__now {
+  margin-left: auto;
+}
+.mast__name + .tone {
+  margin-left: auto;
+}
+.tone__set {
+  display: flex;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.tone__swatch {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  cursor: pointer;
+}
+.tone__swatch input {
+  position: absolute;
+  inset: 0;
+  z-index: 1; /* above the chip, which scales on hover */
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.tone__chip {
+  --p: var(--lp);
+  --w: var(--lw);
+  --a: var(--la);
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 70% 70%, var(--a) 0 2.4px, transparent 3px),
+    linear-gradient(135deg, var(--p) 0 50%, var(--w) 50% 100%);
+  box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 34%, transparent);
+  transition:
+    transform 0.25s var(--ease),
+    box-shadow 0.25s var(--ease);
+}
+.tone__swatch:hover .tone__chip {
+  transform: scale(1.12);
+}
+/* The chosen theme: a ring, set off from the chip by a gap of the ground under the masthead. */
+.tone {
+  --gap: var(--paper);
+}
+html[data-ground='dusk'] .tone {
+  --gap: var(--dusk);
+}
+.tone__swatch input:checked + .tone__chip {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, currentColor 34%, transparent),
+    0 0 0 2.75px var(--gap),
+    0 0 0 4px currentColor;
+}
+.tone__swatch input:focus-visible + .tone__chip,
+.tone__mode:focus-visible {
+  outline: 2px solid var(--amber-ink);
+  outline-offset: 5px;
+}
+html[data-ground='dusk'] .tone__swatch input:focus-visible + .tone__chip,
+html[data-ground='dusk'] .tone__mode:focus-visible {
+  outline-color: var(--amber);
+}
+.tone__mode {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 26px;
+  margin: 0 0 0 4px;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid color-mix(in srgb, currentColor 26%, transparent);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.tone__mode svg {
+  width: 17px;
+  height: 17px;
+  margin-left: 6px;
+  transition: transform 0.5s var(--ease);
+}
+.tone__mode circle {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+}
+.tone__mode path {
+  fill: currentColor;
+}
+.tone__mode[aria-pressed='true'] svg {
+  transform: rotate(180deg);
+}
+
+@media (max-width: 760px) {
+  /* On a phone the section name takes its own line under the name and the control. */
+  .mast__row {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  .mast__now {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .js .tone {
+    margin-left: auto;
+  }
 }

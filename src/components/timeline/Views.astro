@@ -1,0 +1,15 @@
+---
+/**
+ * The two layouts of the same site, side by side: the story (the home page, one long
+ * vertical scroll) and the timeline (this page, the same story laid out sideways).
+ */
+interface Props {
+  current: 'timeline' | 'story';
+}
+const { current } = Astro.props;
+---
+
+<nav class="tl-views" aria-label="Page layout">
+  <a href="/timeline" aria-current={current === 'timeline' ? 'page' : undefined}>Timeline view</a>
+  <a href="/" aria-current={current === 'story' ? 'page' : undefined}>Story view</a>
+</nav>

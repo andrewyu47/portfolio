@@ -2,11 +2,11 @@
 //   - answers 200, loads without console errors or failed requests
 //   - has a title, a description, and exactly one h1
 //   - does not scroll sideways
-//   - has no serious accessibility violations (axe), with a light and a dark system setting
-//     (the site ships one theme, paper and dusk, and must pass under both settings)
+//   - has no serious accessibility violations (axe), with a light and a dark system setting,
+//     and in every color theme (src/lib/palettes.ts) in its light and its dark mode
 //   - stays complete and still with reduced motion
 // Then, for the home page: the story is all there and in order, the loader always
-// finishes, and the page is whole without WebGL. The old pages redirect to their places
+// finishes, the page is whole without WebGL, and the color control works and is remembered. The old pages redirect to their places
 // on the home page, and unlisted pages stay unlisted.
 
 import fs from 'node:fs';
@@ -25,6 +25,9 @@ const unlisted = exists('private/unlisted.json')
   : [];
 
 const pages = ['/', '/resume', ...unlisted];
+
+// The color themes, read from their source so a new theme is tested without editing this file.
+const themeIds = [...fs.readFileSync(path.join(root, 'src/lib/palettes.ts'), 'utf8').matchAll(/^    id: '([a-z]+)',$/gm)].map((m) => m[1]);
 
 // Every page the one-page story replaced, and where on it each one now lands.
 const redirects = {
@@ -83,6 +86,30 @@ for (const url of pages) {
       });
     }
 
+    for (const theme of themeIds) {
+      for (const mode of ['light', 'dark']) {
+        test(`no serious accessibility violations, ${theme} theme, ${mode} mode`, async ({ page }) => {
+          await page.addInitScript(
+            ([t, m]) => {
+              localStorage.setItem('palette', t);
+              localStorage.setItem('mode', m);
+            },
+            [theme, mode],
+          );
+          await page.emulateMedia({ reducedMotion: 'reduce' });
+          await page.goto(url, { waitUntil: 'load' });
+          await expect(page.locator('html')).toHaveAttribute('data-palette', theme);
+          await expect(page.locator('html')).toHaveAttribute('data-mode', mode);
+          await page.waitForTimeout(300);
+          const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+          const serious = results.violations
+            .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+            .map((v) => `${v.id}: ${v.help} (${v.nodes.length} node(s), e.g. ${v.nodes[0]?.target?.join(' ')})`);
+          expect(serious).toEqual([]);
+        });
+      }
+    }
+
     test('is complete and still with reduced motion', async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.goto(url, { waitUntil: 'load' });
@@ -117,9 +144,54 @@ test.describe('home page story', () => {
       expect(i, `"${t}" appears after the previous section`).toBeGreaterThan(-1);
       at = i;
     }
-    for (const id of ['dojo', 'salesforce', 'pinecone', 'splunk', 'workshop', 'more', 'roots', 'end']) {
-      await expect(page.locator(`#${id}`)).toHaveCount(1);
-    }
+    const ids = ['dojo', 'salesforce', 'pinecone', 'splunk', 'essay', 'workshop', 'more', 'roots', 'end'];
+    for (const id of ids) await expect(page.locator(`#${id}`)).toHaveCount(1);
+    // The essay comes right after Splunk, and its link goes to the essay itself.
+    const order = await page.evaluate((list) => list.map((id) => document.getElementById(id).getBoundingClientRect().top), ids);
+    expect([...order].sort((a, b) => a - b), 'sections in page order').toEqual(order);
+    await expect(page.locator('#essay a[href*="linkedin.com/pulse/"]')).toHaveText('Read the essay on LinkedIn');
+  });
+
+  test('the color control switches theme and mode, live and remembered', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e.message)));
+    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveClass(/is-ready/, { timeout: 7000 });
+    const html = page.locator('html');
+    await expect(html).toHaveAttribute('data-palette', themeIds[0]);
+    await expect(html).toHaveAttribute('data-mode', 'light');
+    await expect(page.locator('[data-loader]')).toHaveCount(0, { timeout: 4000 });
+    // Into the world, so the switch recolors a running scene.
+    await page.evaluate(() => window.scrollTo(0, document.getElementById('pinecone').offsetTop));
+    await page.waitForTimeout(400);
+    const swatch = page.getByRole('radio', { name: 'Morning' });
+    await swatch.check();
+    await expect(html).toHaveAttribute('data-palette', 'morning');
+    const toggle = page.getByRole('button', { name: 'Dark mode' });
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await toggle.click();
+    await expect(html).toHaveAttribute('data-mode', 'dark');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    const paper = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    await page.reload();
+    await expect(html).toHaveAttribute('data-palette', 'morning');
+    await expect(html).toHaveAttribute('data-mode', 'dark');
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--paper').trim())).not.toBe('');
+    expect(paper).not.toBe('rgb(238, 232, 220)');
+    expect(errors, 'console errors').toEqual([]);
+  });
+
+  test('the color control works from the keyboard', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'keyboard check');
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveClass(/is-ready/, { timeout: 7000 });
+    await page.getByRole('radio', { name: 'Dusk' }).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('html')).toHaveAttribute('data-palette', themeIds[1]);
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Dark mode' })).toBeFocused();
   });
 
   test('the loader finishes and the page shows', async ({ page }) => {

@@ -9,6 +9,7 @@
  */
 import '../styles/story.css';
 import profile from '../data/profile.json';
+import { palettes, paletteCss, DEFAULT_PALETTE } from '../lib/palettes';
 import literata from '@fontsource-variable/literata/files/literata-latin-standard-normal.woff2?url';
 import literataItalic from '@fontsource-variable/literata/files/literata-latin-standard-italic.woff2?url';
 import anybody from '@fontsource-variable/anybody/files/anybody-latin-standard-normal.woff2?url';
@@ -32,6 +33,27 @@ const canonical = new URL(Astro.url.pathname.replace(/\/$/, '') || '/', Astro.si
 const imageUrl = new URL(image, Astro.site);
 const isHome = Astro.url.pathname === '/' || Astro.url.pathname === '';
 
+// Colors: every theme and mode as custom properties (src/lib/palettes.ts), and the paper of
+// each for the browser's own chrome. The head script below picks one before first paint.
+const colors = paletteCss();
+const papers = Object.fromEntries(palettes.map((p) => [p.id, { light: p.light.css.paper, dark: p.dark.css.paper }]));
+const pick = `(() => {
+  const root = document.documentElement;
+  const papers = ${JSON.stringify(papers)};
+  let palette = '${DEFAULT_PALETTE}';
+  let mode = null;
+  try {
+    const p = localStorage.getItem('palette');
+    if (p && papers[p]) palette = p;
+    const m = localStorage.getItem('mode');
+    if (m === 'light' || m === 'dark') mode = m;
+  } catch {}
+  root.dataset.palette = palette;
+  root.dataset.mode = mode || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = papers[palette][root.dataset.mode];
+})();`;
+
 const faces = `
 @font-face{font-family:'Literata Story';font-style:normal;font-display:swap;font-weight:200 900;src:url(${literata}) format('woff2-variations');}
 @font-face{font-family:'Literata Story';font-style:italic;font-display:swap;font-weight:200 900;src:url(${literataItalic}) format('woff2-variations');}
@@ -48,7 +70,8 @@ const faces = `
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     {noindex && <meta name="robots" content="noindex, nofollow" />}
-    <meta name="theme-color" content="#eee8dc" />
+    <meta name="theme-color" content={palettes[0].light.css.paper} />
+    <style is:inline set:html={colors}></style>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="preload" href={literata} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={literataItalic} as="font" type="font/woff2" crossorigin />
@@ -70,6 +93,7 @@ const faces = `
         if (!matchMedia('(prefers-reduced-motion: reduce)').matches) root.classList.add('motion');
       })();
     </script>
+    <script is:inline set:html={pick}></script>
     <slot name="head" />
   </head>
   <body>
@@ -79,10 +103,94 @@ const faces = `
       <div class="shell mast__row">
         {isHome ? <a class="mast__name" href="#top">{profile.name}</a> : <a class="mast__name" href="/">{profile.name}</a>}
         {now && <span class="mast__now" data-now aria-hidden="true"></span>}
+        <div class="tone" role="group" aria-label="Page colors" data-tone>
+          <fieldset class="tone__set">
+            <legend class="sr-only">Color theme</legend>
+            {
+              palettes.map((p) => (
+                <label
+                  class="tone__swatch"
+                  title={p.name}
+                  style={`--lp:${p.light.css.paper};--lw:${p.light.css.dusk};--la:${p.light.world.lit}`}
+                >
+                  <input type="radio" name="palette" value={p.id} />
+                  <span class="tone__chip" aria-hidden="true"></span>
+                  <span class="sr-only">{p.name}</span>
+                </label>
+              ))
+            }
+          </fieldset>
+          <button type="button" class="tone__mode" aria-pressed="false" data-mode-toggle>
+            <span class="sr-only">Dark mode</span>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.25" /><path d="M10 2.75a7.25 7.25 0 0 0 0 14.5z" /></svg>
+          </button>
+        </div>
       </div>
     </header>
     <main id="main" tabindex="-1">
       <slot />
     </main>
+    <script is:inline>
+      // The color control: a theme and a light or dark mode, remembered on this device.
+      // Until the visitor picks a mode, the page follows the system setting. Every change
+      // fires "palettechange" so the 3D world can recolor itself.
+      (() => {
+        const root = document.documentElement;
+        const tone = document.querySelector('[data-tone]');
+        if (!tone) return;
+        const radios = [...tone.querySelectorAll('input[name="palette"]')];
+        const toggle = tone.querySelector('[data-mode-toggle]');
+        const meta = document.querySelector('meta[name="theme-color"]');
+        const store = (k, v) => {
+          try {
+            localStorage.setItem(k, v);
+          } catch {}
+        };
+        const system = matchMedia('(prefers-color-scheme: dark)');
+        const systemMode = () => (system.matches ? 'dark' : 'light');
+        let chosen = false;
+        try {
+          chosen = !!localStorage.getItem('mode');
+        } catch {}
+        // A choice that matches the system is no choice: forget it, and follow the system again.
+        const remember = (mode) => {
+          chosen = mode !== systemMode();
+          try {
+            if (chosen) localStorage.setItem('mode', mode);
+            else localStorage.removeItem('mode');
+          } catch {}
+        };
+        const sync = () => {
+          for (const r of radios) r.checked = r.value === root.dataset.palette;
+          toggle.setAttribute('aria-pressed', String(root.dataset.mode === 'dark'));
+          if (meta) meta.content = getComputedStyle(root).getPropertyValue('--paper').trim();
+        };
+        const apply = (palette, mode) => {
+          if (root.dataset.palette === palette && root.dataset.mode === mode) return;
+          root.dataset.palette = palette;
+          root.dataset.mode = mode;
+          sync();
+          document.dispatchEvent(new CustomEvent('palettechange'));
+        };
+        for (const r of radios) {
+          r.addEventListener('change', () => {
+            if (!r.checked) return;
+            store('palette', r.value);
+            apply(r.value, root.dataset.mode);
+          });
+        }
+        toggle.addEventListener('click', () => {
+          const mode = root.dataset.mode === 'dark' ? 'light' : 'dark';
+          remember(mode);
+          apply(root.dataset.palette, mode);
+        });
+        system.addEventListener('change', () => {
+          if (!chosen) apply(root.dataset.palette, systemMode());
+          // The system came round to the visitor's choice: from here on, follow it again.
+          else if (root.dataset.mode === systemMode()) remember(root.dataset.mode);
+        });
+        sync();
+      })();
+    </script>
   </body>
 </html>

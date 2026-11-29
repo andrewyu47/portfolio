@@ -1,0 +1,291 @@
+---
+/**
+ * The timeline: the same story as the home page, laid out sideways and in the order it
+ * happened, oldest first. Every word comes from src/content/story.md.
+ *
+ * Scrolling down (wheel, trackpad, keyboard, a swipe) moves you left to right along one
+ * long track. It opens flat on paper with the early years, then the paper tips back and
+ * the track runs on through a dusk world (src/scripts/timeline/world.ts), one scene per
+ * stop, the camera travelling sideways between them with a climb at Splunk and a dip over
+ * the workshop crowd. Near the end the paper flies back and the ending is flat again.
+ * A year ruler slides along the bottom with you.
+ *
+ * Without script, or with reduced motion, it is a plain vertical page in the same order:
+ * paper, then dusk stops, then paper, every sentence, photo and player in place.
+ */
+import { Image } from 'astro:assets';
+import Page from '../layouts/Page.astro';
+import Player from '../components/timeline/Player.astro';
+import Views from '../components/timeline/Views.astro';
+import { lead, linkify, figure } from '../lib/story';
+import { part, columns, thread, pairs } from '../components/timeline/text';
+import profile from '../data/profile.json';
+import portrait from '../assets/portrait-source.jpg';
+import roomSkill from '../assets/room-skill-demo-source.jpg';
+import '../styles/timeline.css';
+
+const loader = part('Loading screen');
+const opening = part('Opening');
+const dojo = part('Claude Dojo');
+const sales = part('Salesforce');
+const pine = part('Pinecone');
+const splunk = part('Splunk');
+const essay = part('An essay on why AI makes things up');
+const workshop = part('The Mental Models');
+const more = part('More things');
+const roots = part('Where I come from');
+const end = part('Ending');
+
+const [hello, ...openingRest] = opening.paragraphs;
+const helloMatch = /^(.*?)(Andrew\.)$/.exec(hello);
+const [tBerkeley, tWorkday, tSplunk, tPinecone, tSalesforce, tSkill] = thread(roots.paragraphs[0]);
+
+const essayUrl = 'https://www.linkedin.com/pulse/lecun-studied-llms-i-cs-lewis-both-learned-limits-language-andrew-yu-kogmc/';
+const endLinks: Record<string, string> = { LinkedIn: profile.links.linkedin };
+for (const label of end.links) if (!endLinks[label]) throw new Error(`story.md ending names a link with no address: ${label}`);
+const [thanks, ...endRest] = end.paragraphs;
+
+/** The title of a stop, word by word, with Literata's tiny plus sign set from the text cut. */
+const words = (title: string) => title.split(' ');
+---
+
+<Page title="Timeline" now>
+  <Fragment slot="before">
+    <div class="tl-loader" data-loader aria-hidden="true">
+      <p class="tl-loader__name">{loader.paragraphs[0]}</p>
+      <div class="tl-loader__track"><div class="tl-loader__bar" data-loader-bar></div></div>
+    </div>
+    <Views current="timeline" />
+    <canvas class="tl-world" data-world aria-hidden="true"></canvas>
+    <div class="tl-ruler" data-ruler aria-hidden="true">
+      <div class="tl-ruler__strip" data-ruler-strip></div>
+      <span class="tl-ruler__needle"></span>
+      <span class="tl-ruler__now" data-year-now></span>
+      <span class="tl-ruler__line"><span data-progress></span></span>
+    </div>
+  </Fragment>
+
+  <div class="tl" data-tl>
+    <div class="tl__pin" data-pin>
+      <div class="tl__track" data-track>
+        <span class="tl__thread" data-thread aria-hidden="true"></span>
+
+        <!-- Opening: a calm paper page. -->
+        <section class="stop stop--paper stop--opening" id="top" data-stop data-ground="paper" data-now="" aria-labelledby="hello">
+          <div class="tl-col tl-col--hello">
+            <h1 class="display tl-hello" id="hello">
+              {helloMatch ? <>{helloMatch[1]}<em>{helloMatch[2]}</em></> : hello}
+            </h1>
+            <p class="lede tl-lede">{openingRest[0]}</p>
+          </div>
+          <div class="tl-col prose tl-col--more">
+            {openingRest.slice(1).map((p) => <p>{p}</p>)}
+          </div>
+          <div class="tl-col tl-col--portrait">
+            <Image src={portrait} alt="Andrew Yu" widths={[320, 520, 760]} sizes="(max-width: 760px) 60vw, 22rem" loading="eager" fetchpriority="high" data-poster />
+          </div>
+        </section>
+
+        <section class="stop stop--paper stop--early" id="berkeley" data-stop data-ground="paper" data-now="UC Berkeley" data-at="2012" aria-labelledby="berkeley-h">
+          <div class="tl-col tl-col--early">
+            <span class="tl-dot" aria-hidden="true"></span>
+            <h2 class="tl-early" id="berkeley-h">{tBerkeley}</h2>
+          </div>
+        </section>
+
+        <section class="stop stop--paper stop--early" id="workday" data-stop data-ground="paper" data-now="Workday" data-at="2015" aria-labelledby="workday-h">
+          <div class="tl-col tl-col--early">
+            <span class="tl-dot" aria-hidden="true"></span>
+            <p class="tl-year">2015</p>
+            <h2 class="tl-early" id="workday-h">{tWorkday}</h2>
+          </div>
+        </section>
+
+        <!-- The lift: scroll length for the paper tipping back into the world. -->
+        <div class="tl-gap" data-gap="lift" aria-hidden="true"></div>
+
+        <section class="stop stop--dusk" id="splunk" data-stop data-ground="dusk" data-now={splunk.eyebrow} data-at="2020" data-scene="splunk" aria-labelledby="splunk-h">
+          <div class="tl-col tl-col--head">
+            <p class="tl-year">2020</p>
+            <p class="tl-thread-line">{tSplunk}</p>
+            <p class="eyebrow">{splunk.eyebrow}</p>
+            <h2 class="display tl-title" id="splunk-h">
+              {words(splunk.title!).map((w) => <>{w.includes('+') ? w.split(/(\+)/).map((p) => (p === '+' ? <span class="plus">+</span> : p)) : w}{' '}</>)}
+            </h2>
+          </div>
+          {columns(splunk.paragraphs).map((col) => <div class="tl-col prose">{col.map((p) => <p>{p}</p>)}</div>)}
+          {
+            splunk.numbers.length > 0 && (
+              <div class="tl-col tl-col--figures">
+                <ul class="figures">
+                  {splunk.numbers.map((text) => {
+                    const f = figure(text);
+                    return (
+                      <li>
+                        <span class="figures__num">{f.pre && <span class="figures__pre">{f.pre} </span>}{f.num}</span>
+                        <span class="figures__label">{f.label}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )
+          }
+          <div class="tl-stage" data-stage aria-hidden="true"></div>
+        </section>
+
+        <section class="stop stop--dusk" id="writing" data-stop data-ground="dusk" data-now={essay.eyebrow} data-at="2022" data-scene="essay" aria-labelledby="writing-h">
+          <div class="tl-col tl-col--head">
+            <p class="tl-year">2022</p>
+            <p class="eyebrow">{essay.eyebrow}</p>
+            <h2 class="display tl-title" id="writing-h">{essay.title}</h2>
+          </div>
+          {columns(essay.paragraphs).map((col) => <div class="tl-col prose">{col.map((p) => <p>{p}</p>)}</div>)}
+          <div class="tl-col tl-col--link">
+            <ul class="linkline">
+              {essay.links.map((label) => <li><a href={essayUrl}>{label}</a></li>)}
+            </ul>
+          </div>
+          <div class="tl-stage" data-stage aria-hidden="true"></div>
+        </section>
+
+        <section class="stop stop--dusk" id="workshop" data-stop data-ground="dusk" data-now={workshop.eyebrow} data-at="2024.5" data-scene="workshop" aria-labelledby="workshop-h">
+          <div class="tl-col tl-col--head">
+            <p class="tl-year">July 2024</p>
+            <p class="eyebrow">{workshop.eyebrow}</p>
+            <h2 class="display tl-title" id="workshop-h">
+              {words(workshop.title!).map((w) => <>{w.includes('+') ? w.split(/(\+)/).map((p) => (p === '+' ? <span class="plus">+</span> : p)) : w}{' '}</>)}
+            </h2>
+          </div>
+          {columns(workshop.paragraphs).map((col) => <div class="tl-col prose">{col.map((p) => <p>{p}</p>)}</div>)}
+          <div class="tl-stage" data-stage aria-hidden="true"></div>
+        </section>
+
+        <section class="stop stop--dusk" id="pinecone" data-stop data-ground="dusk" data-now={pine.eyebrow} data-at="2026" data-scene="pine" aria-labelledby="pinecone-h">
+          <div class="tl-col tl-col--head">
+            <p class="tl-year">2026</p>
+            <p class="tl-thread-line">{tPinecone}</p>
+            <p class="eyebrow">{pine.eyebrow}</p>
+            <h2 class="display tl-title" id="pinecone-h">{pine.title}</h2>
+          </div>
+          {columns(pine.paragraphs.slice(0, 4)).map((col) => <div class="tl-col prose">{col.map((p) => <p>{p}</p>)}</div>)}
+          {
+            pine.chart && (
+              <div class="tl-col tl-col--chart">
+                <figure class="tl-chart">
+                  <figcaption class="eyebrow">{pine.chart.caption}</figcaption>
+                  {pine.chart.series.map((s) => (
+                    <div class="tl-chart__group">
+                      <p class="tl-chart__name">{s.name}</p>
+                      <dl>
+                        {s.bars.map((b) => (
+                          <div class:list={['tl-chart__row', { 'tl-chart__row--key': b.label.startsWith('one carefully') }]}>
+                            <dt>{b.label}</dt>
+                            <dd>
+                              <span class="tl-chart__track"><span class="tl-chart__bar" style={`--v:${b.value / 100}`} /></span>
+                              <span class="tl-chart__val">{b.value}%</span>
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </div>
+                  ))}
+                </figure>
+              </div>
+            )
+          }
+          {columns(pine.paragraphs.slice(4)).map((col) => <div class="tl-col prose">{col.map((p) => <p>{p}</p>)}</div>)}
+          <div class="tl-stage" data-stage aria-hidden="true"></div>
+        </section>
+
+        <section class="stop stop--dusk" id="salesforce" data-stop data-ground="dusk" data-now={sales.eyebrow} data-at="2026.5" data-scene="sales" aria-labelledby="salesforce-h">
+          <div class="tl-col tl-col--head">
+            <p class="tl-year">July 2026</p>
+            <p class="tl-thread-line">{tSalesforce}</p>
+            <p class="eyebrow">{sales.eyebrow}</p>
+            <h2 class="display tl-title" id="salesforce-h">{sales.title}</h2>
+          </div>
+          {columns(sales.paragraphs).map((col) => <div class="tl-col prose">{col.map((p) => <p>{p}</p>)}</div>)}
+          <div class="tl-stage" data-stage aria-hidden="true"></div>
+        </section>
+
+        <section class="stop stop--dusk" id="dojo" data-stop data-ground="dusk" data-now={dojo.eyebrow} data-at="2026.58" data-scene="dojo" aria-labelledby="dojo-h">
+          <div class="tl-col tl-col--head">
+            <p class="tl-year">July 2026</p>
+            <p class="eyebrow">{dojo.eyebrow}</p>
+            <h2 class="display tl-title" id="dojo-h">{dojo.title}</h2>
+          </div>
+          {columns(dojo.paragraphs.slice(0, 3)).map((col) => <div class="tl-col prose">{col.map((p) => <p>{p}</p>)}</div>)}
+          <div class="tl-col tl-col--photo">
+            <figure class="tl-photo">
+              <Image src={roomSkill} alt="Andrew leading a session at the July 2026 intensive" widths={[600, 1000, 1420]} sizes="(max-width: 760px) 84vw, 40rem" />
+            </figure>
+          </div>
+          {columns(dojo.paragraphs.slice(3)).map((col) => <div class="tl-col prose">{col.map((p) => <p>{p}</p>)}</div>)}
+          <div class="tl-col tl-col--media">
+            <Player wide src="/media/dojo-capstone-kickoff.mp4" poster="/media/dojo-capstone-kickoff-poster.jpg" captions="/media/dojo-capstone-kickoff.vtt" caption={dojo.media[0]} />
+          </div>
+          <div class="tl-col tl-col--media tl-col--pair">
+            <Player src="/media/rap-prompt-walkthrough.mp4" poster="/media/rap-prompt-walkthrough-poster.jpg" captions="/media/rap-prompt-walkthrough.vtt" caption={dojo.media[1]} />
+            <Player src="/media/claude-terms-rap.mp4" poster="/media/claude-terms-rap-poster.jpg" captions="/media/claude-terms-rap.vtt" caption={dojo.media[2]} />
+          </div>
+          <div class="tl-stage" data-stage aria-hidden="true"></div>
+        </section>
+
+        <section class="stop stop--dusk stop--more" id="more" data-stop data-ground="dusk" data-now={more.eyebrow} data-scene="more" aria-labelledby="more-h">
+          <div class="tl-col tl-col--head">
+            <p class="eyebrow">{more.eyebrow}</p>
+            <h2 class="display tl-title" id="more-h">{more.title}</h2>
+          </div>
+          {
+            pairs(more.items).map((col) => (
+              <ul class="tl-col tl-col--cards">
+                {col.map((item) => {
+                  const [first, rest] = lead(item);
+                  return (
+                    <li class="tl-card">
+                      <p class="tl-card__lead">{first}</p>
+                      {rest && <p class="tl-card__rest">{rest}</p>}
+                    </li>
+                  );
+                })}
+              </ul>
+            ))
+          }
+          <div class="tl-stage" data-stage aria-hidden="true"></div>
+        </section>
+
+        <!-- The return: the paper flies back and fills the screen. -->
+        <div class="tl-gap" data-gap="return" aria-hidden="true"></div>
+
+        <section class="stop stop--paper stop--end" id="end" data-stop data-ground="paper" data-now="" aria-labelledby="end-h">
+          <div class="tl-col tl-col--skill">
+            <span class="tl-dot" aria-hidden="true"></span>
+            <p class="tl-skill">{tSkill}</p>
+          </div>
+          <div class="tl-col tl-col--end">
+            <h2 class="display tl-thanks" id="end-h">{thanks}</h2>
+            {
+              endRest.map((p) => (
+                <p class="lede tl-end-line">
+                  {linkify(p, [
+                    { phrase: "here's my resume", href: '/resume' },
+                    { phrase: "it's on GitHub", href: profile.links.github },
+                  ]).map((part) => (part.href ? <a href={part.href}>{part.text}</a> : part.text))}
+                </p>
+              ))
+            }
+            <ul class="linkline tl-end-links">
+              {end.links.map((label) => <li><a href={endLinks[label]}>{label}</a></li>)}
+            </ul>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</Page>
+
+<script>
+  import { start } from '../scripts/timeline/main';
+  start();
+</script>

@@ -98,6 +98,23 @@ Numbers: 60+ writers taught · 25% faster to ship · 0 legal or compliance probl
 
 ---
 
+## 4b. An essay on why AI makes things up
+
+Eyebrow: Writing
+Title: LeCun, C.S. Lewis, and the limits of language.
+
+This one goes back further. In 2022 I gave a lightning talk at Splunk called "The Limitations of Language." A few months earlier, without my knowing, Yann LeCun and Jacob Browning had published almost the same argument about AI.
+
+Their point: words are a squeezed-down copy of the world, and a lot gets lost in the squeeze. C.S. Lewis got to the same place decades earlier, in an essay called "Transposition."
+
+My own piece is about why language models make things up. When your words don't fit what you mean, you feel it. Something's off, so you stop and try again. A model never gets that feeling. A made-up answer is what you get when that feeling is missing.
+
+I turned the talk into an essay. Years later, the Pinecone test felt like the same idea from the other side: give a model the right words, shaped well, and it does a lot better.
+
+Links (essay): Read the essay on LinkedIn
+
+---
+
 ## 5. The Mental Models workshop
 
 Eyebrow: Mental Models workshop

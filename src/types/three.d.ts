@@ -2,6 +2,18 @@
 // The world module (src/scripts/story/world.ts) is the only user, so it is typed loosely:
 // every name it uses is declared as both a value and a type of 'any'.
 declare module 'three' {
+  export const InstancedBufferAttribute: any;
+  export type InstancedBufferAttribute = any;
+  export const NoColorSpace: any;
+  export type NoColorSpace = any;
+  export const NormalBlending: any;
+  export type NormalBlending = any;
+  export const RingGeometry: any;
+  export type RingGeometry = any;
+  export const UniformsLib: any;
+  export type UniformsLib = any;
+  export const UniformsUtils: any;
+  export type UniformsUtils = any;
   export const AdditiveBlending: any;
   export type AdditiveBlending = any;
   export const BackSide: any;

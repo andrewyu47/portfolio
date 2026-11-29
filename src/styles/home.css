@@ -77,12 +77,12 @@
   pointer-events: none;
   background: linear-gradient(
     90deg,
-    rgb(21 25 47 / 0.9) 0%,
-    rgb(21 25 47 / 0.84) 36%,
-    rgb(21 25 47 / 0.62) 48%,
-    rgb(21 25 47 / 0.3) 58%,
-    rgb(21 25 47 / 0.1) 66%,
-    rgb(21 25 47 / 0) 74%
+    color-mix(in srgb, var(--dusk) 90%, transparent) 0%,
+    color-mix(in srgb, var(--dusk) 84%, transparent) 36%,
+    color-mix(in srgb, var(--dusk) 62%, transparent) 48%,
+    color-mix(in srgb, var(--dusk) 30%, transparent) 58%,
+    color-mix(in srgb, var(--dusk) 10%, transparent) 66%,
+    color-mix(in srgb, var(--dusk) 0%, transparent) 74%
   );
   opacity: 0;
   transition: opacity 0.8s var(--ease);
@@ -312,7 +312,16 @@ html.gl.shade .scrim {
   width: 100%;
   height: auto;
   border-radius: 3px;
-  box-shadow: 0 0 0 6px var(--on-dusk);
+  box-shadow: 0 0 0 6px var(--frame);
+}
+
+/* The essay: its link sits in the reading column, right after the words it points to. */
+.essay__link {
+  font-style: italic;
+}
+.essay__link a {
+  color: var(--amber);
+  text-decoration-color: currentColor;
 }
 
 /* ---------- Players ---------- */
@@ -568,7 +577,7 @@ html.gl.shade .scrim {
   }
   /* The scene plays behind the reading column, so the column gets a ground of its own. */
   .gl .act__body {
-    background: color-mix(in srgb, var(--dusk) 82%, transparent);
+    background: color-mix(in srgb, var(--dusk) var(--body-a, 82%), transparent);
     padding-top: 40px;
     margin-bottom: 24vh;
     padding-bottom: 72px;
@@ -578,7 +587,24 @@ html.gl.shade .scrim {
   }
   .gl .act__pin {
     padding-top: 92px;
-    background: linear-gradient(to bottom, rgb(21 25 47 / 0.85) 0%, rgb(21 25 47 / 0.6) 34%, rgb(21 25 47 / 0) 56%);
+    background: linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--dusk) var(--pin-a, 85%), transparent) 0%,
+      color-mix(in srgb, var(--dusk) calc(var(--pin-a, 85%) - 25%), transparent) var(--pin-hold, 34%),
+      color-mix(in srgb, var(--dusk) 0%, transparent) var(--pin-end, 56%)
+    );
+  }
+  /* The masthead names the section on its own line, so the act's own eyebrow would say it
+     twice, half faded under the masthead. It stays for screen readers. */
+  .js .act__head > .eyebrow,
+  .js .more__head > .eyebrow {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   /* One card at a time, with a peek of its neighbours on each side. */
   .motion .more.is-rail .more__track {

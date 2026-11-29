@@ -8,6 +8,7 @@
  */
 import Lenis from 'lenis';
 import type { Layout, World } from './world';
+import { currentVariant } from '../../lib/palettes';
 
 const TIMEOUT = 4500;
 
@@ -153,7 +154,8 @@ export function start() {
     setupRail();
     measure();
     if (world) {
-      world.warm();
+      // Shaders, buffers and textures get ready behind the loader; never wait more than a second.
+      await Promise.race([world.warm().catch(() => {}), new Promise((r) => setTimeout(r, 1000))]);
       world.frame(window.scrollY, 0);
     }
     landOnHash();
@@ -165,7 +167,9 @@ export function start() {
   });
 
   // ---------- Smooth scroll ----------
-  const lenis = new Lenis({ lerp: 0.1, smoothWheel: true });
+  // A little quicker than Lenis's default 0.1, so the page keeps up with a trackpad's own
+  // momentum instead of trailing behind it.
+  const lenis = new Lenis({ lerp: 0.15, smoothWheel: true });
   document.querySelectorAll<HTMLAnchorElement>('a[href^="#"]').forEach((a) => {
     // The skip link keeps the browser's own behavior: it moves keyboard focus into the page.
     if (a.classList.contains('skip')) return;
@@ -294,6 +298,9 @@ export function start() {
       }
     }
 
+    const css = getComputedStyle(root);
+    const accentInk = css.getPropertyValue('--amber-ink').trim();
+    const accent = css.getPropertyValue('--amber').trim();
     const svg = opening.querySelector<SVGSVGElement>('.opening__path');
     const pathEl = svg?.querySelector('path');
     if (svg && pathEl && shown(svg)) {
@@ -306,7 +313,7 @@ export function start() {
       }
       ops.push((g) => {
         g.save();
-        g.strokeStyle = '#8a4f0f';
+        g.strokeStyle = accentInk;
         g.lineWidth = 1.6;
         g.lineCap = 'round';
         g.setLineDash([5, 7]);
@@ -322,11 +329,11 @@ export function start() {
       const cx = r.left + r.width / 2;
       const cy = r.top + shift + r.height / 2;
       ops.push((g) => {
-        g.fillStyle = '#8a4f0f';
+        g.fillStyle = accentInk;
         g.beginPath();
         g.arc(cx, cy, r.width / 2 + 2, 0, Math.PI * 2);
         g.fill();
-        g.fillStyle = '#e7a33e';
+        g.fillStyle = accent;
         g.beginPath();
         g.arc(cx, cy, r.width / 2, 0, Math.PI * 2);
         g.fill();
@@ -388,6 +395,37 @@ export function start() {
   new ResizeObserver(onResize).observe(document.getElementById('main')!);
   document.fonts?.ready.then(onResize);
 
+  // ---------- Colors ----------
+  // The masthead control changed the theme or mode (Page.astro). The world recolors in
+  // place, and the paper's picture of the opening is drawn again in the new colors.
+  document.addEventListener('palettechange', () => {
+    if (!world) return;
+    world.setPalette(currentVariant());
+    measure();
+    world.invalidate();
+  });
+
+  // ---------- Adaptive quality ----------
+  // Watches the time between frames while the world is drawing. The quickest frames give the
+  // screen's own rhythm (60 or 120 a second); when more than one frame in seven of the last
+  // sixty runs half again as long as that, the world drops a quality step and the count restarts.
+  const gaps: number[] = [];
+  let lastDrawn = 0;
+  let beat = Infinity;
+  function watchFrames(t: number, drew: boolean) {
+    const gap = t - lastDrawn;
+    lastDrawn = drew ? t : 0;
+    if (!drew || !world || gap === t || gap > 250) return; // idle, first frame, or a tab switch
+    gaps.push(gap);
+    if (gaps.length < 60) return;
+    const sorted = [...gaps].sort((a, b) => a - b);
+    // No screen runs slower than 60 a second, so a steady 30 still counts as slow.
+    beat = Math.min(beat, Math.max(6, sorted[6]), 1000 / 60);
+    const slow = gaps.filter((g) => g > beat * 1.5).length;
+    gaps.length = 0;
+    if (slow > 8) world.degrade();
+  }
+
   // ---------- Loop ----------
   let lastFolded = false;
   let lastLanded = false;
@@ -407,7 +445,8 @@ export function start() {
     }
 
     if (world && layout && !document.hidden) {
-      world.frame(y, t / 1000);
+      const drew = world.frame(y, t / 1000);
+      watchFrames(t, drew);
       // From the first pixel of the fold, the 3D sheet carries the opening, so the page hides its copy.
       const folded = y > layout.breakTop;
       if (folded !== lastFolded) {

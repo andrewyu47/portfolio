@@ -27,6 +27,7 @@ const opening = section('Opening');
 const dojo = section('1. Claude Dojo');
 const sales = section('2. Salesforce');
 const pine = section('3. Pinecone');
+const essay = section('4b.');
 const splunk = section('4. Splunk');
 const workshop = section('5. The Mental Models');
 const more = section('6. More things');
@@ -41,6 +42,11 @@ const pdf = '/resume/andrew-yu-resume.pdf';
 const endLinks = { 'Resume (PDF)': pdf, GitHub: profile.links.github, LinkedIn: profile.links.linkedin } as Record<string, string>;
 for (const label of end.links) if (!endLinks[label]) throw new Error(`story.md ending names a link with no address: ${label}`);
 const [thanks, ...endRest] = end.paragraphs;
+// The essay's one link, named by its label in story.md.
+const essayLinks: Record<string, string> = {
+  'Read the essay on LinkedIn': 'https://www.linkedin.com/pulse/lecun-studied-llms-i-cs-lewis-both-learned-limits-language-andrew-yu-kogmc/',
+};
+for (const label of essay.links) if (!essayLinks[label]) throw new Error(`story.md essay names a link with no address: ${label}`);
 
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -133,6 +139,14 @@ const jsonLd = {
       {splunk.paragraphs.map((p) => <p>{p}</p>)}
     </div>
     {splunk.numbers.length > 0 && <Figures items={splunk.numbers} />}
+  </Act>
+
+  <!-- The essay: a line of words drifts apart into fragments behind the title. -->
+  <Act id="essay" eyebrow={essay.eyebrow!} title={essay.title!} scene="essay">
+    <div class="prose reveal">
+      {essay.paragraphs.map((p) => <p>{p}</p>)}
+      {essay.links.map((label) => <p class="essay__link"><a href={essayLinks[label]}>{label}</a></p>)}
+    </div>
   </Act>
 
   <Act id="workshop" eyebrow={workshop.eyebrow!} title={workshop.title!} scene="workshop">

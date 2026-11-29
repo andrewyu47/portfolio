@@ -1,0 +1,816 @@
+/*
+ * The timeline page (src/pages/timeline.astro). Built on story.css: same type, palette
+ * and masthead as the home page. Three states:
+ *   plain              no script or reduced motion: a still vertical page, each stop on its own ground
+ *   .tl-on             the sideways track is set up: the page scrolls down, the track moves left
+ *   .tl-on.tl-gl       the 3D world is running behind it: the stops turn see-through over the canvas
+ */
+
+/* ---------- Loader ---------- */
+
+.tl-loader {
+  display: none;
+}
+.motion .tl-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 22px;
+  background: var(--paper);
+  color: var(--ink);
+  transition:
+    transform 1s var(--ease),
+    visibility 0s linear 1s;
+}
+.tl-loader__name {
+  font-style: italic;
+  font-weight: 300;
+  font-size: clamp(2.25rem, 5vw, 3.75rem);
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.tl-loader__track {
+  width: min(220px, 50vw);
+  height: 1px;
+  background: color-mix(in srgb, var(--ink) 16%, transparent);
+  overflow: hidden;
+}
+.tl-loader__bar {
+  height: 100%;
+  width: 100%;
+  background: var(--amber-ink);
+  transform-origin: left;
+  transform: scaleX(var(--p, 0));
+  transition: transform 0.35s var(--ease);
+}
+.tl-ready .tl-loader {
+  transform: translateY(-100%);
+  visibility: hidden;
+}
+
+/* ---------- The two layouts ---------- */
+
+.tl-views {
+  display: flex;
+  gap: 4px;
+  justify-content: flex-start;
+  padding: 92px var(--gutter) 0;
+  max-width: calc(var(--max) + 2 * var(--gutter));
+  margin-inline: auto;
+  font-family: var(--wide);
+  font-stretch: 125%;
+  font-weight: 540;
+  font-size: 0.6875rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.tl-views a {
+  display: inline-block;
+  padding: 7px 12px;
+  border-radius: 999px;
+  text-decoration: none;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  color: var(--ink);
+}
+.tl-views a[aria-current='page'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+.tl-on .tl-views {
+  position: fixed;
+  z-index: 45;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0;
+  margin: 0;
+  max-width: none;
+}
+html.tl-on[data-ground='dusk'] .tl-views a {
+  color: var(--on-dusk);
+}
+html.tl-on[data-ground='dusk'] .tl-views a[aria-current='page'] {
+  background: var(--on-dusk);
+  border-color: var(--on-dusk);
+  color: var(--dusk);
+}
+
+/* ---------- The world canvas ---------- */
+
+.tl-world {
+  display: none;
+}
+.tl-gl .tl-world {
+  display: block;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100lvh;
+  z-index: 0;
+}
+#main {
+  position: relative;
+  z-index: 1;
+  outline: none;
+}
+
+/* ---------- Plain: a vertical page ---------- */
+
+.stop {
+  padding: clamp(72px, 12vh, 140px) var(--gutter);
+  max-width: calc(var(--max) + 2 * var(--gutter));
+  margin-inline: auto;
+  display: grid;
+  gap: 32px;
+  justify-items: start;
+}
+.stop--paper {
+  background: var(--paper);
+  color: var(--ink);
+}
+.stop--dusk {
+  background: var(--dusk);
+  color: var(--on-dusk);
+  max-width: none;
+  padding-inline: max(var(--gutter), calc((100% - var(--max)) / 2));
+}
+.stop--dusk .eyebrow {
+  color: var(--amber);
+}
+.stop--dusk .figures__num {
+  color: var(--amber);
+}
+.stop--dusk .figures__label {
+  color: var(--mist);
+}
+.tl-col {
+  max-width: 38rem;
+  min-width: 0;
+}
+.tl-stage,
+.tl-gap,
+.tl__thread {
+  display: none;
+}
+.stop--opening {
+  padding-top: 40px;
+}
+/* Still page: one centered reading column, the same measure as the home page's static mode. */
+html:not(.tl-on) .stop {
+  grid-template-columns: minmax(0, 40rem);
+  justify-content: center;
+}
+html:not(.tl-on) .stop--dusk {
+  padding-inline: var(--gutter);
+}
+
+.tl-hello {
+  font-size: clamp(3.25rem, 8vw, 7.5rem);
+  line-height: 0.95;
+  letter-spacing: -0.035em;
+}
+.tl-lede {
+  margin-top: clamp(24px, 3vw, 40px);
+  max-width: 21ch;
+}
+.tl-col--portrait img {
+  width: min(22rem, 60vw);
+  height: auto;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  object-position: 50% 30%;
+  clip-path: inset(0 round 50% 50% 4px 4px / 40% 40% 4px 4px);
+  filter: saturate(0.88) sepia(0.08);
+}
+.tl-col--more p {
+  font-size: 1.1875rem;
+}
+.tl-col--more p:last-child {
+  font-style: italic;
+  color: var(--amber-ink);
+}
+
+/* Years and the running sentence */
+.tl-year {
+  font-family: var(--wide);
+  font-stretch: 125%;
+  font-weight: 560;
+  font-size: 0.75rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  margin-bottom: 14px;
+}
+.stop--dusk .tl-year {
+  color: var(--mist);
+}
+.tl-dot {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--amber);
+  box-shadow: 0 0 0 2px var(--amber-ink);
+  margin-bottom: 26px;
+}
+.tl-skill {
+  font-family: var(--serif);
+  font-weight: 300;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  max-width: 20ch;
+  font-size: clamp(1.75rem, 3vw, 2.75rem);
+}
+/* The running sentence's first pieces: the same italic run-in as the later ones, a size up. */
+.tl-early {
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 300;
+  font-size: clamp(1.5rem, 2.4vw, 2.125rem);
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  max-width: 18ch;
+  color: var(--amber-ink);
+  text-wrap: balance;
+}
+.stop--early .tl-dot + .tl-year {
+  margin-bottom: 10px;
+}
+.tl-thread-line {
+  font-style: italic;
+  font-size: clamp(1.25rem, 1.8vw, 1.625rem);
+  line-height: 1.3;
+  color: var(--amber);
+  margin-bottom: 22px;
+}
+.tl-title {
+  margin-top: 16px;
+  font-size: clamp(2.4rem, 4.4vw, 4.25rem);
+  line-height: 1.04;
+  max-width: 13ch;
+}
+.tl-col.prose p {
+  font-size: 1.125rem;
+  line-height: 1.6;
+}
+
+/* Figures sit in one column on the timeline. */
+.tl-col--figures .figures {
+  grid-template-columns: 1fr;
+  gap: 22px;
+}
+
+/* Photo and players */
+.tl-photo img {
+  width: 100%;
+  height: auto;
+  border-radius: 3px;
+  box-shadow: 0 0 0 6px var(--on-dusk);
+}
+.tl-col--photo {
+  width: min(40rem, 100%);
+}
+.tl-col--media {
+  width: min(40rem, 100%);
+  display: grid;
+  gap: 28px;
+}
+.tl-player__frame {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: #000;
+  border-radius: 3px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--on-dusk) 22%, transparent);
+}
+.tl-player video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.tl-player figcaption {
+  margin-top: 10px;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  font-style: italic;
+  color: var(--mist);
+}
+
+/* Chart */
+.tl-chart {
+  width: min(100%, 34rem);
+}
+.tl-chart .eyebrow {
+  margin-bottom: 18px;
+}
+.tl-chart__group + .tl-chart__group {
+  margin-top: 24px;
+}
+.tl-chart__name {
+  font-size: 1.125rem;
+  margin-bottom: 8px;
+}
+.tl-chart dl {
+  display: grid;
+  gap: 7px;
+}
+.tl-chart__row {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.tl-chart__row dt {
+  font-size: 0.875rem;
+  line-height: 1.3;
+  color: var(--mist);
+}
+.tl-chart__row dd {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tl-chart__track {
+  flex: 1;
+  min-width: 8rem;
+  height: 10px;
+  position: relative;
+}
+.tl-chart__bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--v) * 100%);
+  min-width: 2px;
+  background: color-mix(in srgb, var(--mist) 55%, var(--dusk));
+  border-radius: 0 2px 2px 0;
+}
+.tl-chart__row--key .tl-chart__bar {
+  background: var(--amber);
+}
+.tl-chart__row--key dt {
+  color: var(--on-dusk);
+}
+.tl-chart__val {
+  width: 3em;
+  text-align: right;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-size: 0.9375rem;
+}
+
+/* Cards */
+.tl-col--cards {
+  list-style: none;
+  display: grid;
+  gap: 18px;
+  width: min(24rem, 100%);
+}
+.tl-card {
+  background: var(--paper);
+  color: var(--ink);
+  padding: clamp(20px, 2vw, 28px);
+  border-radius: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tl-card__lead {
+  font-size: clamp(1.25rem, 1.6vw, 1.5rem);
+  font-weight: 340;
+  line-height: 1.18;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+.tl-card__rest {
+  font-size: 1rem;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+/* Ending */
+.tl-thanks {
+  font-size: clamp(3rem, 7vw, 6.5rem);
+  line-height: 0.98;
+  max-width: 12ch;
+}
+.tl-end-line {
+  margin-top: clamp(24px, 3vw, 40px);
+  max-width: 30ch;
+}
+.tl-end-line a {
+  color: var(--amber-ink);
+  text-decoration-color: currentColor;
+}
+.tl-end-links {
+  margin-top: clamp(36px, 7vh, 72px);
+  padding-top: 18px;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+}
+
+/* ---------- The ruler ---------- */
+
+.tl-ruler {
+  display: none;
+}
+.tl-on .tl-ruler {
+  display: block;
+  position: fixed;
+  inset: auto 0 0 0;
+  height: 86px;
+  z-index: 35;
+  pointer-events: none;
+  color: var(--ink);
+  overflow: hidden;
+}
+html[data-ground='dusk'] .tl-ruler {
+  color: var(--on-dusk);
+}
+.tl-ruler__strip {
+  position: absolute;
+  left: 0;
+  bottom: 18px;
+  height: 40px;
+  width: 1px;
+  will-change: transform;
+}
+.tl-tick {
+  position: absolute;
+  bottom: 0;
+  width: 1px;
+  height: 8px;
+  background: currentColor;
+  opacity: 0.35;
+}
+.tl-tick--year {
+  height: 16px;
+  opacity: 0.7;
+}
+.tl-tick__label {
+  position: absolute;
+  bottom: 22px;
+  left: 0;
+  transform: translateX(-50%);
+  font-family: var(--wide);
+  font-stretch: 125%;
+  font-weight: 520;
+  font-size: 0.6875rem;
+  letter-spacing: 0.12em;
+  opacity: 0.85;
+  white-space: nowrap;
+  transition:
+    color 0.3s,
+    opacity 0.3s;
+}
+.tl-tick.is-now {
+  opacity: 1;
+  background: var(--amber);
+}
+.tl-tick.is-now .tl-tick__label {
+  color: var(--amber-ink);
+  opacity: 1;
+}
+html[data-ground='dusk'] .tl-tick.is-now .tl-tick__label {
+  color: var(--amber);
+}
+.tl-tick--event {
+  height: 12px;
+  opacity: 0.8;
+}
+.tl-tick--event .tl-tick__label {
+  font-size: 0.625rem;
+  opacity: 0.75;
+}
+/* Spans of years: Workday, then Splunk, as a shaded strip under the ticks. */
+.tl-band {
+  position: absolute;
+  left: 0;
+  bottom: -15px;
+  height: 12px;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  border-left: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+}
+.tl-band__label {
+  position: absolute;
+  top: 0;
+  padding-left: 7px;
+  font-family: var(--wide);
+  font-stretch: 125%;
+  font-weight: 540;
+  font-size: 0.5rem;
+  line-height: 12px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0.7;
+}
+.tl-ruler__needle {
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  width: 1px;
+  height: 52px;
+  background: var(--amber);
+}
+.tl-ruler__now {
+  position: absolute;
+  left: calc(50% + 9px);
+  bottom: 60px;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 1rem;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--amber-ink);
+}
+html[data-ground='dusk'] .tl-ruler__now {
+  color: var(--amber);
+}
+.tl-ruler__line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+.tl-ruler__line span {
+  position: absolute;
+  inset: 0;
+  background: var(--amber);
+  transform-origin: left;
+  transform: scaleX(var(--p, 0));
+}
+
+/* ---------- The sideways track ---------- */
+
+.tl-on body {
+  overflow-x: clip;
+}
+.tl-on .tl__pin {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  overflow: clip;
+  touch-action: pan-y;
+}
+.tl-on .tl__track {
+  position: relative;
+  display: flex;
+  height: 100%;
+  width: max-content;
+  will-change: transform;
+}
+.tl-on .stop {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: clamp(40px, 4vw, 72px);
+  height: 100%;
+  margin: 0;
+  max-width: none;
+  padding: clamp(104px, 15vh, 150px) clamp(36px, 4vw, 72px) 110px;
+}
+.tl-on .stop--opening {
+  padding-left: var(--gutter);
+  align-items: center;
+  padding-top: 84px;
+  padding-bottom: 96px;
+}
+.tl-on .tl-col {
+  flex: none;
+  width: 25rem;
+  max-width: none;
+}
+.tl-on .tl-col--hello {
+  width: min(44rem, 54vw);
+}
+.tl-on .tl-col--portrait {
+  width: auto;
+}
+.tl-on .tl-col--portrait img {
+  width: min(22rem, 46vh);
+}
+.tl-on .tl-col--more {
+  width: 22rem;
+  margin-top: 22vh;
+}
+.tl-on .tl-col--head {
+  width: 30rem;
+}
+.tl-on .tl-col--early {
+  width: 30rem;
+  margin-top: 18vh;
+}
+.tl-on .tl-col--photo {
+  width: min(40rem, 50vw);
+  margin-top: 4vh;
+}
+.tl-on .tl-col--media {
+  width: min(36rem, 44vw);
+}
+.tl-on .tl-col--pair {
+  width: min(26rem, 32vw);
+}
+.tl-on .tl-col--cards {
+  width: 22rem;
+}
+.tl-on .tl-col--chart {
+  width: 27rem;
+}
+.tl-on .tl-col--link {
+  width: auto;
+  align-self: flex-end;
+}
+.tl-on .tl-col--skill {
+  width: 30rem;
+  margin-top: 14vh;
+}
+.tl-on .tl-col--end {
+  width: 36rem;
+}
+.tl-on .stop--end {
+  padding-right: 14vw;
+}
+.tl-on .tl-stage {
+  display: block;
+  flex: none;
+  width: 52vw;
+  height: 1px;
+}
+.tl-on .tl-gap {
+  display: block;
+  flex: none;
+  width: 70vw;
+}
+.tl-on .tl-gap[data-gap='return'] {
+  width: 45vw;
+}
+/* The early years fade as the paper tips back under them (main.ts sets --lift, 0 to 1). */
+.tl-gl .stop--early,
+.tl-gl .tl__thread {
+  opacity: calc(1 - var(--lift, 0) * 2.4);
+}
+/* The dotted thread through the paper years, at the height of the dots. */
+.tl-on .tl__thread {
+  display: block;
+  position: absolute;
+  top: calc(clamp(104px, 15vh, 150px) + 18vh + 36px);
+  left: 0;
+  width: 0;
+  height: 0;
+  border-top: 1.6px dashed var(--amber-ink);
+  pointer-events: none;
+}
+.tl-on .stop--early .tl-dot {
+  position: relative;
+  z-index: 1;
+}
+
+/* With the world on, the grounds are the canvas. */
+.tl-gl .stop--paper,
+.tl-gl .stop--dusk {
+  background: transparent;
+}
+/* Each stop paints on its own, so a long track never waits on one huge raster. */
+.tl-on .stop {
+  contain: layout paint;
+}
+
+/* Paper years have no masthead fade to scroll under; the track never moves vertically. */
+.tl-on .mast::before,
+.tl-on .mast::after {
+  display: none;
+}
+
+/* ---------- Phone ---------- */
+
+@media (max-width: 760px) {
+  .tl-views {
+    padding-top: 76px;
+  }
+  /* On a phone the pair sits under the name at the start and scrolls away, leaving the masthead its stop name. */
+  .tl-on .tl-views {
+    position: absolute;
+    top: 52px;
+    left: var(--gutter);
+    transform: none;
+    font-size: 0.625rem;
+  }
+  .tl-on .tl-views a {
+    padding: 5px 10px;
+  }
+  .tl-chart__row {
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    gap: 8px;
+  }
+  .tl-on .stop {
+    gap: 28px;
+    padding: 108px 24px 104px;
+  }
+  .tl-on .stop--opening {
+    padding-top: 96px;
+    align-items: flex-start;
+  }
+  .tl-on .tl-col,
+  .tl-on .tl-col--head,
+  .tl-on .tl-col--early,
+  .tl-on .tl-col--skill,
+  .tl-on .tl-col--end,
+  .tl-on .tl-col--chart,
+  .tl-on .tl-col--photo,
+  .tl-on .tl-col--media,
+  .tl-on .tl-col--pair,
+  .tl-on .tl-col--cards,
+  .tl-on .tl-col--more {
+    width: 80vw;
+  }
+  .tl-on .tl-col--hello {
+    width: 84vw;
+  }
+  .tl-on .tl-col--portrait img {
+    width: min(60vw, 40vh);
+  }
+  .tl-on .tl-col--more {
+    align-self: flex-start;
+  }
+  .tl-on .tl-col--early,
+  .tl-on .tl-col--skill {
+    margin-top: 12vh;
+  }
+  .tl-on .tl__thread {
+    top: calc(108px + 12vh + 36px);
+  }
+  .tl-on .tl-col.prose p {
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+  .tl-on .tl-col--cards {
+    gap: 14px;
+  }
+  .tl-on .tl-card {
+    padding: 18px;
+  }
+  .tl-on .tl-card__lead {
+    font-size: 1.1875rem;
+  }
+  .tl-on .tl-card__rest {
+    font-size: 0.9375rem;
+  }
+  .tl-on .tl-title {
+    font-size: 2.25rem;
+  }
+  .tl-on .tl-hello {
+    font-size: 3.5rem;
+  }
+  .tl-on .tl-stage {
+    width: 74vw;
+  }
+  .tl-on .tl-gap {
+    width: 70vw;
+  }
+  .tl-on .tl-gap[data-gap='return'] {
+    width: 45vw;
+  }
+  /* On a phone the dusk stops sit in the middle of the screen, not all at the top. */
+  .tl-on .stop--dusk {
+    align-items: safe center;
+  }
+  .tl-on .tl-col--chart .tl-chart {
+    width: 100%;
+  }
+  .tl-on .tl-chart__track {
+    min-width: 0;
+  }
+  .tl-on .tl-ruler {
+    height: 74px;
+  }
+  .tl-on .stop--end {
+    padding-right: 10vw;
+  }
+}
+
+/* Short screens: keep every column above the ruler. */
+@media (min-width: 761px) and (max-height: 760px) {
+  .tl-on .tl-col.prose p {
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+  .tl-on .tl-title {
+    font-size: clamp(2.2rem, 3.6vw, 3.4rem);
+  }
+}
+
+/* Without the world, the stops' own grounds carry the page: no empty lift or return. */
+.tl-on:not(.tl-gl) .tl-gap {
+  width: 0;
+}
+.tl-on:not(.tl-gl) .tl-stage {
+  width: 6vw;
+}
