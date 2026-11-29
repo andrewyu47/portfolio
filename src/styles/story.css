@@ -348,10 +348,8 @@ html[data-ground='dusk'] body {
 }
 
 /* ---------- The color control, at the right of the masthead ----------
-   Each swatch is the page in miniature: its paper folding into its world, with the world's
-   one light in it. A chip always shows its theme's light paper and world, in either mode,
-   since in dark mode every theme's paper and world are near black. The half-moon beside
-   them turns the paper dark. Only with script, since only script can apply a choice. */
+   One button: a half-moon that turns the page dark, and back. Only with script, since
+   only script can apply a choice. (Until Nov 29 2026 five theme swatches sat beside it.) */
 
 .tone {
   display: none;
@@ -359,7 +357,6 @@ html[data-ground='dusk'] body {
 .js .tone {
   display: flex;
   align-items: center;
-  gap: 6px;
   align-self: center;
   pointer-events: auto;
   margin-left: 14px;
@@ -370,67 +367,10 @@ html[data-ground='dusk'] body {
 .mast__name + .tone {
   margin-left: auto;
 }
-.tone__set {
-  display: flex;
-  gap: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-}
-.tone__swatch {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  cursor: pointer;
-}
-.tone__swatch input {
-  position: absolute;
-  inset: 0;
-  z-index: 1; /* above the chip, which scales on hover */
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-.tone__chip {
-  --p: var(--lp);
-  --w: var(--lw);
-  --a: var(--la);
-  width: 15px;
-  height: 15px;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle at 70% 70%, var(--a) 0 2.4px, transparent 3px),
-    linear-gradient(135deg, var(--p) 0 50%, var(--w) 50% 100%);
-  box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 34%, transparent);
-  transition:
-    transform 0.25s var(--ease),
-    box-shadow 0.25s var(--ease);
-}
-.tone__swatch:hover .tone__chip {
-  transform: scale(1.12);
-}
-/* The chosen theme: a ring, set off from the chip by a gap of the ground under the masthead. */
-.tone {
-  --gap: var(--paper);
-}
-html[data-ground='dusk'] .tone {
-  --gap: var(--dusk);
-}
-.tone__swatch input:checked + .tone__chip {
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, currentColor 34%, transparent),
-    0 0 0 2.75px var(--gap),
-    0 0 0 4px currentColor;
-}
-.tone__swatch input:focus-visible + .tone__chip,
 .tone__mode:focus-visible {
   outline: 2px solid var(--amber-ink);
   outline-offset: 5px;
 }
-html[data-ground='dusk'] .tone__swatch input:focus-visible + .tone__chip,
 html[data-ground='dusk'] .tone__mode:focus-visible {
   outline-color: var(--amber);
 }
@@ -439,10 +379,9 @@ html[data-ground='dusk'] .tone__mode:focus-visible {
   place-items: center;
   width: 30px;
   height: 26px;
-  margin: 0 0 0 4px;
+  margin: 0;
   padding: 0;
   border: 0;
-  border-left: 1px solid color-mix(in srgb, currentColor 26%, transparent);
   background: none;
   color: inherit;
   cursor: pointer;
@@ -450,7 +389,6 @@ html[data-ground='dusk'] .tone__mode:focus-visible {
 .tone__mode svg {
   width: 17px;
   height: 17px;
-  margin-left: 6px;
   transition: transform 0.5s var(--ease);
 }
 .tone__mode circle {

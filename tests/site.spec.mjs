@@ -3,7 +3,7 @@
 //   - has a title, a description, and exactly one h1
 //   - does not scroll sideways
 //   - has no serious accessibility violations (axe), with a light and a dark system setting,
-//     and in every color theme (src/lib/palettes.ts) in its light and its dark mode
+//     and in the palette (src/lib/palettes.ts) in its light and its dark mode
 //   - stays complete and still with reduced motion
 // Then, for the home page: the story is all there and in order, the loader always
 // finishes, the page is whole without WebGL, and the color control works and is remembered. The old pages redirect to their places
@@ -154,7 +154,7 @@ test.describe('home page story', () => {
     await expect(page.locator('#essay a[href*="linkedin.com/pulse/"]')).toHaveText('Read the essay on LinkedIn');
   });
 
-  test('the color control switches theme and mode, live and remembered', async ({ page }) => {
+  test('one palette: the dark mode switch works live and is remembered, and there is no theme picker', async ({ page }) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e.message)));
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -168,9 +168,9 @@ test.describe('home page story', () => {
     // Into the world, so the switch recolors a running scene.
     await page.evaluate(() => window.scrollTo(0, document.getElementById('pinecone').offsetTop));
     await page.waitForTimeout(400);
-    const swatch = page.getByRole('radio', { name: 'Morning' });
-    await swatch.check();
-    await expect(html).toHaveAttribute('data-palette', 'morning');
+    await expect(page.locator('input[name="palette"]')).toHaveCount(0);
+    // The teal accent on paper.
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--amber-ink').trim())).toBe('#0b5f69');
     const toggle = page.getByRole('button', { name: 'Dark mode' });
     await expect(toggle).toHaveAttribute('aria-pressed', 'false');
     await toggle.click();
@@ -178,10 +178,12 @@ test.describe('home page story', () => {
     await expect(toggle).toHaveAttribute('aria-pressed', 'true');
     const paper = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     await page.reload();
-    await expect(html).toHaveAttribute('data-palette', 'morning');
+    await expect(html).toHaveAttribute('data-palette', 'teal');
     await expect(html).toHaveAttribute('data-mode', 'dark');
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--paper').trim())).not.toBe('');
-    expect(paper).not.toBe('rgb(238, 232, 220)');
+    expect(paper).not.toBe('rgb(243, 245, 245)');
+    // The dark paper of the one palette.
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--paper').trim())).toBe('#0e1617');
     expect(errors, 'console errors').toEqual([]);
   });
 
@@ -189,11 +191,11 @@ test.describe('home page story', () => {
     test.skip(isMobile, 'keyboard check');
     await page.goto('/');
     await expect(page.locator('html')).toHaveClass(/is-ready/, { timeout: 7000 });
-    await page.getByRole('radio', { name: 'Dusk' }).focus();
-    await page.keyboard.press('ArrowRight');
-    await expect(page.locator('html')).toHaveAttribute('data-palette', themeIds[1]);
-    await page.keyboard.press('Tab');
-    await expect(page.getByRole('button', { name: 'Dark mode' })).toBeFocused();
+    const toggle = page.getByRole('button', { name: 'Dark mode' });
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('html')).toHaveAttribute('data-mode', /dark|light/);
+    await expect(toggle).toHaveAttribute('aria-pressed', String((await page.locator('html').getAttribute('data-mode')) === 'dark'));
   });
 
   test('sound is off until clicked, toggles, and is remembered', async ({ page }) => {

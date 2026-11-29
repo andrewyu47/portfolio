@@ -61,7 +61,7 @@ For a while there were two layouts: this story, and the same story laid sideways
 
 ## The look, in one breath
 
-Two grounds. Paper is `#EEE8DC` with ink `#221E2B`. Dusk is deep indigo (`#15192F`) with cream type. Lamplight amber `#E7A33E` is for anything that stands for a person or a result: lit chairs, crowd lights, the key bar. The type is Literata everywhere, light and big for titles. Anybody, set wide and small in capitals, is the only other voice, used for labels. Every page (home, /resume, /404, the unlisted /for/ pages) uses `src/styles/story.css`, so it all reads as one system.
+One palette, black, teal, white and grey, with a light and a dark mode (the half-moon in the masthead; it follows the system until you choose). In light mode the paper is a white grey (`#F3F5F5`) with near-black ink, and the world is a black teal. The teal (`#0B5F69` on paper, `#7FCFCF` at night) is the one from the earlier lab-manual site, and it marks anything that stands for a person or a result: lit chairs, crowd lights, the key bar, links. The type is Literata everywhere, light and big for titles. Anybody, set wide and small in capitals, is the only other voice, used for labels. Every page (home, /resume, /404, the unlisted /for/ pages) uses `src/styles/story.css`, so it all reads as one system. Colors live only in `src/lib/palettes.ts`. The five themes and the picker that came before (Nov 28 to 29) are in `_archive/2026-11-palettes/`.
 
 ## How to change things
 

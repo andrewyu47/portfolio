@@ -28,6 +28,7 @@ import profile from '../data/profile.json';
 import portrait from '../assets/portrait-source.jpg';
 import roomSkill from '../assets/room-skill-demo-source.jpg';
 import dojoGroup from '../assets/dojo-group-source.jpg';
+import workshopSpeaking from '../assets/workshop-speaking-source.jpg';
 import '../styles/home.css';
 
 const loader = section('Loading screen');
@@ -166,7 +167,13 @@ const jsonLd = {
 
   <Act id="workshop" eyebrow={workshop.eyebrow!} title={workshop.title!} scene="workshop">
     <div class="prose reveal">
-      {workshop.paragraphs.map((p) => <p>{p}</p>)}
+      {workshop.paragraphs.slice(0, 1).map((p) => <p>{p}</p>)}
+    </div>
+    <figure class="photo reveal">
+      <Image src={workshopSpeaking} alt="Andrew speaking at the decision-making workshop in July 2024" widths={[600, 1000, 1440]} sizes="(max-width: 760px) 92vw, 52vw" />
+    </figure>
+    <div class="prose reveal">
+      {workshop.paragraphs.slice(1).map((p) => <p>{p}</p>)}
     </div>
   </Act>
 

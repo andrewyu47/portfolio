@@ -105,23 +105,7 @@ const faces = `
       <div class="shell mast__row">
         {isHome ? <a class="mast__name" href="#top">{profile.name}</a> : <a class="mast__name" href="/">{profile.name}</a>}
         {now && <span class="mast__now" data-now aria-hidden="true"></span>}
-        <div class="tone" role="group" aria-label="Page colors" data-tone>
-          <fieldset class="tone__set">
-            <legend class="sr-only">Color theme</legend>
-            {
-              palettes.map((p) => (
-                <label
-                  class="tone__swatch"
-                  title={p.name}
-                  style={`--lp:${p.light.css.paper};--lw:${p.light.css.dusk};--la:${p.light.world.lit}`}
-                >
-                  <input type="radio" name="palette" value={p.id} />
-                  <span class="tone__chip" aria-hidden="true"></span>
-                  <span class="sr-only">{p.name}</span>
-                </label>
-              ))
-            }
-          </fieldset>
+        <div class="tone" data-tone>
           <button type="button" class="tone__mode" aria-pressed="false" data-mode-toggle>
             <span class="sr-only">Dark mode</span>
             <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.25" /><path d="M10 2.75a7.25 7.25 0 0 0 0 14.5z" /></svg>
@@ -146,7 +130,8 @@ const faces = `
       <slot />
     </main>
     <script is:inline>
-      // The color control: a theme and a light or dark mode, remembered on this device.
+      // The color control: light or dark mode, remembered on this device. (One palette;
+      // the radios this script still reads were the old theme picker and are gone.)
       // Until the visitor picks a mode, the page follows the system setting. Every change
       // fires "palettechange" so the 3D world can recolor itself.
       (() => {
