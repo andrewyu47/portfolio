@@ -1,12 +1,46 @@
 ---
-import Base from '../layouts/Base.astro';
-import Lab01 from '../components/home/Lab01.astro';
-import WorkRows from '../components/home/WorkRows.astro';
-import Lab02 from '../components/home/Lab02.astro';
-import MoreWork from '../components/home/MoreWork.astro';
-import PathStrip from '../components/home/PathStrip.astro';
-import Reach from '../components/home/Reach.astro';
+/**
+ * The home page: one long scroll, every word from src/content/story.md, in its order.
+ *
+ * It opens as a calm paper page. Then the paper, with the opening still printed on it,
+ * tips back and falls into a dusk world (src/scripts/story/world.ts), where each piece of
+ * work has its own scene under a big, still sentence. Near the end the paper flies back,
+ * fills the screen, and the page is flat again for "where I come from" and the ending.
+ *
+ * Without WebGL, without script, or with reduced motion, the same page renders still:
+ * paper, then dusk sections, then paper, with every sentence, photo, and player in place.
+ */
+import { Image } from 'astro:assets';
+import Page from '../layouts/Page.astro';
+import Act from '../components/story/Act.astro';
+import Figures from '../components/story/Figures.astro';
+import Player from '../components/story/Player.astro';
+import Chart from '../components/story/Chart.astro';
+import { section, lead, linkify } from '../lib/story';
 import profile from '../data/profile.json';
+import portrait from '../assets/portrait-source.jpg';
+import roomSkill from '../assets/room-skill-demo-source.jpg';
+import '../styles/home.css';
+
+const loader = section('Loading screen');
+const opening = section('Opening');
+const dojo = section('1. Claude Dojo');
+const sales = section('2. Salesforce');
+const pine = section('3. Pinecone');
+const splunk = section('4. Splunk');
+const workshop = section('5. The Mental Models');
+const more = section('6. More things');
+const roots = section('7. Where I come from');
+const end = section('8. Ending');
+
+const [hello, ...openingRest] = opening.paragraphs;
+// "Hi, I'm Andrew." The name is set in italic.
+const helloMatch = /^(.*?)(Andrew\.)$/.exec(hello);
+
+const pdf = '/resume/andrew-yu-resume.pdf';
+const endLinks = { 'Resume (PDF)': pdf, GitHub: profile.links.github, LinkedIn: profile.links.linkedin } as Record<string, string>;
+for (const label of end.links) if (!endLinks[label]) throw new Error(`story.md ending names a link with no address: ${label}`);
+const [thanks, ...endRest] = end.paragraphs;
 
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -21,11 +55,155 @@ const jsonLd = {
 };
 ---
 
-<Base jsonLd={jsonLd}>
-  <Lab01 />
-  <WorkRows />
-  <Lab02 />
-  <MoreWork />
-  <PathStrip />
-  <Reach />
-</Base>
+<Page jsonLd={jsonLd} now>
+  <Fragment slot="before">
+    <div class="loader" data-loader aria-hidden="true">
+      <p class="loader__name">{loader.paragraphs[0]}</p>
+      <div class="loader__track"><div class="loader__bar" data-loader-bar></div></div>
+    </div>
+    <canvas class="world" data-world aria-hidden="true"></canvas>
+    <div class="scrim" aria-hidden="true"></div>
+  </Fragment>
+
+  <!-- Opening: a calm paper page. -->
+  <section class="opening ground-paper" id="top" data-ground="paper" aria-labelledby="hello">
+    <div class="shell opening__grid">
+      <div class="opening__words">
+        <h1 class="display opening__hello" id="hello">
+          {helloMatch ? <>{helloMatch[1]}<em>{helloMatch[2]}</em></> : hello}
+        </h1>
+        <p class="lede opening__lede">{openingRest[0]}</p>
+        <div class="prose opening__more">
+          {openingRest.slice(1).map((p) => <p>{p}</p>)}
+        </div>
+      </div>
+      <div class="opening__portrait">
+        <Image src={portrait} alt="Andrew Yu" widths={[320, 520, 760]} sizes="(max-width: 760px) 46vw, 28vw" loading="eager" fetchpriority="high" data-poster />
+      </div>
+    </div>
+    <svg class="opening__path" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M78 44 C 92 58, 58 72, 70 86 S 72 96, 72 100" />
+    </svg>
+    <span class="opening__dot" aria-hidden="true"></span>
+  </section>
+
+  <!--
+    The break: scroll length for the paper tipping back into the world. It overlaps the last
+    screen of the opening, so the fold starts while the words are still in view. Empty and
+    zero height without WebGL.
+  -->
+  <div class="break" data-break aria-hidden="true"></div>
+
+  <Act id="dojo" eyebrow={dojo.eyebrow!} title={dojo.title!} scene="dojo">
+    <div class="prose reveal">
+      {dojo.paragraphs.slice(0, 3).map((p) => <p>{p}</p>)}
+    </div>
+    <figure class="photo reveal">
+      <Image src={roomSkill} alt="Andrew leading a session at the July 2026 intensive" widths={[600, 1000, 1420]} sizes="(max-width: 760px) 92vw, 52vw" />
+    </figure>
+    <div class="prose reveal">
+      {dojo.paragraphs.slice(3).map((p) => <p>{p}</p>)}
+    </div>
+    {dojo.numbers.length > 0 && <Figures items={dojo.numbers} />}
+    <div class="media">
+      <Player size="wide" src="/media/dojo-capstone-kickoff.mp4" poster="/media/dojo-capstone-kickoff-poster.jpg" captions="/media/dojo-capstone-kickoff.vtt" caption={dojo.media[0]} />
+      <Player src="/media/rap-prompt-walkthrough.mp4" poster="/media/rap-prompt-walkthrough-poster.jpg" captions="/media/rap-prompt-walkthrough.vtt" caption={dojo.media[1]} />
+      <Player src="/media/claude-terms-rap.mp4" poster="/media/claude-terms-rap-poster.jpg" captions="/media/claude-terms-rap.vtt" caption={dojo.media[2]} />
+    </div>
+  </Act>
+
+  <Act id="salesforce" eyebrow={sales.eyebrow!} title={sales.title!} scene="sales">
+    <div class="prose reveal">
+      {sales.paragraphs.map((p) => <p>{p}</p>)}
+    </div>
+  </Act>
+
+  <Act id="pinecone" eyebrow={pine.eyebrow!} title={pine.title!} scene="pine">
+    <div class="prose reveal">
+      {pine.paragraphs.slice(0, 4).map((p) => <p>{p}</p>)}
+    </div>
+    <div class="prose reveal">
+      {pine.paragraphs.slice(4).map((p) => <p>{p}</p>)}
+    </div>
+    {pine.chart && <Chart chart={pine.chart} />}
+  </Act>
+
+  <Act id="splunk" eyebrow={splunk.eyebrow!} title={splunk.title!} scene="splunk">
+    <div class="prose reveal">
+      {splunk.paragraphs.map((p) => <p>{p}</p>)}
+    </div>
+    {splunk.numbers.length > 0 && <Figures items={splunk.numbers} />}
+  </Act>
+
+  <Act id="workshop" eyebrow={workshop.eyebrow!} title={workshop.title!} scene="workshop">
+    <div class="prose reveal">
+      {workshop.paragraphs.map((p) => <p>{p}</p>)}
+    </div>
+  </Act>
+
+  <!-- More things I've built: the cards travel sideways while the page scrolls down. -->
+  <section class="more ground-dusk" id="more" data-scene="more" data-now={more.eyebrow} data-more aria-labelledby="more-h">
+    <div class="more__pin">
+      <div class="shell more__head">
+        <p class="eyebrow">{more.eyebrow}</p>
+        <h2 class="display more__title" id="more-h">{more.title}</h2>
+      </div>
+      <div class="more__rail">
+        <ul class="more__track" data-track>
+          {
+            more.items.map((item) => {
+              const [first, rest] = lead(item);
+              return (
+                <li class="card">
+                  <p class="card__lead">{first}</p>
+                  {rest && <p class="card__rest">{rest}</p>}
+                </li>
+              );
+            })
+          }
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!--
+    The return: the paper flies back and fills the screen. When it lands, the pin puts down
+    a flat copy of it (the dotted path and its dot, where they were at the break).
+  -->
+  <div class="return" data-return aria-hidden="true">
+    <div class="return__pin">
+      <svg class="return__path" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M72 0 L 72 50" /></svg>
+      <span class="return__dot"></span>
+    </div>
+  </div>
+
+  <section class="roots ground-paper" id="roots" data-ground="paper" aria-label="Where I come from">
+    <div class="shell">
+      <p class="roots__text reveal">{roots.paragraphs[0]}</p>
+    </div>
+  </section>
+
+  <section class="end ground-paper" id="end" data-ground="paper" aria-labelledby="end-h">
+    <div class="shell">
+      <h2 class="display end__thanks reveal" id="end-h">{thanks}</h2>
+      {
+        endRest.map((p) => (
+          <p class="lede end__line reveal">
+            {linkify(p, [
+              { phrase: "here's my resume", href: '/resume' },
+              { phrase: "it's on GitHub", href: profile.links.github },
+            ]).map((part) => (part.href ? <a href={part.href}>{part.text}</a> : part.text))}
+          </p>
+        ))
+      }
+      <ul class="linkline end__links">
+        {end.links.map((label) => <li><a href={endLinks[label]}>{label}</a></li>)}
+      </ul>
+    </div>
+  </section>
+</Page>
+
+<script>
+  import { start } from '../scripts/story/main';
+  start();
+</script>

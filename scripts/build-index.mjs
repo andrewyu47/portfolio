@@ -3,10 +3,14 @@
 //
 //   node scripts/build-index.mjs
 //
-// Reads   src/content/{work,lessons,writing}/*.mdx  and  src/data/{profile,timeline}.json
+// Reads   src/content/story.md (the home page's words, in order),
+//         src/content/{work,lessons,writing}/*.mdx  and  src/data/{profile,timeline}.json
 // Writes  src/data/generated/portfolio-index.json   (imported by the MCP endpoint)
 //         public/llms.txt                           (short map of the site for language models)
-//         public/llms-full.txt                      (every page as plain text)
+//         public/llms-full.txt                      (the home page as plain text, then the longer notes)
+//
+// The site is one page now. Every URL written here is a place on it (https://andrewyu.app/#pinecone),
+// taken from src/lib/old-urls.mjs, the same map the redirects use, so nothing points at a redirect.
 //
 // Runs before `astro build` and `astro dev` (see package.json), so the MCP server,
 // llms.txt, and the pages can never disagree about a fact.
@@ -15,6 +19,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse as parseYaml } from 'yaml';
+import { OLD_URLS } from '../src/lib/old-urls.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://andrewyu.app';
@@ -81,12 +86,41 @@ function readCollection(name, urlFor) {
 
 const profile = readJson('src/data/profile.json', {});
 const timeline = readJson('src/data/timeline.json', []);
-const work = readCollection('work', (slug) => `/work/${slug}`);
-const lessons = readCollection('lessons', (slug) => `/teaching/${slug}`);
-const writing = readCollection('writing', (slug, d) => d.externalUrl ? '' : `/writing/${slug}`).map((w) => ({
+/** Where an old page's content lives on the one-page site now. */
+const place = (oldPath) => {
+  const to = OLD_URLS[oldPath];
+  if (!to) throw new Error(`src/lib/old-urls.mjs has no place for ${oldPath}`);
+  return to;
+};
+const work = readCollection('work', (slug) => place(`/work/${slug}`));
+const lessons = readCollection('lessons', (slug) => place(`/teaching/${slug}`));
+const writing = readCollection('writing', (slug, d) => d.externalUrl ? '' : place(`/writing/${slug}`)).map((w) => ({
   ...w,
-  url: w.externalUrl || `${SITE}/writing/${w.slug}`,
+  url: w.externalUrl || w.url,
 }));
+
+// ---- story.md: the home page's sections, with the anchor each one lives at ----
+
+const ANCHORS = { 'Opening': 'top', '1.': 'dojo', '2.': 'salesforce', '3.': 'pinecone', '4.': 'splunk', '5.': 'workshop', '6.': 'more', '7.': 'roots', '8.': 'end' };
+const DIRECTIONS = [/^\(.*\)$/, /^Short cards, /, /^One short paragraph, /, /^Links \(/];
+const story = fs
+  .readFileSync(path.join(root, 'src/content/story.md'), 'utf8')
+  .split(/^## /m)
+  .slice(1)
+  .map((chunk) => {
+    const [heading, ...rest] = chunk.split('\n');
+    const key = Object.keys(ANCHORS).find((k) => heading.startsWith(k));
+    const s = { heading: heading.trim(), url: key ? `${SITE}/#${ANCHORS[key]}` : SITE, lines: [] };
+    for (const raw of rest) {
+      const l = raw.trim();
+      if (!l || l === '---' || DIRECTIONS.some((re) => re.test(l))) continue;
+      const field = /^(Eyebrow|Title):\s*(.+)$/.exec(l);
+      if (field) s[field[1].toLowerCase()] = field[2];
+      else if (!/^Media:/.test(l)) s.lines.push(l.replace(/^- /, '- '));
+    }
+    return s;
+  })
+  .filter((s) => s.heading !== 'Loading screen');
 
 const index = { site: SITE, profile, work, lessons, writing, timeline };
 
@@ -104,18 +138,16 @@ const llms = [
   '',
   profile.about ?? '',
   '',
-  '## Work',
+  '## The home page, in order',
+  ...story.filter((s) => s.title).map((s) => line(s.title, s.url, s.lines[0]?.replace(/^- /, ''))),
+  line('Where I come from', `${SITE}/#roots`),
+  '',
+  '## Longer notes on the same work',
   ...work.map((w) => line(w.title, w.url, w.outcome)),
-  '',
-  '## Lessons',
   ...lessons.map((l) => line(l.title, l.url, l.idea)),
-  '',
-  '## Writing',
   ...writing.map((w) => line(w.title, w.url, w.summary)),
   '',
   '## More',
-  line('Path', `${SITE}/path`, 'education, roles, and what was shipped when'),
-  line('Teaching', `${SITE}/teaching`, 'Claude Dojo, live training, and the lessons above'),
   line('Resume', `${SITE}/resume`),
   line('MCP server', `${SITE}/mcp`, 'this portfolio as read-only tools for any MCP client'),
   line('Full text', `${SITE}/llms-full.txt`, 'every page as plain text'),
@@ -131,6 +163,16 @@ const full = [
   profile.oneLine ?? '',
   '',
   profile.about ?? '',
+  '',
+  '# The home page, in order',
+  '',
+  ...story.flatMap((s) => [
+    `## ${s.title ?? s.heading.replace(/^\d+\.\s*/, '').replace(/\s*\(.*\)$/, '')}`,
+    `URL: ${s.url}`,
+    '',
+    ...s.lines.flatMap((l) => [l, '']),
+  ]),
+  '# Longer notes',
   '',
   ...section('Work', work, (w) => [
     `## ${w.title}`,

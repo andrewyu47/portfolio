@@ -23,7 +23,7 @@ import index from '../../data/generated/portfolio-index.json';
 
 export const MAX_BODY_BYTES = 100 * 1024;
 const SITE = 'https://andrewyu.app';
-const CONNECT_PAGE = `${SITE}/teaching/connect`;
+const CONNECT_PAGE = `${SITE}/#more`;
 
 const SERVER_INFO = { name: 'andrewyu-app', title: "Andrew Yu's portfolio", version: '1.0.0' };
 const INSTRUCTIONS =
@@ -226,8 +226,7 @@ const POINTER_HTML = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><title>MCP endpoint · Andrew Yu</title>
 <style>
-:root{color-scheme:light dark;--stock:#edefea;--ink:#0b5f69;--text:#0b1d43}
-@media (prefers-color-scheme:dark){:root{--stock:#0e1a1c;--ink:#7fcfcf;--text:#eaf3f1}}
+:root{color-scheme:light;--stock:#eee8dc;--ink:#8a4f0f;--text:#221e2b}
 body{margin:0;background:var(--stock);color:var(--text);font:17px/1.55 Georgia,serif}
 main{max-width:40rem;margin:0 auto;padding:56px 16px}
 p{margin:0 0 14px}code{font:14px ui-monospace,Menlo,monospace}
@@ -236,7 +235,7 @@ a{color:inherit;text-decoration-color:var(--ink);text-underline-offset:4px}
 </style></head><body><main>
 <p class="k">MCP endpoint</p>
 <p>This address is for MCP clients, not browsers. It answers them with three read-only tools over this site's published content: ${TOOLS.map((t) => `<code>${t.name}</code>`).join(', ')}.</p>
-<p><a href="/teaching/connect">How to connect a client and ask this site a question</a></p>
+<p><a href="/">Andrew Yu's home page</a></p>
 </main></body></html>
 `;
 

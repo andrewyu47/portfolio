@@ -1,0 +1,38 @@
+---
+/**
+ * The Pinecone result as a plain bar chart: one group per model, one bar per way the
+ * agent reached the docs. The bar for the one carefully written file is set in amber
+ * because it is the finding. Values come from story.md's "Chart data" lines.
+ */
+import type { Section } from '../../lib/story';
+interface Props {
+  chart: NonNullable<Section['chart']>;
+}
+const { chart } = Astro.props;
+---
+
+<figure class="chart reveal" data-chart>
+  <figcaption class="eyebrow">{chart.caption}</figcaption>
+  <div class="chart__groups">
+    {
+      chart.series.map((s) => (
+        <div class="chart__group">
+          <p class="chart__name">{s.name}</p>
+          <dl class="chart__bars">
+            {s.bars.map((b) => (
+              <div class:list={['chart__row', { 'chart__row--key': b.label.startsWith('one carefully') }]}>
+                <dt>{b.label}</dt>
+                <dd>
+                  <span class="chart__track">
+                    <span class="chart__bar" style={`--v:${b.value / 100}`} />
+                  </span>
+                  <span class="chart__val">{b.value}%</span>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ))
+    }
+  </div>
+</figure>

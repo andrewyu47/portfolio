@@ -1,0 +1,32 @@
+# Andrew Yu
+
+> Andrew Yu teaches people what AI can actually do, then builds the labs and demos that let them do it without him in the room.
+
+Andrew Yu is a technical writer and AI educator in Seattle. He is Lead Technical Writer at Salesforce and Director of AI Enablement at Claude Dojo, a nonprofit where he and his fellow instructors have taught 103 people to build with Claude Code. Before that he wrote developer documentation at Pinecone and led a content strategy team at Splunk. He studied English at UC Berkeley, and he builds every day with Claude Code.
+
+## Work
+- [I helped teach 103 people to build with Claude Code](https://andrewyu.app/work/claude-dojo): About 70 of the 103 came to one two-day intensive in July 2026, at mixed skill levels. The work was hands-on, on their own laptops: everyone set up Claude Code in the room, and that evening people started a tool from their own work.
+- [The score that lied](https://andrewyu.app/work/the-score-that-lied): A curated docs file took the small model from 11% to 89% on 15 real developer tasks. I found that out at Pinecone only after scrapping the readiness score I had built first.
+- [Who owns an agent skill after it ships](https://andrewyu.app/work/salesforce): I proposed an ownership model for agent skills at Salesforce: the docs are the source, and evals run with and without the docs are the proof.
+- [SAGE](https://andrewyu.app/work/sage): A hackathon project at Splunk: draw a box around any part of a product screen, and an agent answers from the docs beside it.
+- [DocOps Governance Workbench](https://andrewyu.app/work/docops-governance-workbench): At Splunk I built a workbench that checks developer docs against the live API spec and the style guide, then hands back a corrected draft and a pull request comment.
+- [IX AI Council](https://andrewyu.app/work/ix-ai-council): I founded the council that brought generative AI into Splunk's Information Experience organization and taught 60+ technical writers to use it.
+- [QuickRamp](https://andrewyu.app/work/quickramp): QuickRamp writes a day-by-day onboarding plan for a new hire at a small medical clinic, streaming it in seconds, with competency checks a supervisor can run.
+- [Fold](https://andrewyu.app/work/fold): Student organization leaders paste in a messy list of names and handles, and Fold turns it into a clean roster they can question in plain English, such as who came to the last three events but not this week.
+- [YouTube content pipeline](https://andrewyu.app/work/youtube-content-pipeline): A pipeline that turns one long-form video into captioned vertical shorts matched to what is trending on YouTube, for about $0.08 a run. A second pipeline researches what to film next.
+- [Pinecone Search docs](https://andrewyu.app/work/pinecone-search-docs): As sole author, I wrote the Search SDK and API reference for Pinecone's vector database so that a developer reading a page and an AI assistant retrieving one section each get a complete answer.
+
+## Lessons
+- [How an agent actually works](https://andrewyu.app/teaching/agent-loop): An agent is a model in a loop that can ask for tools, and your code runs the loop.
+- [Ask this site a question](https://andrewyu.app/teaching/connect): This site is also an MCP server, so you can connect an AI client to it and ask about my work.
+- [Fifteen Claude Code terms, in one song](https://andrewyu.app/teaching/fifteen-terms): A rap I made with Claude for Claude Dojo that counts off the fifteen Claude Code terms a beginner meets first, in the order you meet them.
+
+## Writing
+- [LeCun, Lewis, and the Limits of Language](https://www.linkedin.com/pulse/lecun-studied-llms-i-cs-lewis-both-learned-limits-language-andrew-yu-kogmc/): Language models hallucinate because they never feel the error signal a person feels when words fail to fit the world.
+
+## More
+- [Path](https://andrewyu.app/path): education, roles, and what was shipped when
+- [Teaching](https://andrewyu.app/teaching): Claude Dojo, live training, and the lessons above
+- [Resume](https://andrewyu.app/resume)
+- [MCP server](https://andrewyu.app/mcp): this portfolio as read-only tools for any MCP client
+- [Full text](https://andrewyu.app/llms-full.txt): every page as plain text

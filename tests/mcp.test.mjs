@@ -69,7 +69,7 @@ for (const { era, options } of ERAS) {
       assert.equal(typeof data.count, 'number');
       assert.equal(data.work.length, data.count);
       assert.deepEqual(result.structuredContent, data);
-      for (const w of data.work) assert.match(w.url, /\/work\//);
+      for (const w of data.work) assert.match(w.url, /^https:\/\/andrewyu\.app\/#[a-z]+$/, "each case study points at its place on the one-page site");
       firstSlug = data.work[0]?.slug;
     });
 
@@ -159,11 +159,11 @@ describe('MCP endpoint over raw HTTP', () => {
     await res.body?.cancel();
   });
 
-  test('a browser GET gets a short pointer to the connect page', async () => {
+  test('a browser GET gets a short pointer back to the home page', async () => {
     const res = await fetch(MCP_URL, { headers: { Accept: 'text/html,application/xhtml+xml' } });
     assert.equal(res.status, 200);
     assert.match(res.headers.get('content-type'), /text\/html/);
-    assert.match(await res.text(), /\/teaching\/connect/);
+    assert.match(await res.text(), /href="\/"/);
   });
 
   test('a protocol GET (event stream) is 405: there is no GET stream', async () => {

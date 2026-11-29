@@ -10,9 +10,7 @@
  * Evidence that depends on the labs repository only appears once src/data/labs.json
  * says that repository is live.
  */
-import Base from '../../layouts/Base.astro';
-import Overprint from '../../components/Overprint.astro';
-import RunHead from '../../components/RunHead.astro';
+import Page from '../../layouts/Page.astro';
 import labs from '../../data/labs.json';
 import profile from '../../data/profile.json';
 import { loadUnlisted, type UnlistedPage, type Level } from '../../lib/unlisted';
@@ -49,15 +47,16 @@ const external = (href: string) => /^https?:/.test(href);
 const short = (ask: string) => ask.split(':')[0].split(' ').slice(0, 9).join(' ');
 ---
 
-<Base
+<Page
   title={`${page.role}, line by line`}
   description={`Andrew Yu's evidence for one role, set against the posting one line at a time, with a link wherever there is something to open.`}
   noindex
 >
-  <RunHead left={`For ${page.company}`} right={page.role} />
+  <div class="fp shell">
+  <p class="eyebrow fp__for">For {page.company}, {page.role}</p>
 
   <header class="intro">
-    <Overprint as="h1" text="The posting, line by line." />
+    <h1 class="display">The posting, line by line.</h1>
     <div class="intro__grid">
     <div class="intro__claim">
       <p class="lede">{page.intro}</p>
@@ -99,7 +98,7 @@ const short = (ask: string) => ask.split(':')[0].split(' ').slice(0, 9).join(' '
 
   {
     page.lead && page.lead.length > 0 && (
-      <section class="lead spot" data-print aria-labelledby="lead-h">
+      <section class="lead" aria-labelledby="lead-h">
         <h2 class="label" id="lead-h">
           {page.lead.length === 3 ? 'Three lines to start with' : 'Lines to start with'}
         </h2>
@@ -195,14 +194,70 @@ const short = (ask: string) => ask.split(':')[0].split(' ').slice(0, 9).join(' '
         <ul class="evidence">
           <li><a class="more" href="/resume">Resume</a></li>
           <li><a class="more" href={profile.links.linkedin} rel="noopener">LinkedIn</a></li>
-          <li><a class="more" href="/teaching/connect">Lab 03: Ask this site a question</a></li>
+          <li><a class="more" href="/#more">Other things I've made</a></li>
         </ul>
       </div>
     </div>
   </section>
-</Base>
+</div>
+</Page>
 
 <style>
+  /* The ledger keeps its own layout, drawn in the site's one system: paper, ink, amber. */
+  .fp {
+    --step-hero: clamp(2.75rem, 6.4vw, 5.5rem);
+    --step-h2: clamp(1.75rem, 3vw, 2.5rem);
+    --step-small: 0.9375rem;
+    --step-lede: clamp(1.25rem, 1.9vw, 1.5rem);
+    --text-soft: var(--ink-2);
+    --ink-tint: color-mix(in srgb, var(--amber) 16%, transparent);
+    --rule: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
+    --rule-dash: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+    --stock: var(--paper);
+    --pink: var(--amber-ink);
+    --blend: normal;
+    --font-mono: var(--wide);
+    --over: var(--ink);
+    padding-top: clamp(110px, 16vh, 170px);
+    padding-bottom: clamp(80px, 12vh, 140px);
+  }
+  .fp :global(.label),
+  .fp .label {
+    font-family: var(--wide);
+    font-stretch: 125%;
+    font-weight: 560;
+    font-size: 0.75rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--amber-ink);
+  }
+  .fp .lede {
+    font-size: var(--step-lede);
+  }
+  .fp .more {
+    color: var(--amber-ink);
+    text-decoration-color: currentColor;
+  }
+  .fp .numeral {
+    font-style: italic;
+    font-weight: 300;
+  }
+  .fp__for {
+    margin-bottom: 18px;
+  }
+  .mark {
+    border-radius: 3px;
+    border-width: 1.5px !important;
+  }
+  .lead {
+    padding: clamp(24px, 3vw, 40px);
+    background: var(--paper-2);
+    border-radius: 4px;
+  }
+  .part__head h2 {
+    font-weight: 300;
+    letter-spacing: -0.02em;
+  }
   .intro {
     padding-top: clamp(28px, 4.4vw, 60px);
   }

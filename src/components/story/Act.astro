@@ -1,0 +1,41 @@
+---
+/**
+ * One piece of work, told on the dusk ground.
+ *
+ * The stage holds the eyebrow and the title. With motion and WebGL it is tall and its
+ * inner block sticks to the top of the screen, so the title stays put while the 3D scene
+ * behind it plays out (src/scripts/story/world.ts reads the stage's scroll progress).
+ * After the stage, the body scrolls up over the scene in a left-hand column.
+ * Without motion the stage is simply the section's heading.
+ */
+interface Props {
+  id: string;
+  eyebrow: string;
+  title: string;
+  /** Which scene in the 3D world plays behind this act. */
+  scene: string;
+}
+const { id, eyebrow, title, scene } = Astro.props;
+const words = title.split(' ');
+---
+
+<section class="act ground-dusk" id={id} data-scene={scene} data-now={eyebrow} aria-labelledby={`${id}-h`}>
+  <div class="act__stage" data-stage>
+    <div class="act__pin">
+      <div class="shell act__head">
+        <p class="eyebrow">{eyebrow}</p>
+        <h2 class="display act__title" id={`${id}-h`} data-words>
+          {words.map((w, i) => (
+            <span class="w" style={`--i:${i}`}>
+              {w.includes("+") ? w.split(/(\+)/).map((part) => (part === "+" ? <span class="plus">+</span> : part)) : w}
+            </span>
+            <span class="sp"> </span>
+          ))}
+        </h2>
+      </div>
+    </div>
+  </div>
+  <div class="shell act__body">
+    <slot />
+  </div>
+</section>

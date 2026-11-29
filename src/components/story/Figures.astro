@@ -1,0 +1,25 @@
+---
+/** A section's "Numbers:" line from story.md, each number large with its own words under it. */
+import { figure } from '../../lib/story';
+interface Props {
+  items: string[];
+}
+const { items } = Astro.props;
+---
+
+<ul class="figures reveal">
+  {
+    items.map((text) => {
+      const f = figure(text);
+      return (
+        <li>
+          <span class="figures__num">
+            {f.pre && <span class="figures__pre">{f.pre}{' '}</span>}
+            {f.num}
+          </span>
+          <span class="figures__label">{f.label}</span>
+        </li>
+      );
+    })
+  }
+</ul>

@@ -1,0 +1,422 @@
+/**
+ * The home page's motion: the loader, smooth scrolling, reveals, the sideways cards,
+ * the masthead's section name, and the 3D world.
+ *
+ * With reduced motion this only marks everything as revealed and returns: no loader,
+ * no Lenis, no WebGL. If WebGL is missing or the world fails to build, the page keeps
+ * its still grounds (paper, dusk, paper) and everything else still works.
+ */
+import Lenis from 'lenis';
+import type { Layout, World } from './world';
+
+const TIMEOUT = 4500;
+
+function hasWebGL() {
+  try {
+    const c = document.createElement('canvas');
+    return !!(c.getContext('webgl2') || c.getContext('webgl'));
+  } catch {
+    return false;
+  }
+}
+
+const docTop = (el: Element) => el.getBoundingClientRect().top + window.scrollY;
+
+export function start() {
+  const root = document.documentElement;
+  const motion = root.classList.contains('motion');
+  const reveals = [...document.querySelectorAll<HTMLElement>('.reveal, .act__title')];
+  const acts = [...document.querySelectorAll<HTMLElement>('.act')];
+
+  if (!motion) {
+    reveals.forEach((el) => el.classList.add('in'));
+    acts.forEach((el) => el.classList.add('is-on'));
+    root.classList.add('is-ready');
+    return;
+  }
+
+  // The layout changes once the 3D world is in (tall stages, the break, the return), so the
+  // browser's own jump to a #hash, or back to an old scroll spot, would land in the wrong
+  // place. The page does that jump itself once the layout is final (see landOnHash).
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+
+  // ---------- Reveals ----------
+  const seen = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        e.target.classList.add('in');
+        seen.unobserve(e.target);
+      }
+    },
+    { rootMargin: '0px 0px -12% 0px', threshold: 0.12 },
+  );
+  reveals.forEach((el) => seen.observe(el));
+  const onStage = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) if (e.isIntersecting) e.target.closest('.act')?.classList.add('is-on');
+    },
+    { threshold: 0 , rootMargin: '0px 0px -30% 0px' },
+  );
+  document.querySelectorAll('[data-stage]').forEach((el) => onStage.observe(el));
+
+  // A video that scrolls out of view stops, so two never talk over each other.
+  const videos = [...document.querySelectorAll('video')];
+  const offscreen = new IntersectionObserver((entries) => {
+    for (const e of entries) if (!e.isIntersecting) (e.target as HTMLVideoElement).pause();
+  });
+  videos.forEach((v) => {
+    offscreen.observe(v);
+    v.addEventListener('play', () => videos.forEach((o) => o !== v && o.pause()));
+  });
+
+  // ---------- Loader ----------
+  const bar = document.querySelector<HTMLElement>('[data-loader-bar]');
+  const loaderEl = document.querySelector<HTMLElement>('[data-loader]');
+  let done = 0;
+  const tasks: Promise<unknown>[] = [];
+  const track = <T>(p: Promise<T>) => {
+    tasks.push(p);
+    p.finally(() => {
+      done++;
+      bar?.style.setProperty('--p', String(done / tasks.length));
+    }).catch(() => {});
+    return p;
+  };
+
+  if (document.fonts) {
+    for (const face of ['300 1em "Literata Story"', 'italic 300 1em "Literata Story"', '560 1em "Anybody Story"']) {
+      track(document.fonts.load(face));
+    }
+  }
+  document.querySelectorAll<HTMLImageElement>('img[data-poster]').forEach((img) => track(img.decode().catch(() => {})));
+  for (const src of ['/media/dojo-capstone-kickoff-poster.jpg']) {
+    const img = new Image();
+    img.src = src;
+    track(img.decode().catch(() => {}));
+  }
+
+  const canvas = document.querySelector<HTMLCanvasElement>('[data-world]');
+  const mobile = window.innerWidth < 760 || matchMedia('(pointer: coarse)').matches;
+  const worldPromise: Promise<World | null> =
+    canvas && hasWebGL()
+      ? track(
+          import('./world')
+            .then((m) => {
+              const w = m.createWorld(canvas, { mobile });
+              return w;
+            })
+            .catch((err) => {
+              console.warn('3D world unavailable:', err);
+              return null;
+            }),
+        )
+      : Promise.resolve(null);
+
+  let world: World | null = null;
+  let builtWorld: World | null = null;
+  worldPromise.then((w) => (builtWorld = w));
+  let timedOut = false;
+  const timeout = new Promise((r) => setTimeout(() => ((timedOut = true), r(null)), TIMEOUT));
+
+  Promise.race([Promise.allSettled(tasks), timeout]).then(async () => {
+    // On a timeout, use the world only if it is already built; never wait on it.
+    const w = timedOut ? builtWorld : await worldPromise;
+    if (w) {
+      world = w;
+      root.classList.add('gl');
+    }
+    setupRail();
+    measure();
+    if (world) {
+      world.warm();
+      world.frame(window.scrollY, 0);
+    }
+    landOnHash();
+    bar?.style.setProperty('--p', '1');
+    setTimeout(() => {
+      root.classList.add('is-ready');
+      setTimeout(() => loaderEl?.remove(), 1100);
+    }, 260);
+  });
+
+  // ---------- Smooth scroll ----------
+  const lenis = new Lenis({ lerp: 0.1, smoothWheel: true });
+  document.querySelectorAll<HTMLAnchorElement>('a[href^="#"]').forEach((a) => {
+    // The skip link keeps the browser's own behavior: it moves keyboard focus into the page.
+    if (a.classList.contains('skip')) return;
+    a.addEventListener('click', (e) => {
+      const id = a.getAttribute('href')!;
+      const target = id === '#top' ? 0 : document.querySelector<HTMLElement>(id);
+      if (target === null) return;
+      e.preventDefault();
+      lenis.scrollTo(target, { duration: 1.4 });
+      if (target) {
+        if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+        target.focus({ preventScroll: true });
+      }
+    });
+  });
+
+  /** Arriving at /#pinecone (an old link redirects there): go to that section, now that the layout is final. */
+  function landOnHash() {
+    const id = decodeURIComponent(location.hash.slice(1));
+    const target = id && id !== 'top' ? document.getElementById(id) : null;
+    lenis.resize(); // the page just grew; without this Lenis would stop at the old length
+    const y = target ? Math.round(docTop(target)) : 0;
+    if (Math.abs(window.scrollY - y) > 1) lenis.scrollTo(y, { immediate: true, force: true });
+    if (world) world.frame(window.scrollY, 0);
+  }
+
+  // ---------- Sideways cards ----------
+  const more = document.querySelector<HTMLElement>('[data-more]');
+  const rail = more?.querySelector<HTMLElement>('[data-track]');
+  const cards = rail ? [...rail.querySelectorAll<HTMLElement>('.card')] : [];
+  let cardMid: number[] = [];
+  let trip = 0;
+  function setupRail() {
+    if (!more || !rail) return;
+    more.classList.add('is-rail');
+  }
+  function sizeRail() {
+    if (!more || !rail || !more.classList.contains('is-rail')) return;
+    more.style.height = '';
+    trip = Math.max(0, rail.scrollWidth - window.innerWidth);
+    if (trip < 40) {
+      more.classList.remove('is-rail');
+      trip = 0;
+      return;
+    }
+    more.style.height = `${window.innerHeight + trip}px`;
+    cardMid = cards.map((c) => c.offsetLeft + c.offsetWidth / 2);
+  }
+
+  /** As the cards travel left, each one rises toward the middle of the screen and tilts with its travel, like paper on a draft. */
+  function swayCards(x: number) {
+    const vw = window.innerWidth;
+    for (let i = 0; i < cards.length; i++) {
+      const n = Math.max(-1.4, Math.min(1.4, (cardMid[i] + x - vw / 2) / (vw / 2)));
+      cards[i].style.transform = `translate3d(0, ${(n * n * 34).toFixed(1)}px, 0) rotate(${(n * 2.2).toFixed(2)}deg)`;
+    }
+  }
+
+  // ---------- The paper's picture of the opening ----------
+  /**
+   * Draws the opening as it looks at the first pixel of the break (scrollY = breakTop) onto
+   * the 3D paper sheet: the words where they sit, the portrait in its arch, the dotted path
+   * and its dot. The sheet then tips back carrying the page you were just reading.
+   */
+  function paperPicture(breakTop: number) {
+    const opening = document.querySelector<HTMLElement>('.opening');
+    if (!opening) return undefined;
+    const ops: ((g: CanvasRenderingContext2D) => void)[] = [];
+    const vh = window.innerHeight;
+    const shift = window.scrollY - breakTop; // viewport y now, to viewport y at the break
+    const shown = (el: Element) => getComputedStyle(el).display !== 'none';
+    const inView = (top: number, h: number) => top < vh && top + h > 0;
+
+    const img = opening.querySelector<HTMLImageElement>('.opening__portrait img');
+    if (img && img.complete && img.naturalWidth && shown(img)) {
+      const r = img.getBoundingClientRect();
+      const x = r.left;
+      const y = r.top + shift;
+      if (inView(y, r.height)) {
+        const { width: w, height: h } = r;
+        ops.push((g) => {
+          const iw = img.naturalWidth;
+          const ih = img.naturalHeight;
+          const k = Math.max(w / iw, h / ih);
+          const sw = w / k;
+          const sh = h / k;
+          g.save();
+          g.beginPath();
+          g.roundRect(x, y, w, h, [w / 2, w / 2, 4, 4]);
+          g.clip();
+          g.filter = 'saturate(0.88) sepia(0.08)';
+          g.drawImage(img, (iw - sw) * 0.5, (ih - sh) * 0.3, sw, sh, x, y, w, h);
+          g.restore();
+        });
+      }
+    }
+
+    const walker = document.createTreeWalker(opening, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const el = node.parentElement;
+      if (!el || !node.textContent?.trim() || !shown(el)) continue;
+      const cs = getComputedStyle(el);
+      const font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      const text = node.textContent;
+      const range = document.createRange();
+      const re = /\S+/g;
+      for (let m = re.exec(text); m; m = re.exec(text)) {
+        range.setStart(node, m.index);
+        range.setEnd(node, m.index + m[0].length);
+        const r = range.getClientRects()[0];
+        if (!r) continue;
+        const top = r.top + shift;
+        if (!inView(top, r.height)) continue;
+        const word = m[0];
+        const left = r.left;
+        ops.push((g) => {
+          g.font = font;
+          g.fillStyle = cs.color;
+          if ('letterSpacing' in g) (g as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = cs.letterSpacing === 'normal' ? '0px' : cs.letterSpacing;
+          const mt = g.measureText(word);
+          const ascent = mt.fontBoundingBoxAscent ?? mt.actualBoundingBoxAscent;
+          const descent = mt.fontBoundingBoxDescent ?? mt.actualBoundingBoxDescent;
+          g.textBaseline = 'alphabetic';
+          g.fillText(word, left, top + (r.height - (ascent + descent)) / 2 + ascent);
+        });
+      }
+    }
+
+    const svg = opening.querySelector<SVGSVGElement>('.opening__path');
+    const pathEl = svg?.querySelector('path');
+    if (svg && pathEl && shown(svg)) {
+      const r = svg.getBoundingClientRect();
+      const len = pathEl.getTotalLength();
+      const pts: [number, number][] = [];
+      for (let i = 0; i <= 160; i++) {
+        const p = pathEl.getPointAtLength((len * i) / 160);
+        pts.push([r.left + (p.x / 100) * r.width, r.top + shift + (p.y / 100) * r.height]);
+      }
+      ops.push((g) => {
+        g.save();
+        g.strokeStyle = '#8a4f0f';
+        g.lineWidth = 1.6;
+        g.lineCap = 'round';
+        g.setLineDash([5, 7]);
+        g.beginPath();
+        pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+        g.stroke();
+        g.restore();
+      });
+    }
+    const dot = opening.querySelector<HTMLElement>('.opening__dot');
+    if (dot && shown(dot)) {
+      const r = dot.getBoundingClientRect();
+      const cx = r.left + r.width / 2;
+      const cy = r.top + shift + r.height / 2;
+      ops.push((g) => {
+        g.fillStyle = '#8a4f0f';
+        g.beginPath();
+        g.arc(cx, cy, r.width / 2 + 2, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = '#e7a33e';
+        g.beginPath();
+        g.arc(cx, cy, r.width / 2, 0, Math.PI * 2);
+        g.fill();
+      });
+    }
+
+    return (g: CanvasRenderingContext2D, k: number) => {
+      g.save();
+      g.scale(k, k);
+      ops.forEach((op) => op(g));
+      g.restore();
+    };
+  }
+
+  // ---------- Layout ----------
+  let layout: Layout | null = null;
+  let moreTop = 0;
+  const nowEl = document.querySelector<HTMLElement>('[data-now]');
+  const nowSections = [...document.querySelectorAll<HTMLElement>('section[data-now]')];
+  let nowRanges: { top: number; bottom: number; label: string }[] = [];
+  let paperRanges: { top: number; bottom: number }[] = [];
+
+  function measure() {
+    sizeRail();
+    const vh = window.innerHeight;
+    const breakEl = document.querySelector<HTMLElement>('[data-break]')!;
+    const returnEl = document.querySelector<HTMLElement>('[data-return]')!;
+    moreTop = more ? docTop(more) : 0;
+    nowRanges = nowSections.map((s) => ({ top: docTop(s), bottom: docTop(s) + s.offsetHeight, label: s.dataset.now || '' }));
+    paperRanges = [...document.querySelectorAll<HTMLElement>('[data-ground="paper"]')]
+      .filter((el) => el !== root)
+      .map((s) => ({ top: docTop(s), bottom: docTop(s) + s.offsetHeight }));
+    const breakTop = docTop(breakEl);
+    layout = {
+      vh,
+      drawPaper: world ? paperPicture(breakTop) : undefined,
+      breakTop,
+      breakH: breakEl.offsetHeight,
+      acts: acts.map((a) => {
+        const stage = a.querySelector<HTMLElement>('[data-stage]')!;
+        return { scene: a.dataset.scene!, top: docTop(a), bottom: docTop(a) + a.offsetHeight, stageTop: docTop(stage), stageH: stage.offsetHeight };
+      }),
+      more: more ? { top: moreTop, trip, bottom: moreTop + more.offsetHeight } : undefined,
+      returnTop: docTop(returnEl),
+      returnH: returnEl.offsetHeight,
+    };
+    world?.setLayout(layout);
+  }
+
+  let resizeTimer = 0;
+  const onResize = () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(() => {
+      measure();
+      world?.invalidate();
+    }, 120);
+  };
+  window.addEventListener('resize', onResize);
+  new ResizeObserver(onResize).observe(document.getElementById('main')!);
+  document.fonts?.ready.then(onResize);
+
+  // ---------- Loop ----------
+  let lastFolded = false;
+  let lastLanded = false;
+  let lastNow = '';
+  let lastGround = '';
+  let lastShade = false;
+  function tick(t: number) {
+    lenis.raf(t);
+    const y = window.scrollY;
+    const vh = window.innerHeight;
+
+    if (rail && trip > 0 && y > moreTop - vh && y < moreTop + trip + vh) {
+      const p = Math.min(1, Math.max(0, (y - moreTop) / trip));
+      const x = -p * trip;
+      rail.style.setProperty('--x', `${x.toFixed(1)}px`);
+      swayCards(x);
+    }
+
+    if (world && layout && !document.hidden) {
+      world.frame(y, t / 1000);
+      // From the first pixel of the fold, the 3D sheet carries the opening, so the page hides its copy.
+      const folded = y > layout.breakTop;
+      if (folded !== lastFolded) {
+        root.classList.toggle('folded', folded);
+        lastFolded = folded;
+      }
+      // Once the returning sheet covers the screen, the page puts down its own flat copy of it.
+      const landed = y >= layout.returnTop + layout.returnH - vh - 1;
+      if (landed !== lastLanded) {
+        root.classList.toggle('landed', landed);
+        lastLanded = landed;
+      }
+    }
+
+    const probe = y + vh * 0.35;
+    const now = nowRanges.find((r) => probe >= r.top && probe < r.bottom)?.label ?? '';
+    if (now !== lastNow && nowEl) {
+      nowEl.textContent = now;
+      lastNow = now;
+    }
+    const mastY = y + 30;
+    const ground = world ? world.ground(y) : paperRanges.some((r) => mastY >= r.top && mastY < r.bottom) ? 'paper' : 'dusk';
+    if (ground !== lastGround) {
+      root.dataset.ground = ground;
+      lastGround = ground;
+    }
+    // The reading shade comes in while the paper is landing, before the first title arrives, and leaves before it returns.
+    const shade = !!(world && layout && y > layout.breakTop + (layout.breakH - vh) * 0.45 && y < layout.returnTop + vh * 0.2);
+    if (shade !== lastShade) {
+      root.classList.toggle('shade', shade);
+      lastShade = shade;
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}

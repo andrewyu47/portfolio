@@ -1,0 +1,360 @@
+/*
+ * One visual system for every page.
+ *
+ * Two grounds. Paper is the calm page: warm linen, ink type. Dusk is the world the
+ * paper falls away into: deep indigo, paper-colored type, lamplight amber for anything
+ * that stands for a person or a result. Type is Literata at every size (light and large
+ * for display, an italic for the one name on the page), with Anybody, set wide and small,
+ * as the only utility voice.
+ *
+ * Primitives: .shell (page width and gutter), .eyebrow, .display, .lede, .prose,
+ * .figures (big result numbers), .linkline, .ground-paper / .ground-dusk.
+ */
+
+:root {
+  --paper: #eee8dc;
+  --paper-2: #e3dccd;
+  --ink: #221e2b;
+  --ink-2: #5e5866;
+  --amber: #e7a33e;
+  --amber-ink: #8a4f0f;
+  --dusk: #15192f;
+  --dusk-2: #20264a;
+  --mist: #c9c4d6;
+  --on-dusk: #f1ebdf;
+  --sky: #9db8da;
+
+  --serif: 'Literata Story', 'Iowan Old Style', Georgia, serif;
+  --wide: 'Anybody Story', ui-sans-serif, system-ui, sans-serif;
+
+  --gutter: clamp(16px, 4.4vw, 72px);
+  --max: 1320px;
+  --ease: cubic-bezier(0.22, 0.8, 0.2, 1);
+
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--paper);
+  color: var(--ink);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  font-family: var(--serif);
+  font-size: 1.125rem;
+  line-height: 1.6;
+  font-optical-sizing: auto;
+  font-weight: 380;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow-x: clip;
+}
+
+h1,
+h2,
+h3,
+p,
+figure,
+ul,
+ol,
+dl,
+dd {
+  margin: 0;
+}
+ul,
+ol {
+  padding: 0;
+}
+
+img,
+video,
+svg,
+canvas {
+  display: block;
+  max-width: 100%;
+}
+
+a {
+  color: inherit;
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  transition: text-decoration-color 0.2s;
+}
+a:hover {
+  text-decoration-color: currentColor;
+}
+
+:focus-visible {
+  outline: 2px solid var(--amber-ink);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+.ground-dusk :focus-visible {
+  outline-color: var(--amber);
+}
+
+.skip {
+  position: fixed;
+  left: 12px;
+  top: 12px;
+  z-index: 100;
+  padding: 10px 14px;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--wide);
+  font-size: 0.8125rem;
+  transform: translateY(-160%);
+}
+.skip:focus {
+  transform: none;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- Layout ---------- */
+
+.shell {
+  width: 100%;
+  max-width: calc(var(--max) + 2 * var(--gutter));
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.ground-paper {
+  background: var(--paper);
+  color: var(--ink);
+}
+.ground-dusk {
+  background: var(--dusk);
+  color: var(--on-dusk);
+}
+
+/* ---------- Type ---------- */
+
+.eyebrow {
+  font-family: var(--wide);
+  font-stretch: 125%;
+  font-weight: 560;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--amber-ink);
+}
+.ground-dusk .eyebrow {
+  color: var(--amber);
+}
+
+.display {
+  font-family: var(--serif);
+  font-weight: 300;
+  font-size: clamp(2.5rem, 5.6vw, 5.5rem);
+  line-height: 1.02;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+}
+.display em {
+  font-style: italic;
+  color: var(--amber-ink);
+}
+
+.lede {
+  font-weight: 340;
+  font-size: clamp(1.375rem, 2.2vw, 2rem);
+  line-height: 1.3;
+  letter-spacing: -0.008em;
+  text-wrap: pretty;
+}
+
+.prose p {
+  max-width: 36rem;
+  text-wrap: pretty;
+}
+.prose p + p {
+  margin-top: 1.1em;
+}
+.ground-dusk .prose p {
+  color: var(--on-dusk);
+}
+
+/* Big result numbers, set like a margin note: the number in italic, its words under it. */
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 28px clamp(20px, 3vw, 48px);
+  list-style: none;
+  max-width: 50rem;
+}
+.figures li {
+  padding-top: 16px;
+  border-top: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+}
+.figures__num {
+  display: block;
+  font-style: italic;
+  font-weight: 300;
+  font-size: clamp(3rem, 5vw, 4.5rem);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--amber-ink);
+  font-variant-numeric: lining-nums;
+}
+.ground-dusk .figures__num {
+  color: var(--amber);
+}
+.figures__pre {
+  font-style: italic;
+  font-size: 0.42em;
+  letter-spacing: 0;
+}
+.figures__label {
+  display: block;
+  margin-top: 10px;
+  font-size: 1rem;
+  line-height: 1.35;
+  color: var(--ink-2);
+}
+.ground-dusk .figures__label {
+  color: var(--mist);
+}
+
+/* A short row of links, the only place links gather. */
+.linkline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+  list-style: none;
+  font-family: var(--wide);
+  font-stretch: 125%;
+  font-size: 0.8125rem;
+  font-weight: 520;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.linkline a {
+  display: inline-block;
+  padding: 6px 0;
+  text-decoration: none;
+  border-bottom: 1px solid currentColor;
+}
+.linkline a:hover {
+  color: var(--amber-ink);
+}
+
+/* ---------- The masthead, the same on every page ---------- */
+
+.mast {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 40;
+  pointer-events: none;
+  color: var(--ink);
+}
+.mast__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 22px;
+}
+.mast a,
+.mast__now {
+  pointer-events: auto;
+}
+.mast__name {
+  font-size: 1.125rem;
+  font-weight: 420;
+  letter-spacing: -0.005em;
+  text-decoration: none;
+}
+.mast__now {
+  font-family: var(--wide);
+  font-stretch: 125%;
+  font-weight: 540;
+  font-size: 0.6875rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  transition: opacity 0.4s;
+}
+html[data-ground='dusk'] .mast {
+  color: var(--on-dusk);
+}
+.mast--static {
+  position: absolute;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Literata's plus sign is drawn tiny at display sizes; set it from the text cut. */
+.plus {
+  font-variation-settings: 'opsz' 12;
+  font-weight: 300;
+}
+
+/* The masthead sits on a fade of whatever ground is under it, deep enough that reading text
+   dissolves before it reaches the name. The two fades swap in one frame, with no crossfade,
+   because a crossfade of paper and dusk is a grey band. */
+.mast::before {
+  content: '';
+  position: absolute;
+  inset: -2px 0 -84px 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(to bottom, var(--paper) 42%, rgb(238 232 220 / 0.85) 62%, rgb(238 232 220 / 0));
+}
+.mast::after {
+  content: '';
+  position: absolute;
+  inset: -2px 0 -84px 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(to bottom, var(--dusk) 40%, rgb(21 25 47 / 0.85) 62%, rgb(21 25 47 / 0));
+  opacity: 0;
+}
+html[data-ground='dusk'] .mast::before {
+  opacity: 0;
+}
+html[data-ground='dusk'] .mast::after {
+  opacity: 1;
+}
+/* Under the dusk world the page's own ground is dusk too, so a frame the browser has not
+   painted yet during a fast scroll shows dusk, never a flash of paper. */
+html[data-ground='dusk'],
+html[data-ground='dusk'] body {
+  background: var(--dusk);
+}
+.mast__row {
+  padding-bottom: 10px;
+}
+.mast--static::before,
+.mast--static::after {
+  display: none;
+}

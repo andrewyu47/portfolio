@@ -1,132 +1,106 @@
-# FOR Portfolio: how andrewyu.app works
+# FOR Portfolio: how andrewyu.app works now
 
-This is the plain-language guide to the portfolio site. Read it when you come back in three months and wonder why anything is the way it is.
+This used to be a lab manual: teal and pink ink, lots of pages, a page per project. It isn't anymore. The site is now one long page you scroll, and it tells your work in the order you'd tell it over coffee: Claude Dojo, Salesforce, Pinecone, Splunk, the Mental Models workshop, the other things you've built, where you come from, and a thank-you.
 
-## The idea in one paragraph
+It starts out calm, like a normal portfolio (the warm, serif, editorial feel of anniekoo.com). Then it gets wild, the way "The Last Boring Slide" does: the page you've been reading tips over backwards and becomes the floor of a 3D room. At the end the paper flies back and the page goes flat again.
 
-The site is aimed at one reader: someone who owns demos, hands-on labs, and technical curriculum for developers. That work is mostly writing labs. So the site is built like a lab manual. The first thing on the home page is a one-question lab you can finish in a minute ("Who runs the tool?"). The centerpiece is a second lab that steps through a real, recorded conversation between code and the Claude API. The site is also something you can ask questions: it runs a small server that lets anyone's Claude read it as tools. The design looks like a two-color risograph print, the cheap and charming printing method that course handouts and zines use.
+## The one rule: the words live in one file
 
-## How it was chosen
+Every sentence on the home page comes from `src/content/story.md`. The page reads that file at build time (`src/lib/story.ts` parses it) and puts each line where it belongs. Nobody types copy into the page code.
 
-Four different designs were prototyped side by side, each from a different idea:
+So if you want to change what the page says, edit `story.md` and nothing else. Keep the shapes it already uses:
 
-1. A manuscript being copyedited live.
-2. A two-ink lab handout. **This one won.**
-3. A lesson drawn on a whiteboard.
-4. A museum exhibition.
+- `## 1. Claude Dojo` starts a section. The number and name are how the page finds it.
+- `Eyebrow:` is the small label above the big title. It also shows in the top right corner while you're in that section.
+- `Title:` is the big sentence that stays pinned while the 3D scene plays.
+- Plain paragraphs are the reading text.
+- `Numbers: a · b · c` becomes the big amber figures (only Splunk has them now).
+- `Media:` lines are the captions under the three videos.
+- `Chart data` rows are the Pinecone chart. The bar whose label starts "one carefully" is the amber one.
+- The `- ` lines under "More things I've built" are the cards. The first sentence of each card is set large.
 
-Three reviewers judged them from screenshots only, never seeing the code or the pitch: an art director, a manager who would hire for this kind of work, and a teacher. The lab handout won two of three, because it was the only design where the visitor does a lesson before scrolling. The art director liked the idea and hated the execution (headline set like sticker text, no texture, too many boxes), so those were fixed in the real build. The best parts of the losers were kept: the copyedit moment opens Lab 02, and the teacher's notes shaped the agent figure.
+The top of `story.md` has the house rules: short sentences, plain words, no em dashes, no lists of three for rhythm, no sales words, no new numbers. `node scripts/check-copy.mjs` catches the dashes and the banned words.
 
-## Then it was reviewed again, and it lost
+The same file also feeds `llms.txt`, `llms-full.txt` and the social card, so they can't drift from the page.
 
-The first full build went back to fresh reviewers, again from screenshots only. They scored it 5 to 7 out of 10, and the main complaint was fair: the site said "I teach live rooms" and never showed a room. Fifty rows of tidy type, no proof.
+## How the scroll works
 
-The fix was to stop describing and start showing:
+Three layers sit on top of each other:
 
-- A frame from the session recording became a two-ink print of Andrew presenting, and 55 seconds of the same recording sits behind a play button, with captions.
-- Every case study now opens with a figure beside its title: the clip, a chart of the eval results, a drawing of how a tool works.
-- Every page opens with a flat band of teal, and each first screen gets exactly one field of pink on the thing that matters most.
-- Numbers that two pages disagreed on are now printed once, or not at all.
+1. **The 3D world** (`src/scripts/story/world.ts`). It's one three.js canvas fixed behind everything. There's one camera, and your scroll position moves it. The world isn't a set of separate slides. All the scenes sit in one big dusk landscape, close enough together that the next one is already in the fog while you're still looking at the last one:
+   - **Dojo:** 103 chairs rise out of the paper floor, and about 70 of them light up.
+   - **Salesforce:** the camera slides sideways. Docs pages fan out and stream sparks into one small amber "skill" cube.
+   - **Pinecone:** it pushes forward to bars rising to 11, 89, 18 and 4, with the large model's bars as glass behind them.
+   - **Splunk:** it climbs to 64 scattered pages that snap into a neat grid.
+   - **Workshop:** it drops down over 216 little lights facing one lamp on a small stage.
+   - **Side projects:** it slides sideways while paper drifts past.
+2. **The page** (`src/pages/index.astro`). The text sections are see-through over the canvas. Each act has a tall "stage" where the title pins in place while its scene plays. Then the reading column scrolls up over the scene, with a dusk shade down the left so it stays readable.
+3. **The glue** (`src/scripts/story/main.ts`). It runs the loading bar, smooth scrolling (Lenis), the fade-ins, and the sideways card rail. The cards rise and tilt as they travel, like paper in a draft. It measures where every section sits and hands that to the world, which turns scroll position into camera position.
 
-## The look, and the rules behind it
+### The signature move: the page tips over
 
-- **Two inks, one paper.** Teal draws the apparatus: rules, labels, diagrams, buttons. Pink is the second ink: emphasis, data highlights, stamps, check marks. Where both print you get navy, and that is what all reading text is set in. Nothing else gets a color. The tokens are in `src/styles/tokens.css`.
-- **Registration.** Real two-color printing never lines up perfectly. Headings are printed twice, teal over pink, with the pink a hair off. On page load the pink plate starts further off and slides into place.
-- **Printing on arrival.** Figures print when you scroll to them: the teal plate wipes across first, then the pink lands. A figure asks for this with one attribute, `data-print`, and `src/layouts/Base.astro` does the rest. With reduced motion, or with scripts off, figures are simply there.
-- **Texture.** A faint paper grain sits over the whole page, and solid pink areas have slightly uneven ink. Both textures are generated by `scripts/make-textures.mjs`, so they never change by accident.
-- **Three typefaces.** Anybody (headlines, at two widths only), Literata (reading), Spline Sans Mono (labels and code).
-- **Photographs are prints.** `scripts/make-portrait.mjs` and `scripts/make-photo.mjs` turn a photo into a halftone mask, so the ink color comes from the site's tokens. The room photo also gets "line work": the words on the slide are printed solid so you can still read them through the dots.
-- **Dark mode is night printing** for type and rules: dark paper, light inks. Photographs do not follow. They stay light prints, like a page pasted into a dark notebook, because a face printed in light ink on dark paper looks like a photo negative. Headlines on dark paper are a plain light fill, because two light inks overlapping made a pink glow that looked like a different brand.
+When you reach the end of the opening, `main.ts` takes a picture of what's on screen: your words, the arched portrait, the dotted path and its amber dot. It draws that picture onto the 3D paper sheet (that's `paperPicture`). At that exact moment the real page hides its copy, and the sheet tips back on its bottom edge with your words still on it. It lands as the floor, its far edge fades into the dusk, and the chairs rise out of it.
 
-The written rules for anyone (or any AI agent) working on the site are in `AGENTS.md`. The short version: no boxes around things, no decoration that explains nothing, no em dashes, and no claim without a source.
+At the end it runs backwards. A sheet with the same dotted path and dot flies in from the distance and fills the screen. Once it covers everything, the page lays down an identical flat copy, and "Where I come from" scrolls up on plain paper.
 
-## The parts
+## What happens on other devices
 
-```
-src/pages/index.astro            home: Lab 01, the four kinds of work, Lab 02, more work
-src/pages/work/                  case studies (text lives in src/content/work/*.mdx)
-src/pages/teaching/              the Teaching page and the labs
-src/pages/path.astro             education, jobs, and everything built, with a drawn timeline
-src/pages/resume.astro           web resume, prints to one page (PDF in public/resume/)
-src/pages/for/[slug].astro       unlisted pages, built from private data (see below)
-src/pages/mcp.ts                 the MCP server
-src/lib/portfolio-tools.mjs      the three tools, shared by the server and the recorder
-src/components/explainer/        the agent-loop figure
-src/components/figures/          figures that case studies show beside their titles
-src/components/Photo.astro       a photograph as a two-ink print
-src/components/Clip.astro        the same print with a play button over real footage
-src/data/                        profile, record, timeline, traces, labs, the two days
-scripts/                         generators and checks
-tests/                           browser checks and MCP tests
-```
+- **Reduced motion** (a system setting): no loading screen, no 3D, nothing animates. Every section shows on its own still ground of paper or dusk, with all the words, photos and videos in place.
+- **No WebGL:** the same as reduced motion, except the gentle fade-ins and the card rail still run.
+- **Phones:** the same scenes with fewer stars and pages, one card at a time with a peek of its neighbours on each side, and a solid backing behind the reading text.
+- **Old links** (`/work/the-score-that-lied` and about 30 more) redirect to their spot on the home page, such as `/#pinecone`. The page waits until the 3D layout is final and then jumps there itself, because the browser's own jump would land in the wrong place. The full list is in `src/lib/old-urls.mjs`. The redirects, llms.txt and the MCP server all read that one file.
 
-**Astro** builds the site. Almost everything is plain HTML and CSS that ships with no JavaScript. The interactive pieces (the agent figure, the rap player) are small React "islands" that load only when you scroll to them.
+## The look, in one breath
 
-## The agent lesson, and why its data is real
+Two grounds. Paper is `#EEE8DC` with ink `#221E2B`. Dusk is deep indigo (`#15192F`) with cream type. Lamplight amber `#E7A33E` is for anything that stands for a person or a result: lit chairs, crowd lights, the key bar. The type is Literata everywhere, light and big for titles. Anybody, set wide and small in capitals, is the only other voice, used for labels. Every page (home, /resume, /404, the unlisted /for/ pages) uses `src/styles/story.css`, so it all reads as one system.
 
-`scripts/record-traces.mjs` runs an actual agent loop against the Claude API: it asks a question, lets the model request one of the site's tools, runs the tool, sends the result back, and repeats until the model answers. Every request and response is saved to `src/data/traces/`. The figure on the home page draws from those files and nothing else. If the API changes, record again and the lesson is current.
+## How to change things
 
-To record again (it makes about six API requests and costs a few cents):
+- **Change a sentence:** edit `src/content/story.md`. That's it.
+- **Add a card:** add a `- ` line under section 6 in `story.md`.
+- **Reorder sections:** move them in `story.md`, then move the matching `<Act>` blocks in `index.astro`. Also move the scene's position in `world.ts` if you want the camera path to still make sense.
+- **Tweak a 3D scene:** each scene is its own block in `world.ts`, marked with a `// ---------- Name ----------` comment. A scene's camera angles are set in `setLayout()` (the `station(...)` lines). How the scene animates as you scroll is in `frame()`.
+- **Change pacing:** in `src/styles/home.css`, `.gl .act__stage` sets how long each title stays pinned, and `.gl .act__body` sets the gap after the reading text. `.gl .break` and `.gl .return` set how long the tip-over and the fly-back take.
+- **New social card:** run `node scripts/make-og.mjs`. It uses the opening line from `story.md`.
 
-```
-node --env-file=<a file with ANTHROPIC_API_KEY> scripts/record-traces.mjs
-```
+## What not to break
 
-`scripts/make-sample-traces.mjs` can write stand-in traces with no key. They are labeled as samples on the page, and the script refuses to overwrite a real recording.
+- **Don't type copy into components.** If it's on the home page, it comes from `story.md`. The Playwright story test checks that every title appears, in order.
+- **Keep the `.motion` and `.gl` gates.** Every animation hangs off those classes on `<html>`. That's what keeps reduced motion and no-WebGL complete and still.
+- **Keep the section ids** (`dojo`, `salesforce`, `pinecone`, `splunk`, `workshop`, `more`, `roots`, `end`). Redirects, llms.txt and the MCP server point at them.
+- **The break overlaps the opening on purpose** (`margin-top: -100vh`). That's what lets the sheet tip while your words are still on screen.
+- **Never show anyone but Andrew,** and no email address anywhere.
+- **Main is iCloud-synced:** build and test from `~/portfoliobuild/portfolio`, not from inside Main.
 
-## The site as an MCP server
-
-`/mcp` is a small server that speaks the Model Context Protocol. It exposes three read-only tools: search the portfolio, get one case study, list the work. Anyone can add `https://andrewyu.app/mcp` to Claude and ask it about this site. The same three tools are what the recorded agent uses, so the lesson and the server can never drift apart.
-
-The tools read one file, `src/data/generated/portfolio-index.json`, which `scripts/build-index.mjs` rebuilds from the page content before every build. The same script writes `llms.txt` and `llms-full.txt`. One source, three outputs, so the pages, the server, and the text index always agree.
-
-## Unlisted pages
-
-Some pages are made for one reader and are reachable only by a link. They live under `/for/`, they are not in the navigation or the sitemap, and they are marked noindex.
-
-Their content is not in this repository. The template, `src/pages/for/[slug].astro`, is generic. At build time `src/lib/unlisted.ts` looks for the content in two places: an environment variable on the host (`UNLISTED_PAGES_B64`, a base64 JSON array), or a file called `private/unlisted.json`, which git ignores. With neither, no unlisted page is built and nothing else changes. To update the hosted copy after editing the file, set the variable again:
+## Checks to run before shipping
 
 ```
-base64 < private/unlisted.json | vercel env add UNLISTED_PAGES_B64 production --force
+npm run build
+npx tsc --noEmit
+node scripts/check-copy.mjs
+node scripts/check-links.mjs
+npx playwright test                       # needs the dev server on :4321
+MCP_URL=http://localhost:4321/mcp node --test tests/mcp.test.mjs
 ```
 
-## The honesty machinery
+The Playwright suite also checks these:
+- Old links land on the right section with motion on.
+- The skip link moves keyboard focus.
+- axe passes with the 3D world running.
+- llms.txt never points at a redirect.
 
-Everything here is published under a real name, so a wrong number is worse than a missing one.
+## Lessons from building it
 
-- Before any copy was written, a set of readers went through local files (resumes, course material, old case studies) and wrote a fact base: each claim with its source and a verdict. It lives outside the repository.
-- Two fact auditors then read every built page against that base. They found numbers used for two different projects, plans written up as outcomes, and credentials nobody could source. Each disputed number is now printed once or left out.
-- What happened at the two-day intensive is written from the index of the session recordings. Anything that comes only from a run sheet says so.
-- The home page will not claim the labs repository exists until `src/data/labs.json` says `"status": "live"`.
-- `scripts/check-copy.mjs` fails if it finds an em dash, a banned word, or placeholder text. `scripts/check-links.mjs` checks every link. `tests/site.spec.mjs` loads every page on a desktop and a phone and checks for errors, sideways scrolling, accessibility problems on both papers, and motion that ignores the reduced-motion setting.
+- **A 3D sheet tipping over looks like "a grey rectangle" until it carries the page.** Copying the real words and photo onto it is what makes it feel like the page itself is falling.
+- **Empty sky between scenes reads as a cut.** Moving the sets closer, so the next one is already in the fog, made the camera moves feel like one trip.
+- **During a fast scroll, a browser can show a frame it hasn't painted yet.** Over a dark scene that flashed paper. So the page's own background turns dusk whenever the masthead is over the dusk world.
+- **A crossfade between paper and dusk is grey.** The masthead swaps its two backgrounds in one frame instead.
+- **Robot-sounding copy hides in labels.** One-word eyebrows like "Leading" and "Speaking", stat bars like "0 compliance incidents", and tidy morals at the ends of paragraphs. Plain names and the prose's own words fixed them.
 
-## How to work on it
+## Loose ends
 
-Build it outside any cloud-synced folder (builds hang inside them).
-
-```
-npm run dev          start the site at localhost:4321
-npm run build        build it (runs the index builder first)
-npm run check:copy   writing rules, after a build
-npm run check:links  links, after a build (add --external to test outside links)
-npm test             browser checks against the running dev server
-npm run test:mcp     MCP server tests against the running dev server
-node scripts/make-resume-pdf.mjs    reprint the one-page resume PDF (site must be running)
-```
-
-To add a case study, drop an `.mdx` file in `src/content/work/`. The frontmatter fields are described in `src/content.config.ts`. It will appear on the work index, the search tool, and `llms.txt` by itself. To give it a figure beside its title, add a component to `src/components/figures/` and name it in `heroFigure`.
-
-Deploys happen on Vercel from the GitHub repository `andrewyu47/portfolio`: a push to `main` goes live. `vercel.json` tells Vercel the site is Astro (the project was Docusaurus before).
-
-## Lessons learned
-
-- **Judge designs from screenshots, with a reviewer who has not seen the code.** The builder cannot grade its own work. The harshest and most useful notes came from reviewers who only saw pictures.
-- **A concept can win while its execution loses.** The lab handout idea was right and its first version looked like a costume. The fix was restraint: a 2 pixel offset instead of 14, one typeface at two widths instead of five, texture you only notice when it is gone.
-- **Show the room.** A count of people taught is a claim. Fifty-five seconds of video is proof. The single biggest improvement to the site was one frame from a recording that already existed.
-- **Two numbers that disagree are worse than no number.** A resume line and a case study each sounded fine alone. Side by side they gave the same 40% to two different projects. Nobody notices a missing metric, and everybody notices a recycled one.
-- **Plans are not outcomes.** The course schedule describes what was planned. Only the recordings show what happened, so the pages are written from the recordings.
-- **A public repository shows everything in it.** An unlisted page is not private if its source sits in a public repo. The content moved out of git, and the template stayed.
-- **Background agents only know what you tell them.** Two agents stopped work because the last thing typed was about something else. The fix was to quote the real instructions in every brief and to keep anything that costs money or publishes in the main session.
-- **Long jobs die when the network blinks.** Two overnight outages killed agents that had been running for hours. Shorter jobs with their own files lose less.
-- **Shared data beats shared prose.** Numbers that appear in more than one place (103 people, the eval results, the lab list) live in one data file each, so they cannot disagree.
-- **The old site is not gone.** It is tagged `docusaurus-final` in the repository.
+- `AGENTS.md`, `CLAUDE.md` and `README.md` still describe the old lab-manual site. Rewrite them before another agent works here, or it may "restore" the old design.
+- `src/pages/404.astro` has two short lines that aren't in `story.md` ("Nothing is here." and a pointer home). Approve them or add a 404 section to `story.md`.
+- The unlisted `/for/` page's evidence links still use old URLs (its data is in `private/`, which this pass didn't touch). They redirect and now land in the right place.
+- The recorded Claude API traces in `src/data/traces/` aren't used on the page. The agent-loop lesson is only a card for now.
+- The old components, `global.css`, `tokens.css`, `Base.astro`, and the React and motion packages are unused but still installed. The old pages are in `_archive/2026-11-story/`.

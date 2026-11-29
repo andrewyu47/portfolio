@@ -39,7 +39,7 @@ export const TOOLS = [
       properties: {
         slug: {
           type: 'string',
-          description: 'The case study slug, as returned by list_work or found in a result URL after /work/.',
+          description: 'The case study slug, as returned by list_work.',
         },
       },
       required: ['slug'],
@@ -106,7 +106,7 @@ function documents(index) {
     docs.push({
       kind: 'timeline',
       title: 'Career and education timeline',
-      url: `${index.site}/path`,
+      url: `${index.site}/#roots`,
       lead: '',
       text: index.timeline.map((t) => `${t.when}: ${t.title}. ${t.detail ?? ''}`).join('\n\n'),
     });

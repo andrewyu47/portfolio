@@ -1,0 +1,88 @@
+---
+/**
+ * The page shell for every page: head, fonts, the masthead, and the skip link.
+ * Styles come from src/styles/story.css, the one visual system.
+ *
+ * The inline script marks <html> with `js`, and with `motion` unless the visitor asked
+ * for reduced motion. Everything moving on the site hangs off `.motion`, so without
+ * script, or with reduced motion, every page is complete and still.
+ */
+import '../styles/story.css';
+import profile from '../data/profile.json';
+import literata from '@fontsource-variable/literata/files/literata-latin-standard-normal.woff2?url';
+import literataItalic from '@fontsource-variable/literata/files/literata-latin-standard-italic.woff2?url';
+import anybody from '@fontsource-variable/anybody/files/anybody-latin-standard-normal.woff2?url';
+
+interface Props {
+  /** Page title. The site name is appended. Omit on the home page. */
+  title?: string;
+  description?: string;
+  noindex?: boolean;
+  image?: string;
+  jsonLd?: Record<string, unknown>;
+  /** Ground the page opens on, for the masthead color. */
+  ground?: 'paper' | 'dusk';
+  /** Show the section name at the right of the masthead (home page only). */
+  now?: boolean;
+}
+
+const { title, description = profile.oneLine, noindex = false, image = '/og.png', jsonLd, ground = 'paper', now = false } = Astro.props;
+const fullTitle = title ? `${title} · ${profile.name}` : profile.name;
+const canonical = new URL(Astro.url.pathname.replace(/\/$/, '') || '/', Astro.site);
+const imageUrl = new URL(image, Astro.site);
+const isHome = Astro.url.pathname === '/' || Astro.url.pathname === '';
+
+const faces = `
+@font-face{font-family:'Literata Story';font-style:normal;font-display:swap;font-weight:200 900;src:url(${literata}) format('woff2-variations');}
+@font-face{font-family:'Literata Story';font-style:italic;font-display:swap;font-weight:200 900;src:url(${literataItalic}) format('woff2-variations');}
+@font-face{font-family:'Anybody Story';font-style:normal;font-display:swap;font-weight:100 900;font-stretch:50% 150%;src:url(${anybody}) format('woff2-variations');}
+`;
+---
+
+<!doctype html>
+<html lang="en" data-ground={ground}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
+    <meta name="theme-color" content="#eee8dc" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href={literata} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={literataItalic} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={anybody} as="font" type="font/woff2" crossorigin />
+    <style is:inline set:html={faces}></style>
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={profile.name} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={imageUrl} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="alternate" type="text/plain" href="/llms.txt" title="This site for language models" />
+    {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
+    <script is:inline>
+      (() => {
+        const root = document.documentElement;
+        root.classList.add('js');
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) root.classList.add('motion');
+      })();
+    </script>
+    <slot name="head" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <slot name="before" />
+    <header class:list={['mast', { 'mast--static': !now }]}>
+      <div class="shell mast__row">
+        {isHome ? <a class="mast__name" href="#top">{profile.name}</a> : <a class="mast__name" href="/">{profile.name}</a>}
+        {now && <span class="mast__now" data-now aria-hidden="true"></span>}
+      </div>
+    </header>
+    <main id="main" tabindex="-1">
+      <slot />
+    </main>
+  </body>
+</html>

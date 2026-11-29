@@ -1,12 +1,13 @@
-// Every page, on a desktop and on a phone:
-//   - loads without console errors or failed requests
+// Browser checks for every page, on a desktop and on a phone:
+//   - answers 200, loads without console errors or failed requests
 //   - has a title, a description, and exactly one h1
 //   - does not scroll sideways
-//   - has no serious accessibility violations (axe), on light and on dark paper
+//   - has no serious accessibility violations (axe), with a light and a dark system setting
+//     (the site ships one theme, paper and dusk, and must pass under both settings)
 //   - stays complete and still with reduced motion
-//
-// The list of pages comes from the content folders, so a new case study or lesson
-// is covered without touching this file.
+// Then, for the home page: the story is all there and in order, the loader always
+// finishes, and the page is whole without WebGL. The old pages redirect to their places
+// on the home page, and unlisted pages stay unlisted.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,11 +16,6 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const slugs = (dir) =>
-  fs.existsSync(path.join(root, dir))
-    ? fs.readdirSync(path.join(root, dir)).filter((f) => f.endsWith('.mdx')).map((f) => f.replace(/\.mdx$/, ''))
-    : [];
-const isDraft = (dir, slug) => /^draft:\s*true\s*$/m.test(fs.readFileSync(path.join(root, dir, `${slug}.mdx`), 'utf8'));
 const exists = (rel) => fs.existsSync(path.join(root, rel));
 
 // Unlisted pages are built from private data (see src/lib/unlisted.ts). When that data
@@ -28,21 +24,23 @@ const unlisted = exists('private/unlisted.json')
   ? JSON.parse(fs.readFileSync(path.join(root, 'private/unlisted.json'), 'utf8')).map((p) => `/for/${p.slug}`)
   : [];
 
-const pages = [
-  '/',
-  '/work',
-  ...slugs('src/content/work').filter((s) => !isDraft('src/content/work', s)).map((s) => `/work/${s}`),
-  '/teaching',
-  ...slugs('src/content/lessons').filter((s) => !isDraft('src/content/lessons', s)).map((s) => `/teaching/${s}`),
-  '/writing',
-  ...slugs('src/content/writing')
-    .filter((s) => !isDraft('src/content/writing', s))
-    .map((s) => `/writing/${s}`),
-  '/path',
-  '/resume',
-  '/colophon',
-  ...unlisted,
-];
+const pages = ['/', '/resume', ...unlisted];
+
+// Every page the one-page story replaced, and where on it each one now lands.
+const redirects = {
+  '/work': '/#dojo',
+  '/work/claude-dojo': '/#dojo',
+  '/work/salesforce': '/#salesforce',
+  '/work/the-score-that-lied': '/#pinecone',
+  '/work/ix-ai-council': '/#splunk',
+  '/work/sage': '/#more',
+  '/teaching': '/#dojo',
+  '/teaching/agent-loop': '/#more',
+  '/writing': '/#roots',
+  '/path': '/#roots',
+  '/colophon': '/#end',
+  '/docs/case-studies/project-sage': '/#more',
+};
 
 for (const url of pages) {
   test.describe(url, () => {
@@ -52,12 +50,11 @@ for (const url of pages) {
       page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
       page.on('pageerror', (e) => errors.push(String(e.message)));
       // A browser cancels the range request for audio or video it decides not to buffer yet.
-      // That shows up as a failed request and is not an error.
       page.on('requestfailed', (r) => !/\.(mp3|mp4|webm|m4a)(\?|$)/.test(r.url()) && failed.push(r.url()));
 
       const res = await page.goto(url, { waitUntil: 'load' });
       expect(res?.status(), 'HTTP status').toBe(200);
-      await page.waitForTimeout(1600); // let the plates settle
+      await page.waitForTimeout(1600);
 
       expect(errors, 'console errors').toEqual([]);
       expect(failed, 'failed requests').toEqual([]);
@@ -74,7 +71,7 @@ for (const url of pages) {
     });
 
     for (const scheme of ['light', 'dark']) {
-      test(`no serious accessibility violations on ${scheme} paper`, async ({ page }) => {
+      test(`no serious accessibility violations, ${scheme} system setting`, async ({ page }) => {
         await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
         await page.goto(url, { waitUntil: 'load' });
         await page.waitForTimeout(400);
@@ -89,30 +86,136 @@ for (const url of pages) {
     test('is complete and still with reduced motion', async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.goto(url, { waitUntil: 'load' });
-      // The page must never sit out of register for someone who asked for no motion.
-      await expect(page.locator('html')).not.toHaveClass(/misreg/);
-      const moving = await page.evaluate(() =>
-        document.getAnimations().filter((a) => a.playState === 'running' && (a.effect?.getTiming().duration ?? 0) > 50).length,
+      await page.waitForTimeout(300);
+      // No loader, no 3D world, nothing waiting to be revealed.
+      await expect(page.locator('html')).not.toHaveClass(/\bgl\b/);
+      if (await page.locator('[data-loader]').count()) await expect(page.locator('[data-loader]')).toBeHidden();
+      if (await page.locator('canvas[data-world]').count()) await expect(page.locator('canvas[data-world]')).toBeHidden();
+      const hidden = await page.evaluate(
+        () => [...document.querySelectorAll('main p, main h1, main h2, main li')].filter((el) => getComputedStyle(el).opacity === '0').length,
+      );
+      expect(hidden, 'text left invisible').toBe(0);
+      const moving = await page.evaluate(
+        () => document.getAnimations().filter((a) => a.playState === 'running' && (a.effect?.getTiming().duration ?? 0) > 50).length,
       );
       expect(moving, 'animations still running').toBe(0);
     });
-
-    test('figures print when they are scrolled to', async ({ page }) => {
-      await page.goto(url, { waitUntil: 'load' });
-      const figures = await page.locator('[data-print]').count();
-      test.skip(figures === 0, 'no print-on-arrival figures on this page');
-      const height = await page.evaluate(() => document.documentElement.scrollHeight);
-      for (let y = 0; y < height; y += 400) {
-        await page.evaluate((to) => window.scrollTo(0, to), y);
-        await page.waitForTimeout(120);
-      }
-      await page.waitForTimeout(400);
-      // A figure that is never told to print stays invisible, so this must be zero.
-      const waiting = await page.locator('[data-print]:not([data-printed])').count();
-      expect(waiting, 'figures still waiting to print').toBe(0);
-    });
   });
 }
+
+test.describe('home page story', () => {
+  test('tells every section of story.md, in order', async ({ page }) => {
+    const md = fs.readFileSync(path.join(root, 'src/content/story.md'), 'utf8');
+    const titles = [...md.matchAll(/^Title: (.+)$/gm)].map((m) => m[1]);
+    expect(titles.length).toBeGreaterThan(5);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+    const text = (await page.locator('main').innerText()).replace(/\s+/g, ' ');
+    let at = 0;
+    for (const t of ['Hi, I\'m Andrew.', ...titles, 'Thanks for scrolling this far.']) {
+      const i = text.indexOf(t, at);
+      expect(i, `"${t}" appears after the previous section`).toBeGreaterThan(-1);
+      at = i;
+    }
+    for (const id of ['dojo', 'salesforce', 'pinecone', 'splunk', 'workshop', 'more', 'roots', 'end']) {
+      await expect(page.locator(`#${id}`)).toHaveCount(1);
+    }
+  });
+
+  test('the loader finishes and the page shows', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveClass(/is-ready/, { timeout: 7000 });
+    await expect(page.locator('#hello')).toBeVisible();
+  });
+
+  test('players play in place, with captions', async ({ page }) => {
+    await page.goto('/');
+    const videos = page.locator('main video');
+    await expect(videos).toHaveCount(3);
+    for (const v of await videos.all()) {
+      await expect(v).toHaveAttribute('controls', '');
+      await expect(v.locator('track[kind="captions"]')).toHaveCount(1);
+    }
+  });
+
+  test('an old link lands on its section with motion on', async ({ page }) => {
+    for (const id of ['pinecone', 'dojo', 'splunk', 'more']) {
+      await page.goto(`/#${id}`);
+      await expect(page.locator('html')).toHaveClass(/is-ready/, { timeout: 7000 });
+      await page.waitForTimeout(200);
+      const top = await page.locator(`#${id}`).evaluate((el) => el.getBoundingClientRect().top);
+      expect(top, `#${id} top`).toBeGreaterThan(-2);
+      expect(top, `#${id} top`).toBeLessThan(80);
+    }
+  });
+
+  test('the skip link moves focus into the page with motion on', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'keyboard check');
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveClass(/is-ready/, { timeout: 7000 });
+    await page.keyboard.press('Tab');
+    await expect(page.locator('.skip')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#main')).toBeFocused();
+  });
+
+  test('no serious accessibility violations with motion and the 3D world on', async ({ page }) => {
+    // Contrast is left out here: the sections are see-through over the canvas, so axe would
+    // measure text against the paper behind the canvas, not the dusk pixels a visitor sees.
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveClass(/is-ready/, { timeout: 7000 });
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .disableRules(['color-contrast'])
+      .analyze();
+    const serious = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id);
+    expect(serious).toEqual([]);
+  });
+
+  test('llms.txt points only at real pages, never at a redirect', async ({ request }) => {
+    const txt = await (await request.get('/llms.txt')).text();
+    const urls = [...new Set([...txt.matchAll(/\(https:\/\/andrewyu\.app([^)#]*)/g)].map((m) => m[1] || '/'))];
+    expect(urls.length).toBeGreaterThan(2);
+    for (const u of urls) {
+      const res = await request.get(u, { maxRedirects: 0 });
+      expect(res.status(), u).toBe(200);
+    }
+  });
+
+  test('is whole without WebGL', async ({ page }) => {
+    await page.addInitScript(() => {
+      const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+        return /webgl/.test(String(type)) ? null : get.call(this, type, ...rest);
+      };
+    });
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveClass(/is-ready/, { timeout: 7000 });
+    await expect(page.locator('html')).not.toHaveClass(/\bgl\b/);
+    await expect(page.locator('#dojo-h')).toBeVisible();
+    const bg = await page.locator('#dojo').evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(bg, 'dusk ground is painted').not.toBe('rgba(0, 0, 0, 0)');
+  });
+});
+
+test.describe('redirects', () => {
+  for (const [from, to] of Object.entries(redirects)) {
+    test(`${from} goes to ${to}`, async ({ request }) => {
+      const res = await request.get(from, { maxRedirects: 0 });
+      expect([301, 308]).toContain(res.status());
+      expect(res.headers()['location']).toBe(to);
+    });
+  }
+
+  test('pages that stay still answer', async ({ request }) => {
+    for (const url of ['/resume', '/resume/andrew-yu-resume.pdf', '/llms.txt', '/llms-full.txt', '/media/claude-terms-rap.vtt']) {
+      const res = await request.get(url);
+      expect(res.status(), url).toBe(200);
+    }
+    const missing = await request.get('/no-such-page');
+    expect(missing.status()).toBe(404);
+  });
+});
 
 test('unlisted pages stay unlisted', async ({ page, request }) => {
   test.skip(unlisted.length === 0, 'no unlisted page in this build');
@@ -121,7 +224,7 @@ test('unlisted pages stay unlisted', async ({ page, request }) => {
     await page.goto(url);
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
     expect(sitemap.includes(url), `${url} is in the sitemap`).toBe(false);
-    for (const from of ['/', '/work', '/teaching', '/path', '/resume', '/colophon']) {
+    for (const from of ['/', '/resume']) {
       const html = await (await request.get(from)).text();
       expect(html.includes(`href="${url}"`), `${from} links to ${url}`).toBe(false);
     }
