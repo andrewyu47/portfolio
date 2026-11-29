@@ -143,7 +143,7 @@ Short cards, one or two sentences each:
 - QuickRamp. With a physician assistant, I started a tool that writes a day-by-day onboarding plan for new hires at small medical clinics.
 - Fold. Student group leaders paste in a messy list of names, and Fold turns it into a clean roster they can ask questions in plain English.
 - A YouTube pipeline that turns one long video into captioned shorts, for about 8 cents a run.
-- A livestream experiment. In June 2023 I read the whole New Testament out loud, start to finish, in about 15 hours, as a fundraiser for Children's Hunger Fund.
+- A livestream experiment. In June 2023 I read the whole New Testament out loud, start to finish, in 15 hours, as a fundraiser for Children's Hunger Fund.
 - This site. You can connect your own Claude to it at andrewyu.app/mcp and ask it about my work.
 
 ---
