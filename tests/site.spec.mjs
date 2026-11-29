@@ -24,13 +24,15 @@ const unlisted = exists('private/unlisted.json')
   ? JSON.parse(fs.readFileSync(path.join(root, 'private/unlisted.json'), 'utf8')).map((p) => `/for/${p.slug}`)
   : [];
 
-const pages = ['/', '/resume', ...unlisted];
+const pages = ['/', '/lesson/agent-loop', '/resume', ...unlisted];
 
 // The color themes, read from their source so a new theme is tested without editing this file.
 const themeIds = [...fs.readFileSync(path.join(root, 'src/lib/palettes.ts'), 'utf8').matchAll(/^    id: '([a-z]+)',$/gm)].map((m) => m[1]);
 
 // Every page the one-page story replaced, and where on it each one now lands.
 const redirects = {
+  '/timeline': '/',
+  '/story': '/',
   '/work': '/#dojo',
   '/work/claude-dojo': '/#dojo',
   '/work/salesforce': '/#salesforce',
@@ -38,8 +40,8 @@ const redirects = {
   '/work/ix-ai-council': '/#splunk',
   '/work/sage': '/#more',
   '/teaching': '/#dojo',
-  '/teaching/agent-loop': '/#more',
-  '/writing': '/#roots',
+  '/teaching/agent-loop': '/lesson/agent-loop',
+  '/writing': '/#essay',
   '/path': '/#roots',
   '/colophon': '/#end',
   '/docs/case-studies/project-sage': '/#more',
@@ -306,52 +308,6 @@ test.describe('home page story', () => {
     await expect(play.locator('[data-val]')).toHaveText(['84%', '100%', '84%', '51%']);
     await page.waitForTimeout(100);
     expect(await shares()).toEqual([84, 100, 84, 51]);
-  });
-
-  test('links to the timeline view, and marks itself as the story view', async ({ page }) => {
-    await page.goto('/');
-    const views = page.locator('.tl-views');
-    await expect(views.locator('a[href="/timeline"]')).toHaveText('Timeline view');
-    await expect(views.locator('a[aria-current="page"]')).toHaveText('Story view');
-    await expect(views).toBeVisible();
-    await views.locator('a[href="/timeline"]').click();
-    await expect(page).toHaveURL(/\/timeline$/);
-  });
-
-  test('the view links never cover the section name or the color control, at any laptop width', async ({ page, isMobile }) => {
-    test.skip(isMobile, 'widths are set here; the phone layout is covered by the page checks');
-    test.setTimeout(120_000);
-    for (const path of ['/', '/timeline']) {
-      for (const width of [800, 1024, 1180, 1380, 1440]) {
-        await page.setViewportSize({ width, height: 800 });
-        await page.goto(path);
-        await page.waitForTimeout(600);
-        const overlaps = await page.evaluate(async (tl) => {
-          const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-          const box = (s) => {
-            const r = document.querySelector(s)?.getBoundingClientRect();
-            return r && r.width ? r : null;
-          };
-          const hit = (a, b) => !!a && !!b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-          const track = document.querySelector('[data-track]');
-          const spots = [...document.querySelectorAll(tl ? '[data-stop]' : 'section[data-now]')].map((el) =>
-            tl ? el.getBoundingClientRect().left - track.getBoundingClientRect().left : el.getBoundingClientRect().top + scrollY + innerHeight * 0.2,
-          );
-          const found = [];
-          for (const y of [0, ...spots]) {
-            scrollTo(0, y);
-            await sleep(250);
-            const v = box('.tl-views');
-            const now = box('.mast__now');
-            const tone = box('.tone');
-            const name = box('.mast__name');
-            if (hit(v, now) || hit(v, tone) || hit(v, name) || hit(now, tone)) found.push(document.querySelector('.mast__now')?.textContent || String(y));
-          }
-          return found;
-        }, path === '/timeline');
-        expect(overlaps, `${path} at ${width}px`).toEqual([]);
-      }
-    }
   });
 
   test('the pad never slides a pitch while it can be heard', async ({ page, isMobile }) => {

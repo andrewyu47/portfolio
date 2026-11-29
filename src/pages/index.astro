@@ -1,6 +1,9 @@
 ---
 /**
  * The home page: one long scroll, every word from src/content/story.md, in its order.
+ * A vertical timeline rides along the left edge (components/story/Rail.astro): it marks
+ * the part you are in and glides you to any other. Near the end the whole timeline lays
+ * every stop out oldest first, each one a link back up to its part.
  *
  * It opens as a calm paper page. Then the paper, with the opening still printed on it,
  * tips back and falls into a dusk world (src/scripts/story/world.ts), where each piece of
@@ -16,8 +19,11 @@ import Act from '../components/story/Act.astro';
 import Figures from '../components/story/Figures.astro';
 import Player from '../components/story/Player.astro';
 import Chart from '../components/story/Chart.astro';
-import Views from '../components/timeline/Views.astro';
-import { section, lead, linkify } from '../lib/story';
+import Rail from '../components/story/Rail.astro';
+import ProjectCard from '../components/ProjectCard.astro';
+import { cardLinks } from '../lib/cards';
+import { section, linkify } from '../lib/story';
+import { railStops, wholeTimeline } from '../lib/stops';
 import profile from '../data/profile.json';
 import portrait from '../assets/portrait-source.jpg';
 import roomSkill from '../assets/room-skill-demo-source.jpg';
@@ -33,6 +39,8 @@ const splunk = section('4. Splunk');
 const workshop = section('5. The decision-making');
 const more = section('6. More things');
 const roots = section('7. Where I come from');
+const whole = section('7b. The whole timeline');
+const stops = wholeTimeline();
 const end = section('8. Ending');
 
 const [hello, ...openingRest] = opening.paragraphs;
@@ -68,7 +76,7 @@ const jsonLd = {
       <p class="loader__name">{loader.paragraphs[0]}</p>
       <div class="loader__track"><div class="loader__bar" data-loader-bar></div></div>
     </div>
-    <Views current="story" float />
+    <Rail stops={railStops()} />
     <canvas class="world" data-world aria-hidden="true"></canvas>
     <p class="pine-tag" data-pine-tag aria-hidden="true"><span class="pine-tag__val" data-tag-val></span><span class="pine-tag__label" data-tag-label></span></p>
     <div class="scrim" aria-hidden="true"></div>
@@ -168,15 +176,7 @@ const jsonLd = {
       <div class="more__rail">
         <ul class="more__track" data-track>
           {
-            more.items.map((item) => {
-              const [first, rest] = lead(item);
-              return (
-                <li class="card">
-                  <p class="card__lead">{first}</p>
-                  {rest && <p class="card__rest">{rest}</p>}
-                </li>
-              );
-            })
+            cardLinks(more.items).map(({ item, link }) => <ProjectCard item={item} link={link} />)
           }
         </ul>
       </div>
@@ -197,6 +197,27 @@ const jsonLd = {
   <section class="roots ground-paper" id="roots" data-ground="paper" aria-label="Where I come from">
     <div class="shell">
       <p class="roots__text reveal">{roots.paragraphs[0]}</p>
+    </div>
+  </section>
+
+  <!-- The whole timeline: every stop, oldest first, each one a link back up to its part. -->
+  <section class="whole ground-paper" id="timeline" data-ground="paper" data-now={whole.eyebrow} aria-labelledby="timeline-h">
+    <div class="shell">
+      <p class="eyebrow reveal">{whole.eyebrow}</p>
+      <h2 class="display whole__title reveal" id="timeline-h">{whole.title}</h2>
+      <ol class="whole__list">
+        {
+          stops.map((s) => (
+            <li class="whole__stop reveal">
+              <a href={`#${s.id}`}>
+                <span class="whole__when">{s.when}</span>
+                <span class="whole__name">{s.name}</span>
+                <span class="whole__line">{s.line}</span>
+              </a>
+            </li>
+          ))
+        }
+      </ol>
     </div>
   </section>
 

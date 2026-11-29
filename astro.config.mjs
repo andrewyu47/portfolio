@@ -6,7 +6,7 @@ import mdx from '@astrojs/mdx';
 import sitemap from '@astrojs/sitemap';
 import vercel from '@astrojs/vercel';
 import { fileURLToPath } from 'node:url';
-import { OLD_URLS } from './src/lib/old-urls.mjs';
+import { OLD_URLS, MOVED } from './src/lib/old-urls.mjs';
 
 // Pages under this prefix are reachable by link but never listed: not in the nav, not in the sitemap.
 const UNLISTED_PREFIX = '/for/';
@@ -45,7 +45,11 @@ export default defineConfig({
   adapter: vercel(),
   // The home page is one long story now. Every page it replaced sends visitors to the
   // matching place on it, and the previous site's (Docusaurus) URLs go straight there too.
-  redirects: OLD_URLS,
+  // /timeline and /story, two earlier layouts of this page, go home.
+  redirects: {
+    ...OLD_URLS,
+    ...Object.fromEntries(Object.entries(MOVED).map(([from, to]) => [from, { status: 301, destination: to }])),
+  },
 
   devToolbar: { enabled: false },
   vite: { plugins: [storyReload()] },

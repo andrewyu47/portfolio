@@ -659,59 +659,7 @@ html.pine-hover main {
   color: var(--on-dusk);
 }
 
-/* ---------- The two layouts: Timeline view and Story view ----------
-   The pair of links between the home page (the story) and /timeline. Static at the top of
-   the page by default; on the home page, and on the timeline once its track is on, it
-   floats at the top middle of the masthead and takes the ground's colors. */
-
-.tl-views {
-  display: flex;
-  gap: 4px;
-  justify-content: flex-start;
-  padding: 92px var(--gutter) 0;
-  max-width: calc(var(--max) + 2 * var(--gutter));
-  margin-inline: auto;
-  font-family: var(--wide);
-  font-stretch: 125%;
-  font-weight: 540;
-  font-size: 0.6875rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-.tl-views a {
-  display: inline-block;
-  padding: 7px 12px;
-  border-radius: 999px;
-  text-decoration: none;
-  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
-  color: var(--ink);
-}
-.tl-views a[aria-current='page'] {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--paper);
-}
-.tl-views--float,
-.tl-on .tl-views {
-  position: fixed;
-  z-index: 45;
-  top: 16px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 0;
-  margin: 0;
-  max-width: none;
-}
-html[data-ground='dusk'] .tl-views--float a,
-html.tl-on[data-ground='dusk'] .tl-views a {
-  color: var(--on-dusk);
-}
-html[data-ground='dusk'] .tl-views--float a[aria-current='page'],
-html.tl-on[data-ground='dusk'] .tl-views a[aria-current='page'] {
-  background: var(--on-dusk);
-  border-color: var(--on-dusk);
-  color: var(--dusk);
-}
+/* ---------- Phone masthead ---------- */
 
 @media (max-width: 760px) {
   /* On a phone the section name takes its own line under the name and the control. */
@@ -725,39 +673,5 @@ html.tl-on[data-ground='dusk'] .tl-views a[aria-current='page'] {
   }
   .js .tone {
     margin-left: auto;
-  }
-  .tl-views {
-    padding-top: 76px;
-  }
-  .tl-views--float,
-  .tl-on .tl-views {
-    font-size: 0.625rem;
-  }
-  .tl-views--float a,
-  .tl-on .tl-views a {
-    padding: 5px 10px;
-  }
-}
-
-/* Below 1440px wide the masthead has no room in its middle for the pair: the longest section
-   name ('Mental Models workshop', which runs left from the color control) reaches the middle
-   at about 1380px. So the pair sits under the name at the start of the page and scrolls away,
-   leaving the masthead its section name. (tests/site.spec.mjs checks 800 to 1440px.) */
-@media (max-width: 1439px) {
-  .tl-views--float,
-  .tl-on .tl-views {
-    position: absolute;
-    /* Under the masthead's fade, so it slides away beneath the name as the page scrolls. */
-    z-index: 39;
-    top: 60px;
-    left: var(--gutter);
-    transform: none;
-    padding: 0;
-  }
-}
-@media (max-width: 760px) {
-  .tl-views--float,
-  .tl-on .tl-views {
-    top: 52px;
   }
 }

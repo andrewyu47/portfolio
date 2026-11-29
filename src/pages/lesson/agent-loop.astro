@@ -1,0 +1,265 @@
+---
+/**
+ * /lesson/agent-loop: "How an agent actually works", the interactive lesson, linked from
+ * its card in "Other things I've made" on the home page. Set on paper in the site's
+ * one visual system (story.css): Literata, the wide utility voice for field names, amber
+ * for the one live thing.
+ *
+ * The figure is the AgentLoop island (src/components/explainer/) with all three recorded
+ * runs and a switcher. It renders from the trace files and nothing else; lesson.css gives
+ * it the tokens it was written against, in this palette, so it follows every theme and
+ * dark mode. "Check yourself": tick an answer and the explanation prints under it,
+ * whichever box you ticked.
+ *
+ * The closing section says how the runs were produced, read from the trace files, so it
+ * stays true when they are recorded again. Platform statements on this page (server tools,
+ * message threads, stop reasons, tool runner, Managed Agents) were checked against
+ * Anthropic's Claude API reference on 2026-11-26. This page was the archived
+ * /teaching/agent-loop (_archive/2026-11-story/pages/teaching/agent-loop.astro).
+ */
+import Page from '../../layouts/Page.astro';
+import AgentLoop from '../../components/explainer/AgentLoop';
+import type { Trace } from '../../components/explainer/trace';
+import oneTool from '../../data/traces/one-tool.json';
+import twoTools from '../../data/traces/two-tools.json';
+import noTool from '../../data/traces/no-tool.json';
+import '../../styles/lesson.css';
+
+const traces = [oneTool, twoTools, noTool] as unknown as Trace[];
+const recorded = traces.filter((t) => t.recorded);
+const allRecorded = recorded.length === traces.length;
+const fmt = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleDateString('en-US', { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric' }) : 'an unknown date';
+const recordCmd = 'node --env-file=<file with ANTHROPIC_API_KEY> scripts/record-traces.mjs';
+
+const checks = [
+  {
+    q: 'On trip 2 of the one-tool run, how many messages does your code send?',
+    choices: [
+      { text: 'One, the tool result', right: false },
+      { text: 'All three', right: true },
+    ],
+    answer:
+      'All three: the question, the reply that asked for the tool, and the tool result. The model keeps nothing between trips. On a plain request like these, your code sends the whole list every time.',
+  },
+  {
+    q: 'A reply ends with stop_reason "tool_use". What happens next?',
+    choices: [
+      { text: 'The model runs the tool', right: false },
+      { text: 'Your code runs the tool', right: true },
+    ],
+    answer:
+      'Your code runs it, because it is a tool you defined. It adds the result to the list as a tool_result block in a "user" message and sends the list again. The reply was only a request.',
+  },
+  {
+    q: 'Where do the tool definitions go?',
+    choices: [
+      { text: 'In the list of messages', right: false },
+      { text: 'Beside the list, in every request', right: true },
+    ],
+    answer:
+      'Beside it. In these requests they go in the tools field on every trip, next to the system prompt in the system field. Neither one is a message.',
+  },
+];
+---
+
+<Page
+  title="How an agent actually works"
+  description="Step through one agent run with the Claude API, message by message: what your code sends, what the model replies, who runs the tool, and why the list only grows."
+>
+  <article class="lesson" aria-labelledby="al-title">
+    <header class="shell ls-top">
+      <p class="eyebrow">Interactive lesson · 8 minutes</p>
+      <h1 class="display ls-title" id="al-title">How an agent actually works.</h1>
+      <p class="lede ls-lede">An agent is a model in a loop that can ask for tools. Your code runs the loop.</p>
+      <div class="ls-brief">
+        <div>
+          <h2 class="ls-field">Objective</h2>
+          <p>Step through one exchange with the Claude API and say, at each step, what moves, who sends it, and what is in the list.</p>
+        </div>
+        <div>
+          <h2 class="ls-field">You will need</h2>
+          <p>This page. Nothing to install, and no key.</p>
+        </div>
+      </div>
+    </header>
+
+    <div class="shell ls-figure">
+      <h2 class="sr-only">Step through a run</h2>
+      <AgentLoop
+        client:visible
+        traces={traces}
+        label="Step through a run, three ways"
+        lead="Start with one tool call. Then try two, where the list grows twice, and none, where the loop ends on the first trip."
+      />
+    </div>
+
+    <section class="shell ls-row" id="check" aria-labelledby="check-h">
+      <h2 class="ls-field" id="check-h">Check yourself</h2>
+      <ol class="checks">
+        {
+          checks.map((c, i) => (
+            <li class="ck" data-ck data-state="idle">
+              <p class="ck__q">
+                <span class="ck__n">{i + 1}</span>
+                {c.q}
+              </p>
+              <div class="ck__choices" role="group" aria-label={c.q}>
+                {c.choices.map((ch) => (
+                  <button class="check" type="button" aria-pressed="false" data-right={String(ch.right)}>
+                    <span class="check__box">
+                      <svg class="check__mark" viewBox="0 0 44 44" aria-hidden="true">
+                        <path pathLength="1" d={ch.right ? 'M8 24 L18 35 L38 7' : 'M9 12 L35 36 M35 11 L10 37'} />
+                      </svg>
+                    </span>
+                    {ch.text}
+                  </button>
+                ))}
+              </div>
+              <div class="ck__a" aria-live="polite">
+                <p data-when="right">
+                  <strong>Right.</strong> {c.answer}
+                </p>
+                <p data-when="wrong">
+                  <strong>Not quite.</strong> {c.answer}
+                </p>
+              </div>
+            </li>
+          ))
+        }
+      </ol>
+    </section>
+
+    <section class="shell ls-row" id="if-it-fails" aria-labelledby="fails-h">
+      <h2 class="ls-field" id="fails-h">If it fails</h2>
+      <div class="fails">
+        <div class="fail">
+          <h3 class="fail__title">“The model ran the search.”</h3>
+          <p>
+            It did not, and it cannot. Look at step 3 of the one-tool run: the reply holds a tool_use block, a tool name and an
+            input, and no result. The search runs in step 4, in your code. If your code never runs it, the model never gets an
+            answer: the next request must carry a tool_result for that id, or the API rejects it.
+          </p>
+          <p>
+            That holds for tools you define, like search_portfolio. Anthropic’s server tools, such as web search and code
+            execution, run on Anthropic’s side and come back already done. The model still runs nothing itself.
+          </p>
+        </div>
+        <div class="fail">
+          <h3 class="fail__title">“The model remembers what we said.”</h3>
+          <p>
+            It keeps nothing between trips. On a plain request like these, your code sends the whole list every time: watch the
+            message count on each send step. Drop a message from the list and the model has never seen it.
+          </p>
+          <p>
+            Some platform features, such as message threads or Managed Agents, keep the list on Anthropic’s side instead.
+            Something still has to keep it.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="shell ls-row" aria-labelledby="run-h">
+      <h2 class="ls-field" id="run-h">Run it yourself</h2>
+      <div class="prose">
+        <p>
+          The loop that recorded these runs is in <a href="https://github.com/andrewyu47/portfolio/blob/main/scripts/record-traces.mjs" target="_blank" rel="noopener"><code>scripts/record-traces.mjs</code><span class="sr-only"> (opens in a new tab)</span></a>, and it
+          needs an API key. You do not have to write this loop yourself: the Anthropic SDK’s tool runner, a beta helper, loops over
+          tools you define, and with Managed Agents, Anthropic runs the loop for you.
+        </p>
+      </div>
+    </section>
+
+    <section class="shell ls-row" id="how-made" aria-labelledby="made-h">
+      <h2 class="ls-field" id="made-h">How these runs were made</h2>
+      <div class="prose">
+        {
+          allRecorded ? (
+            <>
+              <p>
+                Each run is a real exchange with the Claude API, saved exactly as sent and received. The loop that made them was
+                built with Claude Code, with no agent framework, and is written out in full in <code>scripts/record-traces.mjs</code>,
+                so it is the same loop this lesson teaches.
+              </p>
+              <div class="ls-table">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Run</th>
+                      <th scope="col">Recorded (UTC)</th>
+                      <th scope="col">Model</th>
+                      <th scope="col" class="num">Trips</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {traces.map((t) => (
+                      <tr>
+                        <td>{t.title}</td>
+                        <td>{fmt(t.recorded_at)}</td>
+                        <td>
+                          <code>{t.model}</code>
+                        </td>
+                        <td class="num">{t.trips.length}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                Every reply in these runs ends with stop_reason "tool_use" or "end_turn". A loop for real use also checks for
+                max_tokens (the reply was cut off), refusal (do not run that turn’s tools) and pause_turn (a server tool paused, so
+                send the list again). The recorder stops if one of them appears. When a tool fails, it sends the result back with
+                is_error set to true.
+              </p>
+              <p>To record them again, from the repository root:</p>
+              <pre><code>{recordCmd}</code></pre>
+            </>
+          ) : (
+            <>
+              <p>
+                {recorded.length === 0
+                  ? 'These runs are samples, not recordings.'
+                  : `${traces.length - recorded.length} of these runs are samples, not recordings.`}{' '}
+                In a sample, the requests are real: the same model name, system prompt, tool definitions, and message list a
+                recording sends. The tool results are real too: the tools ran against this site’s index. The model’s replies were
+                written by hand in the exact shape the Messages API returns.
+              </p>
+              <p>
+                What a sample does not have: token counts, timings, message ids, and thinking blocks. Those only come from a real
+                response, so they are left empty rather than made up.
+              </p>
+              <p>Recording replaces each sample with a real exchange in the same shape. The command, from the repository root:</p>
+              <pre><code>{recordCmd}</code></pre>
+            </>
+          )
+        }
+      </div>
+    </section>
+
+    <section class="shell ls-row ls-next" aria-labelledby="next-h">
+      <h2 class="ls-field" id="next-h">Next</h2>
+      <div class="prose">
+        <p>
+          This lesson’s runs used three tools that search this site. You can call the same tools from your own client: the site
+          is an MCP server at andrewyu.app/mcp.
+        </p>
+        <ul class="linkline ls-links">
+          <li><a href="/#more">Back to the other things I've made</a></li>
+        </ul>
+      </div>
+    </section>
+  </article>
+</Page>
+
+<script>
+  // Check yourself: tick a box and the explanation prints, whichever box you ticked.
+  for (const ck of document.querySelectorAll<HTMLElement>('[data-ck]')) {
+    const boxes = [...ck.querySelectorAll<HTMLButtonElement>('.check')];
+    for (const box of boxes) {
+      box.addEventListener('click', () => {
+        for (const other of boxes) other.setAttribute('aria-pressed', String(other === box));
+        ck.dataset.state = box.dataset.right === 'true' ? 'right' : 'wrong';
+      });
+    }
+  }
+</script>

@@ -8,6 +8,7 @@
  * "One short paragraph, no timeline grid:". Field lines are parsed:
  *   Eyebrow: / Title: / Numbers: a · b · c / Media: a · b · c / Chart data (...): - rows
  *   Links (...): a · b · c
+ * "Stops (...):" introduces the whole timeline's list, read by src/lib/stops.ts.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,7 +25,7 @@ export type Section = {
   links: string[];
 };
 
-const DIRECTIONS = [/^\(.*\)$/, /^Short cards, /, /^One short paragraph, /];
+const DIRECTIONS = [/^\(.*\)$/, /^Short cards, /, /^One short paragraph, /, /^Stops \(/];
 
 function parse(md: string): Section[] {
   const chunks = md.split(/^## /m).slice(1);

@@ -1,0 +1,38 @@
+---
+/**
+ * One "Other things I've made" card on the home page. The words are the story.md line,
+ * split into its lead sentence and the rest. With a link (src/lib/cards.ts) the whole card
+ * is the target: an outside link opens in a new tab and carries a small ↗ in its corner,
+ * the one inside the site a →. Without one the card is plain, with no arrow. Styles:
+ * src/styles/home.css.
+ */
+import { lead } from '../lib/story';
+import type { CardLink } from '../lib/cards';
+
+interface Props {
+  item: string;
+  link: CardLink | null;
+}
+
+const { item, link } = Astro.props;
+const [first, rest] = lead(item);
+const outside = link?.external ? { target: '_blank', rel: 'noopener' } : {};
+---
+
+<li class:list={['card', { 'card--link': !!link }]} data-card>
+  {
+    link ? (
+      <a class="card__link" href={link.href} {...outside} data-card-link>
+        <p class="card__lead">{first}</p>
+        {rest && <p class="card__rest">{rest}</p>}
+        <span class="card__go" aria-hidden="true">{link.external ? '↗' : '→'}</span>
+        {link.external && <span class="sr-only">(opens in a new tab)</span>}
+      </a>
+    ) : (
+      <>
+        <p class="card__lead">{first}</p>
+        {rest && <p class="card__rest">{rest}</p>}
+      </>
+    )
+  }
+</li>

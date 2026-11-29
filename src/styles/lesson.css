@@ -1,0 +1,449 @@
+/*
+ * The lesson page (src/pages/lesson/agent-loop.astro), on paper, in story.css's system.
+ *
+ * The AgentLoop figure (src/components/explainer/agent-loop.css) was written against a
+ * small set of tokens and shared classes. They are defined here from this site's palette,
+ * so the figure takes every theme and dark mode with the page:
+ *   --text       reading ink                 (the page's --ink)
+ *   --ink        strokes, labels, controls   (the page's --ink, set apart by weight and size)
+ *   --text-soft  secondary text              (--ink-2)
+ *   --pink       the one live thing: the edge being travelled, the newest message (--amber-ink)
+ *   --stock      the paper under the figure  (--paper)
+ */
+
+.lesson {
+  --text: var(--ink);
+  --text-soft: var(--ink-2);
+  --pink: var(--amber-ink);
+  --over: var(--paper);
+  --stock: var(--paper);
+  --stock-2: color-mix(in srgb, var(--ink) 5%, var(--paper));
+  --ink-tint: color-mix(in srgb, var(--ink) 8%, transparent);
+  --rule: 1px solid color-mix(in srgb, var(--ink) 34%, transparent);
+  --rule-dash: 1px dashed color-mix(in srgb, var(--ink) 30%, transparent);
+  --font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+  --font-display: var(--serif);
+  --w-title: normal;
+  --w-shout: normal;
+  --blend: normal;
+  --col-gap: clamp(20px, 2.4vw, 36px);
+  --step-small: 0.9375rem;
+  padding: clamp(104px, 14vh, 150px) 0 clamp(80px, 12vh, 140px);
+}
+
+/* ---------- The shared parts the figure uses ---------- */
+
+.lesson .label {
+  font-family: var(--wide);
+  font-stretch: 125%;
+  font-weight: 540;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.lesson .visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.lesson .numeral {
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 300;
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.lesson .btn {
+  display: inline-block;
+  padding: 12px 18px;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--wide);
+  font-stretch: 125%;
+  font-weight: 540;
+  font-size: 0.75rem;
+  line-height: 1;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+.lesson .btn:hover {
+  background: var(--ink-tint);
+}
+.lesson .btn--primary {
+  background: var(--ink);
+  color: var(--paper);
+}
+.lesson .btn--primary:hover {
+  background: color-mix(in srgb, var(--ink) 86%, var(--paper));
+}
+.lesson .btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.lesson .chip {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 2px;
+  background: var(--amber-ink);
+  color: var(--paper);
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+.lesson .token {
+  display: inline-block;
+  padding: 1px 7px;
+  border: var(--rule);
+  border-radius: 2px;
+  font-family: var(--font-mono);
+}
+.lesson code {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+}
+.lesson :not(pre) > code {
+  padding: 1px 4px;
+  border-radius: 2px;
+  background: var(--ink-tint);
+}
+.lesson kbd {
+  padding: 0 5px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+@media (hover: none), (pointer: coarse) {
+  .lesson .needs-keyboard {
+    display: none;
+  }
+}
+
+/* The figure in this type: Literata for the names of things, set lighter than the
+   display weights the figure was first drawn with. */
+.lesson button {
+  font-family: inherit;
+}
+.lesson .al-pick__t {
+  font-weight: 420;
+  font-size: 1.3125rem;
+  text-decoration-thickness: 2px;
+}
+.lesson .al-pick__b[aria-pressed='true'] {
+  border-bottom-width: 2px;
+  border-bottom-color: var(--ink);
+}
+.lesson .al-cap__h {
+  font-weight: 380;
+  font-size: clamp(1.375rem, 2vw, 1.75rem);
+  line-height: 1.18;
+  letter-spacing: -0.01em;
+}
+.lesson .al-st__title {
+  font-weight: 500;
+}
+.lesson .al-st.is-ghost .al-st__title {
+  font-weight: 400;
+}
+.lesson .al-count__n {
+  color: var(--amber-ink);
+}
+.lesson .al-track__b {
+  border-radius: 50%;
+  border-width: 1px;
+  font-family: var(--font-mono);
+}
+.lesson .al-row.is-newest .al-row__idx {
+  border-radius: 2px;
+}
+
+/* ---------- The page ---------- */
+
+.ls-top {
+  display: grid;
+  gap: 18px;
+}
+.ls-title {
+  max-width: 16ch;
+  font-size: clamp(2.75rem, 6vw, 5.25rem);
+}
+.ls-lede {
+  max-width: 30ch;
+}
+.ls-brief {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 14px clamp(28px, 4vw, 64px);
+  margin-top: clamp(14px, 3vh, 28px);
+  padding-top: 18px;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
+  max-width: 62rem;
+}
+.ls-brief p {
+  max-width: 44ch;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+.ls-field {
+  margin-bottom: 8px;
+  font-family: var(--wide);
+  font-stretch: 125%;
+  font-weight: 560;
+  font-size: 0.75rem;
+  line-height: 1.3;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--amber-ink);
+}
+.ls-figure {
+  margin-top: clamp(40px, 7vh, 72px);
+}
+
+/* Each part after the figure: its name in a narrow column, the work beside it. */
+.ls-row {
+  display: grid;
+  grid-template-columns: minmax(0, 13rem) minmax(0, 1fr);
+  gap: 14px clamp(24px, 4vw, 64px);
+  margin-top: clamp(48px, 8vh, 88px);
+  padding-top: 22px;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
+}
+.ls-row > * {
+  min-width: 0;
+}
+.ls-row > .ls-field {
+  padding-top: 4px;
+}
+.ls-row .prose p {
+  max-width: 62ch;
+}
+.ls-row pre {
+  margin-top: 14px;
+  padding: 14px 16px;
+  /* Wraps instead of scrolling: a scrolling box would need a tab stop of its own. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-radius: 3px;
+  background: var(--stock-2);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.ls-row .prose > * + pre,
+.ls-row .prose > pre + p,
+.ls-row .prose > .ls-table + p,
+.ls-row .prose > p + .ls-table {
+  margin-top: 1.1em;
+}
+.ls-table {
+  overflow-x: auto;
+}
+.ls-table table {
+  width: 100%;
+  max-width: 44rem;
+  border-collapse: collapse;
+  font-size: 1rem;
+}
+.ls-table th {
+  padding: 8px 14px 8px 0;
+  text-align: left;
+  font-family: var(--wide);
+  font-stretch: 125%;
+  font-weight: 540;
+  font-size: 0.6875rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 34%, transparent);
+}
+.ls-table td {
+  padding: 10px 14px 10px 0;
+  border-bottom: 1px dashed color-mix(in srgb, var(--ink) 26%, transparent);
+  vertical-align: baseline;
+}
+.ls-table td code {
+  white-space: nowrap;
+}
+.ls-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  padding-right: 0;
+}
+.ls-links {
+  margin-top: 22px;
+}
+
+/* Check yourself */
+.checks {
+  list-style: none;
+}
+.ck {
+  padding: 2px 0 22px;
+}
+.ck + .ck {
+  padding-top: 20px;
+  border-top: 1px dashed color-mix(in srgb, var(--ink) 26%, transparent);
+}
+.ck__q {
+  display: flex;
+  gap: 14px;
+  max-width: 52ch;
+  margin-bottom: 12px;
+  font-size: clamp(1.125rem, 1.5vw, 1.3125rem);
+  line-height: 1.35;
+}
+.ck__n {
+  flex: none;
+  min-width: 1ch;
+  font-style: italic;
+  font-weight: 300;
+  font-size: 1.5rem;
+  line-height: 1;
+  color: var(--amber-ink);
+}
+.ck__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 34px;
+  padding-left: calc(1ch + 14px + 0.4em);
+}
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 4px 6px 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.125rem;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+}
+.check__box {
+  position: relative;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  background: var(--paper);
+}
+@media (hover: hover) {
+  .check:hover .check__box {
+    background: var(--ink-tint);
+  }
+}
+.check__mark {
+  position: absolute;
+  left: -6px;
+  top: -10px;
+  width: 40px;
+  height: 40px;
+  overflow: visible;
+}
+.check__mark path {
+  fill: none;
+  stroke: var(--amber-ink);
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 0.32s cubic-bezier(0.5, 0, 0.2, 1);
+}
+.check[aria-pressed='true'] .check__mark path {
+  stroke-dashoffset: 0;
+}
+.ck__a {
+  max-width: 62ch;
+  padding-left: calc(1ch + 14px + 0.4em);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.ck__a p {
+  display: none;
+  margin-top: 12px;
+}
+.ck[data-state='right'] [data-when='right'],
+.ck[data-state='wrong'] [data-when='wrong'] {
+  display: block;
+}
+.ck__a strong {
+  font-weight: 560;
+}
+
+/* If it fails: the two beliefs, side by side, a dashed rule between them. */
+.fails {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.fail {
+  padding-right: 28px;
+}
+.fail + .fail {
+  padding: 0 0 0 28px;
+  border-left: 1px dashed color-mix(in srgb, var(--ink) 26%, transparent);
+}
+.fail__title {
+  margin: 0 0 10px;
+  font-weight: 380;
+  font-style: italic;
+  font-size: clamp(1.25rem, 1.7vw, 1.5rem);
+  line-height: 1.25;
+}
+.fail p {
+  max-width: 52ch;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}
+.fail p + p {
+  margin-top: 10px;
+}
+
+@media (max-width: 900px) {
+  .ls-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ls-brief {
+    grid-template-columns: 1fr;
+  }
+  .fails {
+    grid-template-columns: 1fr;
+  }
+  .fail {
+    padding-right: 0;
+  }
+  .fail + .fail {
+    margin-top: 20px;
+    padding: 20px 0 0;
+    border-left: 0;
+    border-top: 1px dashed color-mix(in srgb, var(--ink) 26%, transparent);
+  }
+}
+
+@media (max-width: 600px) {
+  .lesson {
+    padding-top: 96px;
+  }
+  .ck__choices,
+  .ck__a {
+    padding-left: 0;
+  }
+  .ck__choices {
+    flex-direction: column;
+    gap: 10px;
+  }
+}

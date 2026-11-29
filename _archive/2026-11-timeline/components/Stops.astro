@@ -1,0 +1,37 @@
+---
+/**
+ * The masthead's "Stops" control on the timeline: a button that opens a short list of
+ * every stop, oldest first. Each entry is a plain link to the stop's hash (#splunk), so it
+ * works as an anchor on its own; src/scripts/timeline/main.ts turns a choice into a glide
+ * along the track (a jump with reduced motion), closes the list on Escape, on a click
+ * outside it, or on a choice, and marks the stop you are at. Only with script, since only
+ * script opens the list. Styles: src/styles/timeline.css.
+ */
+export type StopEntry = { id: string; label: string; when?: string };
+
+interface Props {
+  stops: StopEntry[];
+}
+
+const { stops } = Astro.props;
+---
+
+<div class="stops" data-stops>
+  <button type="button" class="stops__btn" aria-expanded="false" aria-controls="stops-list" data-stops-toggle>
+    Stops<span class="stops__caret" aria-hidden="true"></span>
+  </button>
+  <nav class="stops__panel" id="stops-list" aria-label="Stops on the timeline" hidden data-stops-panel>
+    <ol class="stops__list">
+      {
+        stops.map((s) => (
+          <li>
+            <a href={`#${s.id}`} data-stop-link={s.id}>
+              <span class="stops__when">{s.when ?? ''}</span>
+              <span class="stops__name">{s.label}</span>
+            </a>
+          </li>
+        ))
+      }
+    </ol>
+  </nav>
+</div>

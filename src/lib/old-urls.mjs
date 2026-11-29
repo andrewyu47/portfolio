@@ -16,10 +16,10 @@ export const OLD_URLS = {
   '/work/youtube-content-pipeline': '/#more',
   '/teaching': '/#dojo',
   '/teaching/fifteen-terms': '/#dojo',
-  '/teaching/agent-loop': '/#more',
+  '/teaching/agent-loop': '/lesson/agent-loop',
   '/teaching/connect': '/#more',
-  '/writing': '/#roots',
-  '/writing/lecun-lewis-limits-of-language': '/#roots',
+  '/writing': '/#essay',
+  '/writing/lecun-lewis-limits-of-language': '/#essay',
   '/path': '/#roots',
   '/colophon': '/#end',
   '/case-studies': '/#dojo',
@@ -30,6 +30,13 @@ export const OLD_URLS = {
   '/docs/case-studies/ix-ai-council': '/#splunk',
   '/docs/case-studies/quickramp': '/#more',
   '/docs/case-studies/fold': '/#more',
-  '/docs/case-studies/writing-lecun-lewis': '/#roots',
+  '/docs/case-studies/writing-lecun-lewis': '/#essay',
   '/docs/case-studies/writing-pinecone-docs': '/#pinecone',
+};
+
+// Addresses of this site's own earlier layouts. The timeline and the story were one page
+// each for a while; now there is one page, so both go home.
+export const MOVED = {
+  '/timeline': '/',
+  '/story': '/',
 };

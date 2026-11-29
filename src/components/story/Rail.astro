@@ -1,0 +1,42 @@
+---
+/**
+ * The rail: a vertical timeline at the left edge of the home page, one dot for each part,
+ * in the order you scroll them (src/lib/stops.ts). Each dot is a plain link to its part's
+ * hash (#splunk), so it works without script. With script, src/scripts/story/rail.ts
+ * marks the part you are in, fills the line up to it, keeps the URL's hash on it, and
+ * main.ts glides you to a dot you choose instead of jumping.
+ *
+ * On a wide screen with a mouse the dots sit in the left margin and their names show on
+ * hover or keyboard focus. On a phone or a touch screen the rail folds into a small
+ * "Timeline" button at the bottom left that opens the same list. It stays out of the way
+ * on the opening screen and comes in once you start scrolling. Styles: home.css.
+ */
+import type { RailStop } from '../../lib/stops';
+
+interface Props {
+  stops: RailStop[];
+}
+
+const { stops } = Astro.props;
+---
+
+<nav class="rail" aria-label="Timeline" data-rail>
+  <button type="button" class="rail__toggle" aria-expanded="false" aria-controls="rail-list" data-rail-toggle>
+    <span class="rail__pip" aria-hidden="true"></span>Timeline
+  </button>
+  <ol class="rail__list" id="rail-list" data-rail-list>
+    {
+      stops.map((s) => (
+        <li class="rail__stop">
+          <a href={`#${s.id}`} data-rail-link={s.id}>
+            <span class="rail__dot" aria-hidden="true" />
+            <span class="rail__label">
+              <span class="rail__when">{s.when ?? ''}</span>
+              <span class="rail__name">{s.label}</span>
+            </span>
+          </a>
+        </li>
+      ))
+    }
+  </ol>
+</nav>

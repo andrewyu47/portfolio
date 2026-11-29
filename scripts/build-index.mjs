@@ -101,8 +101,8 @@ const writing = readCollection('writing', (slug, d) => d.externalUrl ? '' : plac
 
 // ---- story.md: the home page's sections, with the anchor each one lives at ----
 
-const ANCHORS = { 'Opening': 'top', '1.': 'dojo', '2.': 'salesforce', '3.': 'pinecone', '4.': 'splunk', '5.': 'workshop', '6.': 'more', '7.': 'roots', '8.': 'end' };
-const DIRECTIONS = [/^\(.*\)$/, /^Short cards, /, /^One short paragraph, /, /^Links \(/];
+const ANCHORS = { 'Opening': 'top', '1.': 'dojo', '2.': 'salesforce', '3.': 'pinecone', '4.': 'splunk', '4b.': 'essay', '5.': 'workshop', '6.': 'more', '7.': 'roots', '7b.': 'timeline', '8.': 'end' };
+const DIRECTIONS = [/^\(.*\)$/, /^Short cards, /, /^One short paragraph, /, /^Links \(/, /^Stops \(/];
 const story = fs
   .readFileSync(path.join(root, 'src/content/story.md'), 'utf8')
   .split(/^## /m)

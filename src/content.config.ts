@@ -64,7 +64,7 @@ const work = defineCollection({
 
 /**
  * Lessons: short explainers that teach one idea about AI agents, each built around an interactive figure.
- * src/content/lessons/agent-loop.mdx -> /teaching/agent-loop
+ * src/content/lessons/agent-loop.mdx -> /teaching/agent-loop (now redirects to /lesson/agent-loop)
  */
 const lessons = defineCollection({
   loader: glob({ base: './src/content/lessons', pattern: '**/*.mdx' }),

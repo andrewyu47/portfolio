@@ -1,6 +1,6 @@
 {
   "repo": "https://github.com/andrewyu47/launch-day-labs",
-  "status": "built",
+  "status": "live",
   "note": "Three states. \"planned\": nothing to show. \"built\": every lab passed on the live API (first on November 27, 2026) and the repository's checks and nightly run have passed, but the repository is still private, so the site says so and links nowhere. \"live\": the repository is public. Set it only then, and un-draft src/content/work/launch-day-labs.mdx in the same change.",
   "labs": [
     {

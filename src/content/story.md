@@ -153,6 +153,23 @@ I studied English at UC Berkeley. I started writing docs at Workday in 2015, mov
 
 ---
 
+## 7b. The whole timeline
+
+Eyebrow: The whole timeline
+Title: All of it, oldest first.
+
+Stops (oldest first, each one links back to its part of the page; the words after the second dot are optional, and without them the part's title shows):
+- 2012 · UC Berkeley · I studied English.
+- 2015 · Workday · My first job writing docs.
+- 2020 · Splunk
+- 2022 · The essay
+- July 2024 · The workshop
+- 2026 · Pinecone
+- July 2026 · Claude Dojo
+- July 2026 · Salesforce
+
+---
+
 ## 8. Ending
 
 Thanks for scrolling this far.

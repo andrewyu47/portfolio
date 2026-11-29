@@ -7,6 +7,7 @@
  * its still grounds (paper, dusk, paper) and everything else still works.
  */
 import Lenis from 'lenis';
+import { initRail } from './rail';
 import type { Layout, World } from './world';
 import { currentVariant } from '../../lib/palettes';
 import { initSound, SceneTrack, type Scene } from '../sound';
@@ -30,6 +31,8 @@ export function start() {
   const motion = root.classList.contains('motion');
   const reveals = [...document.querySelectorAll<HTMLElement>('.reveal, .act__title')];
   const acts = [...document.querySelectorAll<HTMLElement>('.act')];
+  // The vertical timeline at the left edge (rail.ts): measured with the layout, told the scroll.
+  const timeline = initRail();
 
   // ---------- Sound and the playable chart (with or without motion) ----------
   // Each scene of the world has its own sound; the page's own parts, in order, say which
@@ -69,6 +72,7 @@ export function start() {
       const ground = papers.some((s) => mastY >= docTop(s) && mastY < docTop(s) + s.offsetHeight) ? 'paper' : 'dusk';
       if (root.dataset.ground !== ground) root.dataset.ground = ground;
       soundTrack.at(sound, y + window.innerHeight * 0.5);
+      timeline?.at(y, window.innerHeight);
     };
     const onScroll = () => {
       if (!busy) {
@@ -79,9 +83,11 @@ export function start() {
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', () => {
       measureSound();
+      timeline?.measure();
       onScroll();
     });
     measureSound();
+    timeline?.measure();
     update();
     return;
   }
@@ -204,7 +210,17 @@ export function start() {
       const target = id === '#top' ? 0 : document.querySelector<HTMLElement>(id);
       if (target === null) return;
       e.preventDefault();
-      lenis.scrollTo(target, { duration: 1.4 });
+      // A glide, not a cut, so the camera passes through the scenes in between: longer for a
+      // longer trip, never so long that it drags.
+      // The place is measured here, against the real scroll position: Lenis measures an
+      // element against its own record of the scroll, which can drift on a touch screen.
+      const to = target === 0 ? 0 : Math.round(docTop(target));
+      const dist = Math.abs(to - window.scrollY);
+      lenis.scrollTo(to, {
+        duration: Math.min(2.6, Math.max(1.2, 0.9 + (dist / window.innerHeight) * 0.08)),
+        // Eased in and out, so it leaves gently, picks up speed, and settles.
+        easing: (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
+      });
       if (target) {
         if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
         target.focus({ preventScroll: true });
@@ -423,6 +439,7 @@ export function start() {
     };
     world?.setLayout(layout);
     measureSound();
+    timeline?.measure();
   }
 
   // ---------- The 3D bars, played ----------
@@ -434,7 +451,7 @@ export function start() {
   let pointerY = 0;
   let pointerMoved = false;
   let overBar = false;
-  const skipPick = (t: EventTarget | null) => t instanceof Element && !!t.closest('a, button, input, label, video, [data-chart], .mast, .tl-views');
+  const skipPick = (t: EventTarget | null) => t instanceof Element && !!t.closest('a, button, input, label, video, [data-chart], .mast, .rail');
   window.addEventListener(
     'pointermove',
     (e) => {
@@ -615,6 +632,7 @@ export function start() {
     // Every frame, sound on or off: it only stores the position until sound is live, so
     // turning sound on mid-page starts from the right scene.
     soundTrack.at(sound, y + vh * 0.5);
+    timeline?.at(y, vh);
     // Dev only: what the motion recorder reads each frame (never in a production build).
     if (import.meta.env.DEV) {
       const w = window as unknown as { __story?: unknown; __storyLog?: unknown[] };

@@ -43,6 +43,15 @@ When you reach the end of the opening, `main.ts` takes a picture of what's on sc
 
 At the end it runs backwards. A sheet with the same dotted path and dot flies in from the distance and fills the screen. Once it covers everything, the page lays down an identical flat copy, and "Where I come from" scrolls up on plain paper.
 
+### Finding your way: the rail and the whole timeline
+
+For a while there were two layouts: this story, and the same story laid sideways as a horizontal timeline. Andrew liked both, so they became one page (Nov 29 2026). The sideways version is in `_archive/2026-11-timeline/`, and `/timeline` and `/story` now redirect home.
+
+- **The rail** (`src/components/story/Rail.astro`, behavior in `src/scripts/story/rail.ts`). It's a vertical line of dots at the left edge, one per part of the page, in the order you scroll them. The dot for the part you're in is amber, and the line fills down to it as you read. Hover or Tab onto it and the names and years appear on one small panel. Click a dot and the page glides there. It eases in and out and passes through the scenes in between, so it feels like travel, not a cut. On a phone or a touch screen it folds into a small Timeline button at the bottom left that opens the same list. It hides on the opening screen so the page still starts calm.
+- **The hash follows you.** As you scroll, the URL changes to `#pinecone`, `#splunk` and so on, with `replaceState`, so Back still leaves the page and a copied link lands where you were.
+- **The whole timeline** (`#timeline`, section "7b" in `story.md`). Near the end, after "Where I come from", every stop is laid out oldest first (Berkeley 2012 to Salesforce July 2026). Each row is a link back up to its part. The stops, their years and two short lines (Berkeley, Workday) live in `story.md` like every other word, and `src/lib/stops.ts` turns them into both lists. A stop that names a part the page doesn't have fails the build.
+- **Project cards link out** where something public exists (`src/lib/cards.ts`): agent-docs-eval, the labs, DocOps Workbench, QuickRamp, Fold, and the agent-loop lesson at `/lesson/agent-loop`. The whole card is the link, with ↗ for outside sites (new tab) and → for the lesson. SAGE and the YouTube pipeline stay plain because nothing public is there to open.
+
 ## What happens on other devices
 
 - **Reduced motion** (a system setting): no loading screen, no 3D, nothing animates. Every section shows on its own still ground of paper or dusk, with all the words, photos and videos in place.
@@ -67,8 +76,8 @@ Two grounds. Paper is `#EEE8DC` with ink `#221E2B`. Dusk is deep indigo (`#15192
 
 - **Don't type copy into components.** If it's on the home page, it comes from `story.md`. The Playwright story test checks that every title appears, in order.
 - **Keep the `.motion` and `.gl` gates.** Every animation hangs off those classes on `<html>`. That's what keeps reduced motion and no-WebGL complete and still.
-- **Keep the section ids** (`dojo`, `salesforce`, `pinecone`, `splunk`, `workshop`, `more`, `roots`, `end`). Redirects, llms.txt and the MCP server point at them.
-- **The break overlaps the opening on purpose** (`margin-top: -100vh`). That's what lets the sheet tip while your words are still on screen.
+- **Keep the section ids** (`dojo`, `salesforce`, `pinecone`, `splunk`, `essay`, `workshop`, `more`, `roots`, `timeline`, `end`). Redirects, the rail, llms.txt and the MCP server point at them.
+- **The break overlaps the opening on purpose** (`margin-top: -75vh`). The sheet starts to tip as the opening's last line reaches the top of the screen. At -100vh it tipped while people were still reading, and at -45vh it tipped a blank sheet.
 - **Never show anyone but Andrew,** and no email address anywhere.
 - **Main is iCloud-synced:** build and test from `~/portfoliobuild/portfolio`, not from inside Main.
 
@@ -95,12 +104,14 @@ The Playwright suite also checks these:
 - **Empty sky between scenes reads as a cut.** Moving the sets closer, so the next one is already in the fog, made the camera moves feel like one trip.
 - **During a fast scroll, a browser can show a frame it hasn't painted yet.** Over a dark scene that flashed paper. So the page's own background turns dusk whenever the masthead is over the dusk world.
 - **A crossfade between paper and dusk is grey.** The masthead swaps its two backgrounds in one frame instead.
+- **Glide with a number, not an element.** Lenis measures an element against its own record of the scroll, and on a touch screen that record drifted about 500px. Measuring the target in `main.ts` against `window.scrollY`, then passing the number, fixed it.
+- **Two layouts of one story split attention.** A rail on the one page gave the timeline's best part, jumping anywhere by date, without a second design to keep in step.
 - **Robot-sounding copy hides in labels.** One-word eyebrows like "Leading" and "Speaking", stat bars like "0 compliance incidents", and tidy morals at the ends of paragraphs. Plain names and the prose's own words fixed them.
 
 ## Loose ends
 
 - `AGENTS.md`, `CLAUDE.md` and `README.md` still describe the old lab-manual site. Rewrite them before another agent works here, or it may "restore" the old design.
 - `src/pages/404.astro` has two short lines that aren't in `story.md` ("Nothing is here." and a pointer home). Approve them or add a 404 section to `story.md`.
-- The unlisted `/for/` page's evidence links still use old URLs (its data is in `private/`, which this pass didn't touch). They redirect and now land in the right place.
-- The recorded Claude API traces in `src/data/traces/` aren't used on the page. The agent-loop lesson is only a card for now.
+- The unlisted `/for/` page's evidence links still use old URLs. They redirect and land in the right place. Its labs links now point at the public repository (in `private/unlisted.json`), and the Vercel variable `UNLISTED_PAGES_B64` needs setting again from that file before the next deploy shows them.
+- `/for/`'s portfolio answer still says the labs are "on the Teaching page", which is true on the live site (5d712bc) but not here. Change it when this branch ships.
 - The old components, `global.css`, `tokens.css`, `Base.astro`, and the React and motion packages are unused but still installed. The old pages are in `_archive/2026-11-story/`.
