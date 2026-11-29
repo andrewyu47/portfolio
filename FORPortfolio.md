@@ -77,7 +77,7 @@ Two grounds. Paper is `#EEE8DC` with ink `#221E2B`. Dusk is deep indigo (`#15192
 - **Don't type copy into components.** If it's on the home page, it comes from `story.md`. The Playwright story test checks that every title appears, in order.
 - **Keep the `.motion` and `.gl` gates.** Every animation hangs off those classes on `<html>`. That's what keeps reduced motion and no-WebGL complete and still.
 - **Keep the section ids** (`dojo`, `salesforce`, `pinecone`, `splunk`, `essay`, `workshop`, `more`, `roots`, `timeline`, `end`). Redirects, the rail, llms.txt and the MCP server point at them.
-- **The break overlaps the opening on purpose** (`margin-top: -75vh`). The sheet starts to tip as the opening's last line reaches the top of the screen. At -100vh it tipped while people were still reading, and at -45vh it tipped a blank sheet.
+- **The break overlaps the opening on purpose.** `main.ts` sets its overlap from the opening's last line, so the sheet starts to tip once that line has climbed to a fifth of the way down the screen, on any screen size. A fixed overlap in screen heights got it wrong somewhere: it tipped while people were still reading in the middle of the screen, or, set later, it tipped a blank sheet.
 - **Never show anyone but Andrew,** and no email address anywhere.
 - **Main is iCloud-synced:** build and test from `~/portfoliobuild/portfolio`, not from inside Main.
 

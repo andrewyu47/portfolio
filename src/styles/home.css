@@ -209,8 +209,8 @@ html.gl.shade .scrim {
 .gl .break {
   display: block;
   height: 210vh;
-  /* The tip starts as the opening's last line reaches the top of the screen, so
-     nobody is still reading the opening when the paper starts to fall. */
+  /* A starting point only: main.ts measure() sets the exact overlap so the tip starts
+     once the opening's last line has climbed to a fifth of the way down the screen. */
   margin-top: -75vh;
   pointer-events: none;
 }
