@@ -3,7 +3,7 @@
  * story.md's lines into pieces; they never write a word of their own.
  */
 
-import { story, type Section } from '../../lib/story';
+import { getStory, type Section } from '../../lib/story';
 
 /**
  * Find a story.md section by a phrase in its heading, ignoring its number, so the timeline
@@ -11,7 +11,7 @@ import { story, type Section } from '../../lib/story';
  */
 export function part(phrase: string): Section {
   const want = phrase.toLowerCase();
-  const s = story.find((x) => x.heading.replace(/^[\dA-Za-z]{1,3}\.\s+/, '').toLowerCase().startsWith(want));
+  const s = getStory().find((x) => x.heading.replace(/^[\dA-Za-z]{1,3}\.\s+/, '').toLowerCase().startsWith(want));
   if (!s) throw new Error(`story.md has no section called "${phrase}"`);
   return s;
 }

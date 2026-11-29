@@ -51,53 +51,7 @@
   visibility: hidden;
 }
 
-/* ---------- The two layouts ---------- */
-
-.tl-views {
-  display: flex;
-  gap: 4px;
-  justify-content: flex-start;
-  padding: 92px var(--gutter) 0;
-  max-width: calc(var(--max) + 2 * var(--gutter));
-  margin-inline: auto;
-  font-family: var(--wide);
-  font-stretch: 125%;
-  font-weight: 540;
-  font-size: 0.6875rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-.tl-views a {
-  display: inline-block;
-  padding: 7px 12px;
-  border-radius: 999px;
-  text-decoration: none;
-  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
-  color: var(--ink);
-}
-.tl-views a[aria-current='page'] {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--paper);
-}
-.tl-on .tl-views {
-  position: fixed;
-  z-index: 45;
-  top: 16px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 0;
-  margin: 0;
-  max-width: none;
-}
-html.tl-on[data-ground='dusk'] .tl-views a {
-  color: var(--on-dusk);
-}
-html.tl-on[data-ground='dusk'] .tl-views a[aria-current='page'] {
-  background: var(--on-dusk);
-  border-color: var(--on-dusk);
-  color: var(--dusk);
-}
+/* The two layouts' links (.tl-views) are styled in story.css, since the home page has them too. */
 
 /* ---------- The world canvas ---------- */
 
@@ -326,10 +280,15 @@ html:not(.tl-on) .stop--dusk {
   align-items: center;
   gap: 12px;
 }
-.tl-chart__row dt {
+.tl-chart__row dt,
+.tl-chart__row .play__label {
   font-size: 0.875rem;
   line-height: 1.3;
   color: var(--mist);
+}
+.tl-chart__row[aria-pressed='true'] .play__label,
+.tl-chart__row:hover .play__label {
+  color: var(--on-dusk);
 }
 .tl-chart__row dd {
   display: flex;
@@ -692,20 +651,6 @@ html[data-ground='dusk'] .tl-ruler__now {
 /* ---------- Phone ---------- */
 
 @media (max-width: 760px) {
-  .tl-views {
-    padding-top: 76px;
-  }
-  /* On a phone the pair sits under the name at the start and scrolls away, leaving the masthead its stop name. */
-  .tl-on .tl-views {
-    position: absolute;
-    top: 52px;
-    left: var(--gutter);
-    transform: none;
-    font-size: 0.625rem;
-  }
-  .tl-on .tl-views a {
-    padding: 5px 10px;
-  }
   .tl-chart__row {
     grid-template-columns: 7.5rem minmax(0, 1fr);
     gap: 8px;

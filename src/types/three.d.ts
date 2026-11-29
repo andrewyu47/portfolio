@@ -90,6 +90,13 @@ declare module 'three' {
   export type PointLight = any;
   export const Vector3: any;
   export type Vector3 = any;
+  export const Vector2: any;
+  export type Vector2 = any;
+  export const Raycaster: any;
+  export type Raycaster = any;
+  export const Object3D: any;
+  export type Object3D = any;
+  export type Intersection = any;
   export const WebGLRenderer: any;
   export type WebGLRenderer = any;
 }

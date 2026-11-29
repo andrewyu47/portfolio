@@ -17,6 +17,7 @@ import { Image } from 'astro:assets';
 import Page from '../layouts/Page.astro';
 import Player from '../components/timeline/Player.astro';
 import Views from '../components/timeline/Views.astro';
+import ChartPlay from '../components/story/ChartPlay.astro';
 import { lead, linkify, figure } from '../lib/story';
 import { part, columns, thread, pairs } from '../components/timeline/text';
 import profile from '../data/profile.json';
@@ -49,7 +50,7 @@ const [thanks, ...endRest] = end.paragraphs;
 const words = (title: string) => title.split(' ');
 ---
 
-<Page title="Timeline" now>
+<Page title="Timeline" now sound>
   <Fragment slot="before">
     <div class="tl-loader" data-loader aria-hidden="true">
       <p class="tl-loader__name">{loader.paragraphs[0]}</p>
@@ -57,6 +58,7 @@ const words = (title: string) => title.split(' ');
     </div>
     <Views current="timeline" />
     <canvas class="tl-world" data-world aria-hidden="true"></canvas>
+    <p class="pine-tag" data-pine-tag aria-hidden="true"><span class="pine-tag__val" data-tag-val></span><span class="pine-tag__label" data-tag-label></span></p>
     <div class="tl-ruler" data-ruler aria-hidden="true">
       <div class="tl-ruler__strip" data-ruler-strip></div>
       <span class="tl-ruler__needle"></span>
@@ -172,8 +174,9 @@ const words = (title: string) => title.split(' ');
           {
             pine.chart && (
               <div class="tl-col tl-col--chart">
-                <figure class="tl-chart">
+                <figure class="tl-chart" data-chart>
                   <figcaption class="eyebrow">{pine.chart.caption}</figcaption>
+                  <div data-chart-static>
                   {pine.chart.series.map((s) => (
                     <div class="tl-chart__group">
                       <p class="tl-chart__name">{s.name}</p>
@@ -190,6 +193,8 @@ const words = (title: string) => title.split(' ');
                       </dl>
                     </div>
                   ))}
+                  </div>
+                  <ChartPlay chart={pine.chart} prefix="tl-chart" />
                 </figure>
               </div>
             )

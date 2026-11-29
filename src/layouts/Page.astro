@@ -25,9 +25,11 @@ interface Props {
   ground?: 'paper' | 'dusk';
   /** Show the section name at the right of the masthead (home page only). */
   now?: boolean;
+  /** Offer the speaker toggle in the masthead (the page's script wires it: src/scripts/sound.ts). */
+  sound?: boolean;
 }
 
-const { title, description = profile.oneLine, noindex = false, image = '/og.png', jsonLd, ground = 'paper', now = false } = Astro.props;
+const { title, description = profile.oneLine, noindex = false, image = '/og.png', jsonLd, ground = 'paper', now = false, sound = false } = Astro.props;
 const fullTitle = title ? `${title} · ${profile.name}` : profile.name;
 const canonical = new URL(Astro.url.pathname.replace(/\/$/, '') || '/', Astro.site);
 const imageUrl = new URL(image, Astro.site);
@@ -125,6 +127,19 @@ const faces = `
             <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.25" /><path d="M10 2.75a7.25 7.25 0 0 0 0 14.5z" /></svg>
           </button>
         </div>
+        {
+          sound && (
+            <button type="button" class="sound" aria-pressed="false" data-sound-toggle>
+              <span class="sr-only">Sound</span>
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path class="sound__body" d="M3.5 7.75h2.75L10 4.5v11l-3.75-3.25H3.5z" />
+                <path class="sound__wave" d="M12.75 7.5a3.5 3.5 0 0 1 0 5" />
+                <path class="sound__wave sound__wave--far" d="M14.75 5.25a6.75 6.75 0 0 1 0 9.5" />
+                <path class="sound__off" d="M13 7.75l4 4.5M17 7.75l-4 4.5" />
+              </svg>
+            </button>
+          )
+        }
       </div>
     </header>
     <main id="main" tabindex="-1">

@@ -14,6 +14,8 @@
  */
 import Lenis from 'lenis';
 import type { TimelineWorld, TLayout } from './world';
+import { initSound, SceneTrack, type Scene } from '../sound';
+import { initPineChart, pineTag } from '../pine';
 
 const TIMEOUT = 4500;
 const FIRST_YEAR = 2012;
@@ -40,10 +42,30 @@ export function start() {
   const stops = [...track.querySelectorAll<HTMLElement>('[data-stop]')];
   const nowEl = document.querySelector<HTMLElement>('.mast__now');
 
+  // ---------- Sound and the playable chart (with or without motion) ----------
+  // Each stop with a scene has its own sound; the paper stops share one.
+  const sound = initSound();
+  const soundTrack = new SceneTrack();
+  const sceneOf = (s: HTMLElement) => (s.dataset.scene ?? 'paper') as Scene;
+  let world: TimelineWorld | null = null;
+  const chart = initPineChart((st, value, hover) => {
+    world?.setPine(st.model, st.cond);
+    // A mouse sweeping across rows or bars plays one note where it rests, not one per row.
+    sound.tone(value, hover);
+  });
+
   // ---------- Still: a vertical page ----------
   if (!motion) {
     let busy = false;
     let lastNow = '';
+    const measureSound = () => {
+      const vh = window.innerHeight;
+      soundTrack.set(
+        stops.map((s) => ({ scene: sceneOf(s), start: docTop(s), end: docTop(s) + s.offsetHeight })),
+        vh * 0.2,
+        vh * 0.6,
+      );
+    };
     const update = () => {
       busy = false;
       const y = window.scrollY;
@@ -53,6 +75,7 @@ export function start() {
       if (nowEl && now !== lastNow) nowEl.textContent = lastNow = now;
       const ground = at(y + 30)?.dataset.ground ?? 'paper';
       if (root.dataset.ground !== ground) root.dataset.ground = ground;
+      soundTrack.at(sound, y + window.innerHeight * 0.5);
     };
     const onScroll = () => {
       if (!busy) {
@@ -61,7 +84,11 @@ export function start() {
       }
     };
     window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll);
+    window.addEventListener('resize', () => {
+      measureSound();
+      onScroll();
+    });
+    measureSound();
     update();
     return;
   }
@@ -110,7 +137,6 @@ export function start() {
         )
       : Promise.resolve(null);
 
-  let world: TimelineWorld | null = null;
   let builtWorld: TimelineWorld | null = null;
   worldPromise.then((w) => (builtWorld = w));
   let timedOut = false;
@@ -124,6 +150,7 @@ export function start() {
     if (w) {
       world = w;
       root.classList.add('tl-gl');
+      if (chart) w.setPine(chart.state.model, chart.state.cond);
     }
     measure();
     lenis.resize();
@@ -181,6 +208,12 @@ export function start() {
       const left = offsetIn(s);
       return { left, right: left + s.offsetWidth, now: s.dataset.now ?? '', ground: s.dataset.ground ?? 'paper' };
     });
+    // Sound follows the middle of the screen along the track.
+    soundTrack.set(
+      stops.map((s, i) => ({ scene: sceneOf(s), start: stopRanges[i].left, end: stopRanges[i].right })),
+      vw * 0.1,
+      vw * 0.6,
+    );
     colLefts = cols.map((c) => offsetIn(c)).sort((a, b) => a - b);
 
     // The ruler reads the needle at the screen's middle. A dated stop holds its year from
@@ -239,7 +272,10 @@ export function start() {
             const left = offsetIn(s);
             const stage = s.querySelector<HTMLElement>('[data-stage]')!;
             const b = offsetIn(stage) + stage.offsetWidth / 2 - vw / 2;
-            return { name: s.dataset.scene!, left, start: left - vw, a: s.dataset.scene === 'more' ? left : left - vw * 0.3, b };
+            // Pinecone's bars stand under its chart, so they are in view while it is played.
+            const chartCol = s.querySelector<HTMLElement>('.tl-col--chart');
+            const at = chartCol ? offsetIn(chartCol) + chartCol.offsetWidth / 2 - vw / 2 : undefined;
+            return { name: s.dataset.scene!, left, start: left - vw, a: s.dataset.scene === 'more' ? left : left - vw * 0.3, b, at };
           }),
       };
       world.setLayout(layout);
@@ -468,5 +504,52 @@ export function start() {
     }
     lastS = s;
     world?.frame(s, t / 1000);
+    playPine();
+    // Every frame, sound on or off: it only stores the position until sound is live, so
+    // turning sound on mid-page starts from the right scene.
+    soundTrack.at(sound, s + vw / 2);
+  }
+
+  // ---------- The 3D bars, played ----------
+  // A mouse over a bar picks its condition; a click or tap on a ghost bar switches to
+  // the other model too. Picking happens once a frame, in the loop, never per event.
+  const tagOut = new Float32Array(3);
+  const showTag = chart ? pineTag(chart) : null;
+  let pointerX = 0;
+  let pointerY = 0;
+  let pointerMoved = false;
+  let overBar = false;
+  const skipPick = (t: EventTarget | null) => t instanceof Element && !!t.closest('a, button, input, label, video, [data-chart], .mast, .tl-views, .tl-ruler');
+  window.addEventListener(
+    'pointermove',
+    (e) => {
+      if (e.pointerType !== 'mouse') return;
+      pointerX = e.clientX;
+      pointerY = e.clientY;
+      pointerMoved = !skipPick(e.target);
+    },
+    { passive: true },
+  );
+  document.addEventListener('click', (e) => {
+    if (!world || !chart || skipPick(e.target)) return;
+    const hit = world.pickPine(e.clientX, e.clientY);
+    if (hit < 0) return;
+    const { model } = chart.state;
+    if (hit >= 4) chart.set(1 - model, hit - 4);
+    else chart.set(model, hit);
+  });
+  function playPine() {
+    if (!world || !chart) return;
+    if (pointerMoved) {
+      pointerMoved = false;
+      const hit = world.pickPine(pointerX, pointerY);
+      if (hit >= 0) chart.set(chart.state.model, hit % 4, true);
+      if (hit >= 0 !== overBar) {
+        overBar = hit >= 0;
+        root.classList.toggle('pine-hover', overBar);
+      }
+    }
+    world.pineTagAt(tagOut);
+    showTag?.(tagOut[2] > 0, tagOut[0], tagOut[1]);
   }
 }

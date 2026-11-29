@@ -76,11 +76,23 @@ function parse(md: string): Section[] {
 }
 
 const file = path.resolve(process.cwd(), 'src/content/story.md');
-export const story = parse(fs.readFileSync(file, 'utf8'));
+let cache: { stamp: number; sections: Section[] } | null = null;
+
+/**
+ * story.md's sections. A build reads the file once. The dev server checks the file's
+ * modified time on every page render and parses it again only when it changed, so an
+ * edit shows on the next reload (astro.config.mjs reloads the browser on save).
+ */
+export function getStory(): Section[] {
+  if (cache && !import.meta.env.DEV) return cache.sections;
+  const stamp = import.meta.env.DEV ? fs.statSync(file).mtimeMs : 0;
+  if (!cache || cache.stamp !== stamp) cache = { stamp, sections: parse(fs.readFileSync(file, 'utf8')) };
+  return cache.sections;
+}
 
 /** Find a section by the start of its heading, e.g. "1. Claude Dojo" or "Opening". */
 export function section(start: string): Section {
-  const s = story.find((x) => x.heading.startsWith(start));
+  const s = getStory().find((x) => x.heading.startsWith(start));
   if (!s) throw new Error(`story.md has no section starting "${start}"`);
   return s;
 }

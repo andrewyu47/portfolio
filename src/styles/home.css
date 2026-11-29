@@ -378,9 +378,14 @@ html.gl.shade .scrim {
   align-items: center;
   gap: 14px;
 }
-.chart__row dt {
+.chart__row dt,
+.chart__row .play__label {
   font-size: 0.9375rem;
   color: var(--mist);
+}
+.chart__row[aria-pressed='true'] .play__label,
+.chart__row:hover .play__label {
+  color: var(--on-dusk);
 }
 .chart__row dd {
   display: flex;

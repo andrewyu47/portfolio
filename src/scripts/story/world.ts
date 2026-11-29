@@ -12,7 +12,9 @@
  *                 its far edge fading into the dusk
  *   dojo          103 seats rise from the paper; about 70 of them light up
  *   sales         docs pages stream into one small skill
- *   pine          bars rise to 11, 89, 18 and 4 (small model), the large model as ghosts behind
+ *   pine          bars rise to 11, 89, 18 and 4 (small model), the large model as ghosts behind;
+ *                 the visitor can switch models and pick a condition (setPine, pickPine,
+ *                 pineTagAt; src/scripts/pine.ts runs the chart that drives them)
  *   essay         a line of words ("the limits of language") drifts apart into fragments,
  *                 and some of it is lost in the fog
  *   splunk        60+ scattered pages snap into order
@@ -403,6 +405,19 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   const grid = new THREE.GridHelper(16, 16, '#ffffff', '#ffffff');
   grid.position.copy(P).add(new THREE.Vector3(0, 0.001, -0.6));
   scene.add(grid);
+  // The playable moment: the solid bars show the chosen model, the ghosts the other one,
+  // and the chosen condition is lit. A switch eases every bar to its new value.
+  const MODELS = [small, large];
+  let pineModel = 0;
+  let pineCond = 1;
+  const solidNow = Float32Array.from(small);
+  const ghostNow = Float32Array.from(large);
+  let lastTime = -1;
+  let pineRisen = 0;
+  const pickables: THREE.Object3D[] = [...smallBars, ...largeBars.map((g) => g.children[0])];
+  const raycaster = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  const hits: THREE.Intersection[] = [];
 
   // ---------- Essay: a line of words drifts apart into fragments ----------
   // The words are the end of the essay's title as the page prints it ("the limits of
@@ -729,8 +744,11 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     const salesA = station(S.clone().add(new THREE.Vector3(-0.4, 0, 0)), new THREE.Vector3(-1.2, 0.8, narrow ? 24 : 10.5));
     const salesB = station(S.clone().add(new THREE.Vector3(0.2, 0, 0)), new THREE.Vector3(1.4, 0.4, narrow ? 23 : 9.5));
     const pineC = P.clone().add(new THREE.Vector3(0, 2.4, -0.7));
-    const pineA = station(pineC, new THREE.Vector3(3.6, 1.2, narrow ? 17 : 11));
-    const pineB = station(pineC, new THREE.Vector3(-2.2, 1.4, narrow ? 16 : 10.5));
+    // On a narrow screen the camera stands square and further back, so all eight bars fit.
+    // (aimed a little right of the solid bars, at the middle of solid and ghost bars together).
+    const pineN = narrow ? pineC.clone().add(new THREE.Vector3(0.3, -0.4, 0)) : pineC;
+    const pineA = station(pineN, new THREE.Vector3(narrow ? 0.3 : 3.6, 1.2, narrow ? 23 : 11));
+    const pineB = station(pineN, new THREE.Vector3(narrow ? -0.3 : -2.2, 1.4, narrow ? 22 : 10.5));
     // Splunk's page grid sits well right of the reading column, so text never lands on a light page.
     const essayA = station(E.clone().add(new THREE.Vector3(0, 0.3, 0)), new THREE.Vector3(-1.4, 0.8, narrow ? 15 : 11), 0.5);
     const essayB = station(E, new THREE.Vector3(1.2, 0.1, narrow ? 13.5 : 9.8), 0.5);
@@ -914,16 +932,22 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       ha.needsUpdate = hs.needsUpdate = true;
     }
 
-    // Pinecone: bars rise to their values.
+    // Pinecone: bars rise to their values, and ease to new ones when the visitor switches.
     const pineP = stageProgress('pine', y);
-    smallBars.forEach((b, i) => {
-      const t = easeOut(clamp((pineP - 0.08 - i * 0.1) / 0.45));
-      b.scale.y = Math.max(0.001, small[i] * BAR_H * t);
-    });
-    largeBars.forEach((g, i) => {
-      const t = easeOut(clamp((pineP - 0.4 - i * 0.06) / 0.4));
-      g.scale.set(1, Math.max(0.001, large[i] * BAR_H * t), 1);
-    });
+    const dt = lastTime < 0 ? 0 : clamp(time - lastTime, 0, 0.1);
+    lastTime = time;
+    const follow = 1 - Math.exp(-dt * 5.5);
+    pineRisen = easeOut(clamp((pineP - 0.08) / 0.45));
+    const solidTo = MODELS[pineModel];
+    const ghostTo = MODELS[1 - pineModel];
+    for (let i = 0; i < 4; i++) {
+      solidNow[i] += (solidTo[i] - solidNow[i]) * follow;
+      ghostNow[i] += (ghostTo[i] - ghostNow[i]) * follow;
+      const ts = easeOut(clamp((pineP - 0.08 - i * 0.1) / 0.45));
+      smallBars[i].scale.y = Math.max(0.001, solidNow[i] * BAR_H * ts);
+      const tg = easeOut(clamp((pineP - 0.4 - i * 0.06) / 0.4));
+      largeBars[i].scale.set(1, Math.max(0.001, ghostNow[i] * BAR_H * tg), 1);
+    }
 
     // Essay: the line of words holds, then comes apart. Words drift away from each other,
     // each one breaks into its slips, and some slips fade into the fog.
@@ -1045,8 +1069,74 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     return true;
   }
 
+  // ---------- Pinecone, played ----------
+  /**
+   * The chosen condition's bar is lit in the page's accent (the same color as the chosen row
+   * of the chart, in every theme); the rest are plain. Its glow is the accent, darkened.
+   */
+  const litGlowC = new THREE.Color();
+  function colorBars() {
+    const w = pal.world;
+    litGlowC.set(pal.css.amber).multiplyScalar(0.35);
+    for (let i = 0; i < 4; i++) {
+      const m = smallBars[i].material as THREE.MeshLambertMaterial;
+      if (i === pineCond) {
+        m.color.set(pal.css.amber);
+        m.emissive.copy(litGlowC);
+      } else {
+        m.color.set(w.bar);
+        m.emissive.set('#000000');
+      }
+    }
+  }
+
+  /** Show this model (0 small, 1 large) in the solid bars and light this condition. */
+  function setPine(model: number, cond: number) {
+    if (model === pineModel && cond === pineCond) return;
+    pineModel = model;
+    pineCond = cond;
+    colorBars();
+    dirty = true;
+  }
+
+  /** Whether the bars are on screen and grown, so their tag can show (phones too). */
+  function pineShown() {
+    if (!L) return false;
+    return camera.position.distanceTo(P) < 26 && pineRisen > 0.6;
+  }
+  /** Whether they can be pointed at (never on a phone, where they sit behind the words). */
+  function pinePlayable() {
+    return !mobile && camera.aspect >= 1 && pineShown();
+  }
+
+  /**
+   * What is under a point on the screen (CSS px): -1 for nothing, 0 to 3 for a solid bar
+   * (that condition, this model), 4 to 7 for a ghost (that condition, the other model).
+   */
+  function pickPine(x: number, y: number): number {
+    if (!pinePlayable()) return -1;
+    ndc.set((x / canvas.clientWidth) * 2 - 1, -(y / canvas.clientHeight) * 2 + 1);
+    raycaster.setFromCamera(ndc, camera);
+    hits.length = 0;
+    raycaster.intersectObjects(pickables, false, hits);
+    if (!hits.length) return -1;
+    return pickables.indexOf(hits[0].object);
+  }
+
+  /** Where the floor just in front of the chosen bar is on screen (CSS px), into out[0], out[1]; out[2] is 1 while it is in view. */
+  function pineTagAt(out: Float32Array) {
+    out[2] = 0;
+    if (!pineShown()) return;
+    const b = smallBars[pineCond];
+    v.set(b.position.x, b.position.y, b.position.z + 0.75).project(camera);
+    if (v.z > 1) return;
+    out[0] = (v.x * 0.5 + 0.5) * canvas.clientWidth;
+    out[1] = (-v.y * 0.5 + 0.5) * canvas.clientHeight;
+    out[2] = out[1] > 120 && out[1] < canvas.clientHeight - 70 && out[0] > 60 && out[0] < canvas.clientWidth - 60 ? 1 : 0;
+  }
+
   // ---------- Colors ----------
-  const glowOf = (p: THREE.Points) => (p.material as THREE.ShaderMaterial).uniforms.uColor.value as THREE.Color;
+  const glowOf =(p: THREE.Points) => (p.material as THREE.ShaderMaterial).uniforms.uColor.value as THREE.Color;
   const skyU = (sky.material as THREE.ShaderMaterial).uniforms;
   const gridCols = grid.geometry.getAttribute('color') as THREE.BufferAttribute;
   const ca = new THREE.Color();
@@ -1092,11 +1182,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     pageMat.color.set(w.page);
     skillCore.material.color.set(w.lit);
     skillEdges.material.color.set(w.page);
-    smallBars.forEach((b, i) => {
-      const m = b.material as THREE.MeshLambertMaterial;
-      m.color.set(i === 1 ? w.lit : w.bar);
-      m.emissive.set(i === 1 ? w.litGlow : '#000000');
-    });
+    colorBars();
     ghostMat.color.set(w.ghost);
     ghostLine.color.set(w.ghost);
     // GridHelper colors its middle line apart from the rest, four vertices a line.
@@ -1195,7 +1281,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   }
   canvas.dataset.ratio = String(ratios[0]);
 
-  return { frame, setLayout, setPalette, ground, warm, invalidate, degrade, renderer };
+  return { frame, setLayout, setPalette, ground, warm, invalidate, degrade, renderer, setPine, pickPine, pineTagAt };
 }
 
 export type World = ReturnType<typeof createWorld>;

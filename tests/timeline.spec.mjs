@@ -213,13 +213,87 @@ test.describe('/timeline', () => {
     expect(results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id)).toEqual([]);
   });
 
-  test('the chart shows its values with reduced motion', async ({ page }) => {
+  test('the chart shows its values with reduced motion, for each model', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/timeline');
-    const shares = await page.locator('.tl-chart__bar').evaluateAll((els) =>
-      els.map((e) => Math.round((100 * e.getBoundingClientRect().width) / e.parentElement.getBoundingClientRect().width)),
-    );
-    expect(shares).toEqual([11, 89, 18, 4, 84, 100, 84, 51]);
+    const play = page.locator('[data-chart-play]');
+    await expect(page.locator('[data-chart-static]')).toBeHidden();
+    const shares = () =>
+      play.locator('.tl-chart__bar').evaluateAll((els) => els.map((e) => Math.round((100 * e.getBoundingClientRect().width) / e.parentElement.getBoundingClientRect().width)));
+    expect(await shares()).toEqual([11, 89, 18, 4]);
+    await play.getByRole('radio', { name: 'Large model' }).click();
+    await expect(play.locator('[data-val]')).toHaveText(['84%', '100%', '84%', '51%']);
+    await page.waitForTimeout(100);
+    expect(await shares()).toEqual([84, 100, 84, 51]);
+  });
+
+  test('without script the chart shows both models', async ({ browser }) => {
+    const ctx = await browser.newContext({ javaScriptEnabled: false });
+    const page = await ctx.newPage();
+    await page.goto('/timeline');
+    await expect(page.locator('[data-chart-play]')).toBeHidden();
+    await expect(page.locator('[data-chart-static] .tl-chart__val')).toHaveText(['11%', '89%', '18%', '4%', '84%', '100%', '84%', '51%']);
+    await ctx.close();
+  });
+
+  test('the Pinecone chart plays in place: pointer and keyboard, and the track stays put', async ({ page, isMobile }) => {
+    await page.goto('/timeline');
+    await ready(page);
+    const play = page.locator('[data-chart-play]');
+    const vals = play.locator('[data-val]');
+    const say = play.locator('[data-chart-say]');
+    const row = (i) => play.locator(`[data-cond="${i}"]`);
+    // Travel along the track until the chart is on screen.
+    await page.evaluate(() => {
+      const t = document.querySelector('[data-track]');
+      const c = document.querySelector('.tl-col--chart');
+      window.scrollTo(0, c.getBoundingClientRect().left - t.getBoundingClientRect().left - innerWidth * 0.1);
+    });
+    await page.waitForTimeout(600);
+    await play.getByRole('radio', { name: 'Large model' }).click();
+    await expect(vals).toHaveText(['84%', '100%', '84%', '51%']);
+    if (isMobile) await row(0).click();
+    else await row(0).hover();
+    await expect(row(0)).toHaveAttribute('aria-checked', 'true');
+    await expect(say).toHaveText('Large model, no docs: 84%');
+    if (isMobile) return;
+    await row(0).focus();
+    await page.waitForTimeout(300);
+    const y = await page.evaluate(() => window.scrollY);
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await expect(row(3)).toBeFocused();
+    await expect(say).toHaveText('Large model, through MCP: 51%');
+    await page.keyboard.press('ArrowUp');
+    await expect(say).toHaveText('Large model, browsing the live docs: 84%');
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => window.scrollY), 'arrows inside the chart do not move the track').toBe(y);
+  });
+
+  test('sound is off by default, toggles, and is remembered', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e.message)));
+    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+    await page.goto('/timeline');
+    await ready(page);
+    const sound = page.getByRole('button', { name: 'Sound' });
+    await expect(sound).toHaveAttribute('aria-pressed', 'false');
+    await sound.click();
+    await expect(sound).toHaveAttribute('aria-pressed', 'true');
+    await expect(sound).toHaveAttribute('data-live', 'true');
+    const max = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+    for (let y = 0; y <= max; y += Math.ceil(max / 6)) {
+      await page.evaluate((y) => window.scrollTo(0, y), y);
+      await page.waitForTimeout(150);
+    }
+    await page.reload();
+    await ready(page);
+    await expect(sound).toHaveAttribute('aria-pressed', 'true');
+    await sound.click();
+    await expect(sound).toHaveAttribute('aria-pressed', 'false');
+    expect(await page.evaluate(() => localStorage.getItem('sound'))).toBe('off');
+    expect(errors, 'console errors').toEqual([]);
   });
 
   test('the ruler always names a year, and the masthead turns with the returning paper', async ({ page }) => {

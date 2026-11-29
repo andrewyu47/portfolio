@@ -16,6 +16,7 @@ import Act from '../components/story/Act.astro';
 import Figures from '../components/story/Figures.astro';
 import Player from '../components/story/Player.astro';
 import Chart from '../components/story/Chart.astro';
+import Views from '../components/timeline/Views.astro';
 import { section, lead, linkify } from '../lib/story';
 import profile from '../data/profile.json';
 import portrait from '../assets/portrait-source.jpg';
@@ -61,13 +62,15 @@ const jsonLd = {
 };
 ---
 
-<Page jsonLd={jsonLd} now>
+<Page jsonLd={jsonLd} now sound>
   <Fragment slot="before">
     <div class="loader" data-loader aria-hidden="true">
       <p class="loader__name">{loader.paragraphs[0]}</p>
       <div class="loader__track"><div class="loader__bar" data-loader-bar></div></div>
     </div>
+    <Views current="story" float />
     <canvas class="world" data-world aria-hidden="true"></canvas>
+    <p class="pine-tag" data-pine-tag aria-hidden="true"><span class="pine-tag__val" data-tag-val></span><span class="pine-tag__label" data-tag-label></span></p>
     <div class="scrim" aria-hidden="true"></div>
   </Fragment>
 

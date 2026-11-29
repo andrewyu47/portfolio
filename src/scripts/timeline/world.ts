@@ -14,7 +14,8 @@
  *   essay     a loose cloud of lights squeezes through a narrow ring onto one small page,
  *             and some of it is lost on the way
  *   workshop  a crowd of 216 lights facing one lamp; the camera cranes down over them
- *   pine      bars rise to 11, 89, 18 and 4 (small model), the large model as ghosts
+ *   pine      bars rise to 11, 89, 18 and 4 (small model), the large model as ghosts;
+ *             the visitor can switch models and pick a condition (setPine, pickPine, pineTagAt)
  *   sales     docs pages stream into one small skill
  *   dojo      103 seats rise from a sheet of paper on the floor; about 70 light up
  *   more      paper cards drift and turn behind the cards on the page
@@ -38,6 +39,11 @@ export type SceneLayout = {
   a: number;
   /** Travel at which the stop's empty stage is centered: the camera's second height. */
   b: number;
+  /**
+   * Travel at which the scene's group is centered and fully grown, when that is not the
+   * stage: Pinecone's bars stand under the chart they play with, so both are in view together.
+   */
+  at?: number;
 };
 export type TLayout = {
   vw: number;
@@ -368,7 +374,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   // ---------- Pinecone: the bars ----------
   const small = [11, 89, 18, 4];
   const large = [84, 100, 84, 51];
-  const BAR_H = 0.05;
+  // Short enough that the tallest (100%) stops below the chart it stands under.
+  const BAR_H = 0.03;
   const barGeo = new THREE.BoxGeometry(0.9, 1, 0.9).translate(0, 0.5, 0);
   const smallBars = small.map((_, i) => {
     const m = new THREE.Mesh(barGeo, new THREE.MeshLambertMaterial({ color: i === 1 ? AMBER : '#8e93b8', emissive: i === 1 ? '#6b3c08' : '#000000' }));
@@ -388,6 +395,30 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   const grid = new THREE.GridHelper(9, 9, '#3a4070', '#2a2f58');
   grid.position.set(0, 0.002, -0.6);
   gPine.add(grid);
+  // The playable moment: the solid bars show the chosen model, the ghosts the other one,
+  // and the chosen condition is lit. A switch eases every bar to its new value.
+  const MODELS = [small, large];
+  let pineModel = 0;
+  let pineCond = 1;
+  const solidNow = Float32Array.from(small);
+  const ghostNow = Float32Array.from(large);
+  let lastTime = -1;
+  let pineRisen = 0;
+  const pickables: THREE.Object3D[] = [...smallBars, ...largeBars.map((g) => g.children[0])];
+  const raycaster = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  const hits: THREE.Intersection[] = [];
+  const barColor = new THREE.Color('#8e93b8');
+  const barLit = new THREE.Color(AMBER);
+  const glowLit = new THREE.Color('#6b3c08');
+  const glowOff = new THREE.Color('#000000');
+  function colorBars() {
+    for (let i = 0; i < 4; i++) {
+      const m = smallBars[i].material as THREE.MeshLambertMaterial;
+      m.color.copy(i === pineCond ? barLit : barColor);
+      m.emissive.copy(i === pineCond ? glowLit : glowOff);
+    }
+  }
 
   // ---------- Salesforce: pages stream into one skill ----------
   const SY = 2.4;
@@ -520,7 +551,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     // Each scene stands at the middle of its stage.
     for (const sc of layout.scenes) {
       const g = groups[sc.name];
-      if (g) g.position.set(k * (sc.b + layout.vw / 2), 0, PLANE_Z);
+      if (g) g.position.set(k * ((sc.at ?? sc.b) + layout.vw / 2), 0, PLANE_Z);
     }
     const more = layout.scenes.find((x) => x.name === 'more');
     if (more) {
@@ -619,7 +650,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   const progress = (name: string, s: number) => {
     const sc = sceneOf(name);
     if (!sc) return 0;
-    return clamp((s - sc.start) / Math.max(1, sc.b - sc.start));
+    return clamp((s - sc.start) / Math.max(1, (sc.at ?? sc.b) - sc.start));
   };
 
   // ---------- Per frame ----------
@@ -738,18 +769,30 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       beam.material.opacity = 0.03 + 0.045 * on;
     }
 
-    // Pinecone: bars rise to their values.
+    // Pinecone: bars rise to their values, and ease to new ones when the visitor switches.
     const pineP = progress('pine', s);
     gPine.visible = near(gPine);
+    const dt = lastTime < 0 ? 0 : clamp(time - lastTime, 0, 0.1);
+    lastTime = time;
     if (gPine.visible) {
-      smallBars.forEach((b, i) => {
-        const t = easeOut(clamp((pineP - 0.3 - i * 0.08) / 0.4));
-        b.scale.y = Math.max(0.001, small[i] * BAR_H * t);
-      });
-      largeBars.forEach((g, i) => {
-        const t = easeOut(clamp((pineP - 0.6 - i * 0.05) / 0.3));
-        g.scale.set(1, Math.max(0.001, large[i] * BAR_H * t), 1);
-      });
+      const follow = 1 - Math.exp(-dt * 5.5);
+      const solidTo = MODELS[pineModel];
+      const ghostTo = MODELS[1 - pineModel];
+      pineRisen = easeOut(clamp((pineP - 0.3) / 0.4));
+      for (let i = 0; i < 4; i++) {
+        solidNow[i] += (solidTo[i] - solidNow[i]) * follow;
+        ghostNow[i] += (ghostTo[i] - ghostNow[i]) * follow;
+        const ts = easeOut(clamp((pineP - 0.3 - i * 0.08) / 0.4));
+        smallBars[i].scale.y = Math.max(0.001, solidNow[i] * BAR_H * ts);
+        const tg = easeOut(clamp((pineP - 0.6 - i * 0.05) / 0.3));
+        largeBars[i].scale.set(1, Math.max(0.001, ghostNow[i] * BAR_H * tg), 1);
+      }
+    } else {
+      pineRisen = 0;
+      for (let i = 0; i < 4; i++) {
+        solidNow[i] = MODELS[pineModel][i];
+        ghostNow[i] = MODELS[1 - pineModel][i];
+      }
     }
 
     // Salesforce: the pages fan out, sparks stream across, the skill takes shape.
@@ -865,7 +908,50 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     return w * w >= 0.5 ? 'paper' : 'dusk';
   }
 
+  // ---------- Pinecone, played ----------
+  /** Show this model (0 small, 1 large) in the solid bars and light this condition. */
+  function setPine(model: number, cond: number) {
+    if (model === pineModel && cond === pineCond) return;
+    pineModel = model;
+    pineCond = cond;
+    colorBars();
+    dirty = true;
+  }
+
+  /** Whether the bars are on screen and grown (never on a phone, where they sit behind the words). */
+  const pinePlayable = () => !mobile && camera.aspect >= 1 && gPine.visible && pineRisen > 0.6;
+
+  /**
+   * What is under a point on the screen (CSS px): -1 for nothing, 0 to 3 for a solid bar
+   * (that condition, this model), 4 to 7 for a ghost (that condition, the other model).
+   */
+  function pickPine(x: number, y: number): number {
+    if (!pinePlayable()) return -1;
+    ndc.set((x / canvas.clientWidth) * 2 - 1, -(y / canvas.clientHeight) * 2 + 1);
+    raycaster.setFromCamera(ndc, camera);
+    hits.length = 0;
+    raycaster.intersectObjects(pickables, false, hits);
+    if (!hits.length) return -1;
+    return pickables.indexOf(hits[0].object);
+  }
+
+  /** Where the floor just in front of the chosen bar is on screen (CSS px), into out[0], out[1]; out[2] is 1 while it is in view. */
+  function pineTagAt(out: Float32Array) {
+    out[2] = 0;
+    if (!pinePlayable()) return;
+    const b = smallBars[pineCond];
+    v.set(b.position.x, b.position.y, b.position.z + 0.75);
+    gPine.localToWorld(v).project(camera);
+    if (v.z > 1) return;
+    out[0] = (v.x * 0.5 + 0.5) * canvas.clientWidth;
+    out[1] = (-v.y * 0.5 + 0.5) * canvas.clientHeight;
+    out[2] = out[1] > 120 && out[1] < canvas.clientHeight - 150 && out[0] > 60 && out[0] < canvas.clientWidth - 60 ? 1 : 0;
+  }
+
   return {
+    setPine,
+    pickPine,
+    pineTagAt,
     frame,
     setLayout,
     ground: groundAt,

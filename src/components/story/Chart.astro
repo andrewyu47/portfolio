@@ -3,8 +3,12 @@
  * The Pinecone result as a plain bar chart: one group per model, one bar per way the
  * agent reached the docs. The bar for the one carefully written file is set in amber
  * because it is the finding. Values come from story.md's "Chart data" lines.
+ *
+ * With script, the plain chart gives way to the playable one (ChartPlay.astro): one set
+ * of bars, a switch between the models, a row to pick for each condition.
  */
 import type { Section } from '../../lib/story';
+import ChartPlay from './ChartPlay.astro';
 interface Props {
   chart: NonNullable<Section['chart']>;
 }
@@ -13,7 +17,7 @@ const { chart } = Astro.props;
 
 <figure class="chart reveal" data-chart>
   <figcaption class="eyebrow">{chart.caption}</figcaption>
-  <div class="chart__groups">
+  <div class="chart__groups" data-chart-static>
     {
       chart.series.map((s) => (
         <div class="chart__group">
@@ -35,4 +39,5 @@ const { chart } = Astro.props;
       ))
     }
   </div>
+  <ChartPlay chart={chart} prefix="chart" />
 </figure>

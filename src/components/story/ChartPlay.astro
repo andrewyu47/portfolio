@@ -1,0 +1,64 @@
+---
+/**
+ * The Pinecone chart as something to play with: one set of four bars, a switch between the
+ * two models, and a choice for each way the agent reached the docs. Hovering or tapping a
+ * row picks it (it turns the accent colour, and the 3D bars behind the page follow); the
+ * switch moves all four bars to the other model's real values. Each group is one radio
+ * group with one tab stop (the chosen item); arrow keys move within it.
+ * src/scripts/pine.ts runs it.
+ *
+ * It ships hidden: the page shows the plain chart (both models, every value) until the
+ * script swaps this in, so without script nothing is lost. Every label and value is from
+ * story.md's "Chart data" lines; `prefix` borrows the page's own chart classes for the look.
+ */
+import type { Section } from '../../lib/story';
+interface Props {
+  chart: NonNullable<Section['chart']>;
+  /** The page's chart class: 'chart' on the home page, 'tl-chart' on the timeline. */
+  prefix: string;
+}
+const { chart, prefix } = Astro.props;
+const [first] = chart.series;
+for (const s of chart.series) {
+  if (s.bars.map((b) => b.label).join('|') !== first.bars.map((b) => b.label).join('|')) {
+    throw new Error('story.md chart data: every model needs the same conditions, in the same order');
+  }
+}
+const key = Math.max(0, first.bars.findIndex((b) => b.label.startsWith('one carefully')));
+---
+
+<div class="play" data-chart-play data-key={key} data-prefix={prefix} hidden>
+  <div class="play__models" role="radiogroup" aria-label={chart.caption}>
+    {
+      chart.series.map((s, m) => (
+        <button type="button" class="play__model" data-model={m} role="radio" aria-checked={m === 0 ? 'true' : 'false'} tabindex={m === 0 ? 0 : -1}>
+          {s.name}
+        </button>
+      ))
+    }
+  </div>
+  <div class="play__rows" role="radiogroup" aria-label={first.name}>
+    {
+      first.bars.map((b, i) => (
+        <button
+          type="button"
+          class:list={['play__row', `${prefix}__row`, { [`${prefix}__row--key`]: i === key }]}
+          data-cond={i}
+          data-values={chart.series.map((s) => s.bars[i].value).join(' ')}
+          role="radio"
+          aria-checked={i === key ? 'true' : 'false'}
+          tabindex={i === key ? 0 : -1}
+        >
+          <span class="play__label">{b.label}</span>
+          <span class="play__dd">
+            <span class={`${prefix}__track`}>
+              <span class={`${prefix}__bar play__bar`} style={`--v:${b.value / 100}`} data-bar />
+            </span>
+            <span class={`${prefix}__val`} data-val>{b.value}%</span>
+          </span>
+        </button>
+      ))
+    }
+  </div>
+  <p class="sr-only" aria-live="polite" data-chart-say></p>
+</div>

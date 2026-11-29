@@ -1,15 +1,18 @@
 ---
 /**
  * The two layouts of the same site, side by side: the story (the home page, one long
- * vertical scroll) and the timeline (this page, the same story laid out sideways).
+ * vertical scroll) and the timeline (the same story laid out sideways). Both pages carry
+ * the pair; its styles are in src/styles/story.css.
  */
 interface Props {
   current: 'timeline' | 'story';
+  /** Float at the top middle of the masthead from the start (the home page). */
+  float?: boolean;
 }
-const { current } = Astro.props;
+const { current, float = false } = Astro.props;
 ---
 
-<nav class="tl-views" aria-label="Page layout">
+<nav class:list={['tl-views', { 'tl-views--float': float }]} aria-label="Page layout">
   <a href="/timeline" aria-current={current === 'timeline' ? 'page' : undefined}>Timeline view</a>
   <a href="/" aria-current={current === 'story' ? 'page' : undefined}>Story view</a>
 </nav>

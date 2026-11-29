@@ -465,6 +465,254 @@ html[data-ground='dusk'] .tone__mode:focus-visible {
   transform: rotate(180deg);
 }
 
+/* ---------- Sound, beside the color control ----------
+   A speaker: crossed out while off, with two small waves while on. Off until clicked,
+   and only with script, since only script can make a sound. */
+
+.sound {
+  display: none;
+}
+.js .sound {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  width: 32px;
+  height: 26px;
+  margin: 0;
+  padding: 0 0 0 6px;
+  border: 0;
+  border-left: 1px solid color-mix(in srgb, currentColor 26%, transparent);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.js .sound[hidden] {
+  display: none;
+}
+.sound svg {
+  width: 18px;
+  height: 18px;
+  overflow: visible;
+}
+.sound__body {
+  fill: currentColor;
+}
+.sound__wave,
+.sound__off {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  transition: opacity 0.3s var(--ease);
+}
+.sound__wave {
+  opacity: 0;
+}
+.sound[aria-pressed='true'] .sound__wave {
+  opacity: 1;
+}
+.sound[aria-pressed='true'] .sound__off {
+  opacity: 0;
+}
+/* While it plays, the far wave breathes, slowly. */
+.motion .sound[data-live='true'] .sound__wave--far {
+  animation: sound-breathe 3.2s ease-in-out infinite;
+}
+@keyframes sound-breathe {
+  50% {
+    opacity: 0.35;
+  }
+}
+.sound:focus-visible {
+  outline: 2px solid var(--amber-ink);
+  outline-offset: 5px;
+}
+html[data-ground='dusk'] .sound:focus-visible {
+  outline-color: var(--amber);
+}
+
+/* ---------- The playable Pinecone chart (home page and timeline) ----------
+   The model switch reads like the chart's own group names, the chosen one underlined.
+   Each row is a button that looks like the plain chart's row; the chosen one is amber.
+   The page's chart classes (.chart__row, .tl-chart__row, ...) give rows their grid. */
+
+[data-chart-static][hidden],
+[data-chart-play][hidden] {
+  display: none;
+}
+.play__models {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  margin-bottom: 14px;
+}
+.play__model {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 1.1875rem;
+  color: var(--mist);
+  cursor: pointer;
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3em;
+  text-decoration-color: transparent;
+  transition:
+    color 0.25s,
+    text-decoration-color 0.25s;
+}
+.play__model:hover {
+  color: var(--on-dusk);
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+}
+.play__model[aria-pressed='true'] {
+  color: var(--on-dusk);
+  text-decoration-color: var(--amber);
+}
+.play__rows {
+  display: grid;
+  gap: 2px;
+}
+.play__row {
+  width: 100%;
+  margin: 0;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.play__label {
+  color: var(--mist);
+  transition: color 0.25s;
+}
+.play__row:hover .play__label,
+.play__row[aria-pressed='true'] .play__label {
+  color: var(--on-dusk);
+}
+.play__dd {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.play .play__bar {
+  width: 100%;
+  min-width: 0;
+  transform-origin: left;
+  transform: scaleX(max(var(--v), 0.01));
+  transition:
+    transform 0.7s var(--ease),
+    background-color 0.3s;
+}
+.play :focus-visible {
+  outline-color: var(--amber);
+}
+/* Pointing at a 3D bar makes the pointer a hand. */
+html.pine-hover main {
+  cursor: pointer;
+}
+
+/* The value over the chosen 3D bar. Placed by script (src/scripts/pine.ts). */
+.pine-tag {
+  display: none;
+}
+.gl .pine-tag,
+.tl-gl .pine-tag {
+  display: block;
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  margin: 0;
+  pointer-events: none;
+  text-align: center;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.3s var(--ease);
+}
+.pine-tag.is-on {
+  opacity: 1;
+}
+.pine-tag__val {
+  display: block;
+  font-style: italic;
+  font-weight: 300;
+  font-size: 2.5rem;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--amber);
+}
+.pine-tag__label {
+  display: block;
+  margin-top: 6px;
+  font-family: var(--wide);
+  font-stretch: 125%;
+  font-weight: 540;
+  font-size: 0.6875rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--on-dusk);
+}
+
+/* ---------- The two layouts: Timeline view and Story view ----------
+   The pair of links between the home page (the story) and /timeline. Static at the top of
+   the page by default; on the home page, and on the timeline once its track is on, it
+   floats at the top middle of the masthead and takes the ground's colors. */
+
+.tl-views {
+  display: flex;
+  gap: 4px;
+  justify-content: flex-start;
+  padding: 92px var(--gutter) 0;
+  max-width: calc(var(--max) + 2 * var(--gutter));
+  margin-inline: auto;
+  font-family: var(--wide);
+  font-stretch: 125%;
+  font-weight: 540;
+  font-size: 0.6875rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.tl-views a {
+  display: inline-block;
+  padding: 7px 12px;
+  border-radius: 999px;
+  text-decoration: none;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  color: var(--ink);
+}
+.tl-views a[aria-current='page'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+.tl-views--float,
+.tl-on .tl-views {
+  position: fixed;
+  z-index: 45;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0;
+  margin: 0;
+  max-width: none;
+}
+html[data-ground='dusk'] .tl-views--float a,
+html.tl-on[data-ground='dusk'] .tl-views a {
+  color: var(--on-dusk);
+}
+html[data-ground='dusk'] .tl-views--float a[aria-current='page'],
+html.tl-on[data-ground='dusk'] .tl-views a[aria-current='page'] {
+  background: var(--on-dusk);
+  border-color: var(--on-dusk);
+  color: var(--dusk);
+}
+
 @media (max-width: 760px) {
   /* On a phone the section name takes its own line under the name and the control. */
   .mast__row {
@@ -477,5 +725,39 @@ html[data-ground='dusk'] .tone__mode:focus-visible {
   }
   .js .tone {
     margin-left: auto;
+  }
+  .tl-views {
+    padding-top: 76px;
+  }
+  .tl-views--float,
+  .tl-on .tl-views {
+    font-size: 0.625rem;
+  }
+  .tl-views--float a,
+  .tl-on .tl-views a {
+    padding: 5px 10px;
+  }
+}
+
+/* Below 1440px wide the masthead has no room in its middle for the pair: the longest section
+   name ('Mental Models workshop', which runs left from the color control) reaches the middle
+   at about 1380px. So the pair sits under the name at the start of the page and scrolls away,
+   leaving the masthead its section name. (tests/site.spec.mjs checks 800 to 1440px.) */
+@media (max-width: 1439px) {
+  .tl-views--float,
+  .tl-on .tl-views {
+    position: absolute;
+    /* Under the masthead's fade, so it slides away beneath the name as the page scrolls. */
+    z-index: 39;
+    top: 60px;
+    left: var(--gutter);
+    transform: none;
+    padding: 0;
+  }
+}
+@media (max-width: 760px) {
+  .tl-views--float,
+  .tl-on .tl-views {
+    top: 52px;
   }
 }

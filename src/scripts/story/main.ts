@@ -9,6 +9,8 @@
 import Lenis from 'lenis';
 import type { Layout, World } from './world';
 import { currentVariant } from '../../lib/palettes';
+import { initSound, SceneTrack, type Scene } from '../sound';
+import { initPineChart, pineTag } from '../pine';
 
 const TIMEOUT = 4500;
 
@@ -29,6 +31,25 @@ export function start() {
   const reveals = [...document.querySelectorAll<HTMLElement>('.reveal, .act__title')];
   const acts = [...document.querySelectorAll<HTMLElement>('.act')];
 
+  // ---------- Sound and the playable chart (with or without motion) ----------
+  // Each scene of the world has its own sound; the page's own parts, in order, say which
+  // one plays where. The paper parts (the opening, where I come from, the end) share one.
+  const sound = initSound();
+  const soundTrack = new SceneTrack();
+  function measureSound() {
+    const vh = window.innerHeight;
+    const parts = [...document.querySelectorAll<HTMLElement>('main > [data-scene], main > section[data-ground="paper"]')]
+      .map((el) => ({ scene: (el.dataset.scene ?? 'paper') as Scene, start: docTop(el), end: docTop(el) + el.offsetHeight }))
+      .sort((a, b) => a.start - b.start);
+    soundTrack.set(parts, vh * 0.2, vh * 0.6);
+  }
+  let world: World | null = null;
+  const chart = initPineChart((s, value, hover) => {
+    world?.setPine(s.model, s.cond);
+    // A mouse sweeping across rows or bars plays one note where it rests, not one per row.
+    sound.tone(value, hover);
+  });
+
   if (!motion) {
     reveals.forEach((el) => el.classList.add('in'));
     acts.forEach((el) => el.classList.add('is-on'));
@@ -47,6 +68,7 @@ export function start() {
       const mastY = y + 30;
       const ground = papers.some((s) => mastY >= docTop(s) && mastY < docTop(s) + s.offsetHeight) ? 'paper' : 'dusk';
       if (root.dataset.ground !== ground) root.dataset.ground = ground;
+      soundTrack.at(sound, y + window.innerHeight * 0.5);
     };
     const onScroll = () => {
       if (!busy) {
@@ -55,7 +77,11 @@ export function start() {
       }
     };
     window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll);
+    window.addEventListener('resize', () => {
+      measureSound();
+      onScroll();
+    });
+    measureSound();
     update();
     return;
   }
@@ -138,7 +164,6 @@ export function start() {
         )
       : Promise.resolve(null);
 
-  let world: World | null = null;
   let builtWorld: World | null = null;
   worldPromise.then((w) => (builtWorld = w));
   let timedOut = false;
@@ -150,6 +175,7 @@ export function start() {
     if (w) {
       world = w;
       root.classList.add('gl');
+      if (chart) w.setPine(chart.state.model, chart.state.cond);
     }
     setupRail();
     measure();
@@ -381,6 +407,50 @@ export function start() {
       returnH: returnEl.offsetHeight,
     };
     world?.setLayout(layout);
+    measureSound();
+  }
+
+  // ---------- The 3D bars, played ----------
+  // A mouse over a bar picks its condition; a click or tap on a ghost bar switches to
+  // the other model too. Picking happens once a frame, in the loop, never per event.
+  const tagOut = new Float32Array(3);
+  const showTag = chart ? pineTag(chart) : null;
+  let pointerX = 0;
+  let pointerY = 0;
+  let pointerMoved = false;
+  let overBar = false;
+  const skipPick = (t: EventTarget | null) => t instanceof Element && !!t.closest('a, button, input, label, video, [data-chart], .mast, .tl-views');
+  window.addEventListener(
+    'pointermove',
+    (e) => {
+      if (e.pointerType !== 'mouse') return;
+      pointerX = e.clientX;
+      pointerY = e.clientY;
+      pointerMoved = !skipPick(e.target);
+    },
+    { passive: true },
+  );
+  document.addEventListener('click', (e) => {
+    if (!world || !chart || skipPick(e.target)) return;
+    const hit = world.pickPine(e.clientX, e.clientY);
+    if (hit < 0) return;
+    const { model } = chart.state;
+    if (hit >= 4) chart.set(1 - model, hit - 4);
+    else chart.set(model, hit);
+  });
+  function playPine() {
+    if (!world || !chart) return;
+    if (pointerMoved) {
+      pointerMoved = false;
+      const hit = world.pickPine(pointerX, pointerY);
+      if (hit >= 0) chart.set(chart.state.model, hit % 4, true);
+      if (hit >= 0 !== overBar) {
+        overBar = hit >= 0;
+        root.classList.toggle('pine-hover', overBar);
+      }
+    }
+    world.pineTagAt(tagOut);
+    showTag?.(tagOut[2] > 0, tagOut[0], tagOut[1]);
   }
 
   let resizeTimer = 0;
@@ -447,6 +517,7 @@ export function start() {
     if (world && layout && !document.hidden) {
       const drew = world.frame(y, t / 1000);
       watchFrames(t, drew);
+      playPine();
       // From the first pixel of the fold, the 3D sheet carries the opening, so the page hides its copy.
       const folded = y > layout.breakTop;
       if (folded !== lastFolded) {
@@ -479,6 +550,9 @@ export function start() {
       root.classList.toggle('shade', shade);
       lastShade = shade;
     }
+    // Every frame, sound on or off: it only stores the position until sound is live, so
+    // turning sound on mid-page starts from the right scene.
+    soundTrack.at(sound, y + vh * 0.5);
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
