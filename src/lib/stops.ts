@@ -4,7 +4,7 @@
  * - The rail (src/components/story/Rail.astro): every part of the page in the order you
  *   scroll it, named by its eyebrow, with its year where it has one. It sits at the right
  *   edge and glides you to any part.
- * - The whole timeline ("7b. The whole timeline" in story.md): the same stops, oldest
+ * - The whole timeline ("7b. The whole timeline" in story.md): the same stops, newest
  *   first, right after the side projects, over the world seen from high above. Each one
  *   links back up to its part.
  *
@@ -43,7 +43,7 @@ const PARTS: Record<string, string> = {
   roots: '7. Where I come from',
 };
 
-/** The whole timeline, oldest first. */
+/** The whole timeline, newest first (as story.md lists it). */
 export function wholeTimeline(): Stop[] {
   return section(PARTS.timeline).items.map((item) => {
     const [when, name, own] = item.split(' · ');
@@ -63,6 +63,7 @@ export function railStops(): RailStop[] {
   return Object.entries(PARTS).map(([id, start]) => ({
     id,
     label: nameOf(section(start)),
-    when: stops.find((s) => s.id === id)?.when,
+    // The year a part began: its oldest stop, which comes last in a newest-first list.
+    when: [...stops].reverse().find((s) => s.id === id)?.when,
   }));
 }

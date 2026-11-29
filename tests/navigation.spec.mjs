@@ -6,7 +6,7 @@
 //   - on a desktop the names show on hover and keyboard focus; on a phone a Timeline
 //     button opens the list, a choice closes it, and so do Escape and an outside tap
 //   - a URL with a part's hash lands on it after the loader, and keeps the hash
-//   - the whole timeline near the end: every stop, oldest first, each a link back up
+//   - the whole timeline near the end: every stop, newest first, each a link back up
 //   - with reduced motion the same links jump instantly
 //   - project cards link only where something public exists
 //   - the agent-loop lesson works
@@ -23,18 +23,18 @@ const RAIL = [
   ['livestream', 'Livestream', 'June 2023'],
   ['more', 'Side projects', ''],
   ['timeline', 'The whole timeline', ''],
-  ['roots', 'Where I come from', '2012'],
+  ['roots', 'Where I come from', '2014'],
 ];
 const WHOLE = [
-  ['2012', 'UC Berkeley', 'roots'],
-  ['2015', 'Workday', 'roots'],
-  ['2020', 'Splunk', 'splunk'],
-  ['2022', 'The essay', 'essay'],
-  ['June 2023', 'The livestream', 'livestream'],
-  ['July 2024', 'The workshop', 'workshop'],
-  ['2026', 'Pinecone', 'pinecone'],
-  ['July 2026', 'Claude Dojo', 'dojo'],
   ['July 2026', 'Salesforce', 'salesforce'],
+  ['July 2026', 'Claude Dojo', 'dojo'],
+  ['2026', 'Pinecone', 'pinecone'],
+  ['July 2024', 'The workshop', 'workshop'],
+  ['June 2023', 'The livestream', 'livestream'],
+  ['2022', 'The essay', 'essay'],
+  ['2020', 'Splunk', 'splunk'],
+  ['2015', 'Workday', 'roots'],
+  ['2014', 'UC Berkeley', 'roots'],
 ];
 const ready = (page) => expect(page.locator('html')).toHaveClass(/is-ready/, { timeout: 10000 });
 const idle = (page) => expect(page.locator('html')).not.toHaveClass(/lenis-scrolling/, { timeout: 8000 });
@@ -229,11 +229,11 @@ test.describe('the thread', () => {
 });
 
 test.describe('the whole timeline', () => {
-  test('every stop, oldest first, each a link back up to its part', async ({ page }) => {
+  test('every stop, newest first, each a link back up to its part', async ({ page }) => {
     await page.goto('/');
     await ready(page);
     const section = page.locator('#timeline');
-    await expect(section.getByRole('heading', { level: 2 })).toHaveText('All of it, oldest first.');
+    await expect(section.getByRole('heading', { level: 2 })).toHaveText('All of it, newest first.');
     const rows = section.locator('.whole__stop a');
     await expect(rows).toHaveCount(WHOLE.length);
     for (const [i, [when, name, id]] of WHOLE.entries()) {
@@ -243,12 +243,12 @@ test.describe('the whole timeline', () => {
       await expect(a.locator('.whole__name')).toHaveText(name);
     }
     // A part with a title shows it; Splunk's is its title in story.md.
-    await expect(rows.nth(2).locator('.whole__line')).toHaveText('Getting 60+ writers onto AI, safely.');
+    await expect(rows.nth(6).locator('.whole__line')).toHaveText('Getting 60+ writers onto AI, safely.');
     await page.goto('about:blank');
     await page.goto('/#timeline');
     await ready(page);
     await page.waitForTimeout(600);
-    await rows.nth(6).click();
+    await rows.nth(2).click();
     await lands(page, 'pinecone');
   });
 });

@@ -161,18 +161,18 @@ Short cards, one or two sentences each:
 ## 7b. The whole timeline
 
 Eyebrow: The whole timeline
-Title: All of it, oldest first.
+Title: All of it, newest first.
 
-Stops (oldest first, each one links back to its part of the page; the words after the second dot are optional, and without them the part's title shows):
-- 2012 · UC Berkeley · I studied English.
-- 2015 · Workday · My first job writing docs.
-- 2020 · Splunk
-- 2022 · The essay
-- June 2023 · The livestream
-- July 2024 · The workshop
-- 2026 · Pinecone
-- July 2026 · Claude Dojo
+Stops (newest first, each one links back to its part of the page; the words after the second dot are optional, and without them the part's title shows):
 - July 2026 · Salesforce
+- July 2026 · Claude Dojo
+- 2026 · Pinecone
+- July 2024 · The workshop
+- June 2023 · The livestream
+- 2022 · The essay
+- 2020 · Splunk
+- 2015 · Workday · My first job writing docs.
+- 2014 · UC Berkeley · I studied English.
 
 ---
 

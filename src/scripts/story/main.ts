@@ -220,6 +220,13 @@ export function start() {
         duration: Math.min(2.6, Math.max(1.2, 0.9 + (dist / window.innerHeight) * 0.08)),
         // Eased in and out, so it leaves gently, picks up speed, and settles.
         easing: (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
+        // Something above can still settle by a few pixels during the trip (a late image, a
+        // font): look again on arrival and finish the last bit, so it lands on the part.
+        onComplete: () => {
+          if (target === 0) return;
+          const now = Math.round(docTop(target));
+          if (Math.abs(now - window.scrollY) > 1) lenis.scrollTo(now, { duration: 0.35 });
+        },
       });
       if (target) {
         if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');

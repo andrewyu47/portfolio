@@ -4,7 +4,7 @@
  * A vertical timeline rides along the right edge (components/story/Rail.astro): it marks
  * the part you are in and glides you to any other. One teal thread runs through every scene
  * of the world (world.ts), and after the side projects the camera climbs until the whole
- * thread is in view, while the whole timeline lays every stop out oldest first, each one a
+ * thread is in view, while the whole timeline lays every stop out newest first, each one a
  * link back up to its part.
  *
  * It opens as a calm paper page. Then the paper, with the opening still printed on it,
@@ -215,7 +215,7 @@ const jsonLd = {
   </section>
 
   <!--
-    The whole timeline: every stop, oldest first, each one a link back up to its part. With
+    The whole timeline: every stop, newest first, each one a link back up to its part. With
     the world on, the camera climbs over the whole thread behind it (world.ts overview), and
     a stop pointed at lights its set below.
   -->
