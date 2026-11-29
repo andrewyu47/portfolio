@@ -888,7 +888,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     starMesh.geometry = mergeGeometries(tubes)!;
     starMat.uniforms.uN.value = STAR_N;
     const sa = starLights.geometry.getAttribute('aSize') as THREE.BufferAttribute;
-    for (let k = 0; k < STAR_N; k++) sa.setX(k, r * 0.09);
+    for (let k = 0; k < STAR_N; k++) sa.setX(k, r * 0.035);
     sa.needsUpdate = true;
   }
   let starLen = 1;
@@ -1579,7 +1579,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       const ha = skillHalo.geometry.getAttribute('aAlpha') as THREE.BufferAttribute;
       const hs = skillHalo.geometry.getAttribute('aSize') as THREE.BufferAttribute;
       ha.setX(0, build * salesLight * (0.8 + 0.2 * Math.sin(time * 2)));
-      hs.setX(0, 7);
+      hs.setX(0, 3.2);
       ha.needsUpdate = hs.needsUpdate = true;
     }
 
@@ -1679,7 +1679,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     const [wsAway, wsGrow] = flockAt('workshop', y);
     const dWs = camera.position.distanceTo(W);
     const nearWs = dWs < Math.max(80, fogFar) || ov > 0;
-    crowd.visible = lamp.visible = pathMesh.visible = nearWs;
+    crowd.visible = pathMesh.visible = nearWs;
+    // No light at the fork: the cursor arriving there is enough.
+    lamp.visible = false;
     // The floor and the paths come up together while the camera heads for the workshop.
     const wsIn = smooth(clamp((approachOf('workshop', y) - 0.05) / 0.8));
     floorMat.opacity = wsIn;
@@ -1786,9 +1788,11 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
         for (let i = 0; i < NODE_NAMES.length; i++) {
           nodeFocus[i] += ((i === focusNode ? 1 : 0) - nodeFocus[i]) * Math.min(1, dtF * 9);
           if (Math.abs(nodeFocus[i] - (i === focusNode ? 1 : 0)) > 0.002) dirty = true;
+          // Only from high above, as small points on the map (up close a light at each set
+          // read as an orb beside the cursor, Andrew said).
           const reached = u >= nodeU[i] - 0.0005 ? 1 : 0;
-          na.setX(i, reached * (0.85 + 0.15 * Math.sin(time * 2 + i)));
-          ns.setX(i, lerp(0.7, mobile ? 11 : 8, ov) * (1 + nodeFocus[i] * 1.4 * ov));
+          na.setX(i, reached * ov * (0.85 + 0.15 * Math.sin(time * 2 + i)));
+          ns.setX(i, (mobile ? 3.2 : 2.4) * (1 + nodeFocus[i] * 1.6));
         }
         na.needsUpdate = ns.needsUpdate = true;
         threadCurve.getPointAt(Math.min(1, u), headPos);
