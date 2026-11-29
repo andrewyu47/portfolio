@@ -757,42 +757,60 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   let headLegs: { y0: number; y1: number; from: THREE.Vector3; to: THREE.Vector3; u0: number; u1: number; pts?: THREE.Vector3[] }[] = [];
   const headPos = new THREE.Vector3();
   /**
-   * The thread's tip: a small arrowhead pointing the way the thread is heading, turned each
-   * frame to the line's direction on screen, so it reads as a trajectory (a glowing orb read
-   * as odd, and a literal mouse cursor was not what Andrew meant). It keeps one size on screen
-   * and is never hidden behind a set. Drawn on a canvas, so a mode change redraws it in the
-   * new teal.
+   * The thread's tip: a pencil, for an English major, its point on the line and turned each
+   * frame to the way the line runs on screen, so it reads as drawing it (an orb, a mouse
+   * cursor and an arrowhead came first). It keeps one size on screen and is never hidden
+   * behind a set. Drawn on a canvas, so a mode change redraws it in the new teal.
    */
   const cursorCanvas = document.createElement('canvas');
-  cursorCanvas.width = cursorCanvas.height = 128;
+  cursorCanvas.width = 256;
+  cursorCanvas.height = 64;
   const cursorTex = new THREE.CanvasTexture(cursorCanvas);
   cursorTex.colorSpace = THREE.SRGBColorSpace;
   const cursor = new THREE.Sprite(new THREE.SpriteMaterial({ map: cursorTex, sizeAttenuation: false, depthTest: false, depthWrite: false, transparent: true, fog: false }));
-  // The arrowhead points right in its image; its tip, near the right edge, sits on the thread.
-  cursor.center.set(0.84, 0.5);
+  // The pencil points right in its image; its point, at the right edge, sits on the thread.
+  cursor.center.set(0.985, 0.5);
   let arrowAngle = 0;
   const ahead = new THREE.Vector3();
   const tipNdc = new THREE.Vector3();
   cursor.renderOrder = 20;
   cursor.visible = false;
-  function drawCursor(fill: string, edge: string) {
+  function drawCursor(fill: string, edge: string, wood: string, lead: string) {
     const g = cursorCanvas.getContext('2d')!;
-    g.clearRect(0, 0, 128, 128);
-    g.save();
-    g.beginPath();
-    // A dart: the tip at the right, two barbs back, and a notch in the tail.
-    g.moveTo(108, 64);
-    g.lineTo(34, 30);
-    g.lineTo(52, 64);
-    g.lineTo(34, 98);
-    g.closePath();
+    g.clearRect(0, 0, 256, 64);
     g.lineJoin = 'round';
-    g.lineWidth = 5;
+    g.lineWidth = 3;
     g.strokeStyle = edge;
-    g.stroke();
-    g.fillStyle = fill;
+    // The end: a ferrule band and a rounded eraser cap.
+    g.fillStyle = edge;
+    g.beginPath();
+    g.roundRect(8, 20, 22, 24, 6);
     g.fill();
-    g.restore();
+    // The body, in the teal, with a lighter facet down its middle.
+    g.fillStyle = fill;
+    g.beginPath();
+    g.rect(28, 20, 160, 24);
+    g.fill();
+    g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.22)';
+    g.fillRect(30, 27, 156, 6);
+    // The sharpened wood, then the lead to a point at the right edge.
+    g.fillStyle = wood;
+    g.beginPath();
+    g.moveTo(188, 20);
+    g.lineTo(234, 30);
+    g.lineTo(234, 34);
+    g.lineTo(188, 44);
+    g.closePath();
+    g.fill();
+    g.stroke();
+    g.fillStyle = lead;
+    g.beginPath();
+    g.moveTo(222, 27.5);
+    g.lineTo(252, 32);
+    g.lineTo(222, 36.5);
+    g.closePath();
+    g.fill();
     cursorTex.needsUpdate = true;
   }
   /** The tip's place along the thread, eased toward where the scroll puts it, so it glides. */
@@ -805,49 +823,20 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   let starFrom = Infinity;
   let starLen = 1;
   const fogBase = fog.density;
-  /** Lays the thread through the sets. Some points depend on the paper's size, so it runs with setLayout. */
   /**
-   * How the thread ends, high above: 'knot' (the way back through every stop, woven) or
-   * 'initials' (the arrow lifts off the end and writes "AY" in one stroke in the sky). The
-   * knot is the default; ?end=initials on the address shows the initials, to compare.
+   * "AY" in one stroke, in letter units (x right, y up; each letter 0.75 wide and 1 tall). The
+   * way back writes it into the knot, standing square to the overview camera.
    */
-  const END: 'knot' | 'initials' = new URLSearchParams(location.search).get('end') === 'initials' ? 'initials' : 'knot';
-
-  /** "AY" in one stroke, in letter units (x right, y up; each letter 0.75 wide and 1 tall). */
   const AY: [number, number][] = [
     [0, 0], [0.375, 1], [0.6, 0.4], [0.15, 0.4], [0.6, 0.4], [0.75, 0],
     [1.0, 1], [1.375, 0.5], [1.75, 1], [1.375, 0.5], [1.375, 0],
   ];
-  /** The initials laid out square to the overview camera, floating above the middle of the route. */
-  function initialsPoints(view: Station): THREE.Vector3[] {
-    const box = new THREE.Box3();
-    for (let i = 0; i <= 60; i++) box.expandByPoint(threadCurve!.getPointAt(i / 60));
-    const size = box.getSize(new THREE.Vector3());
-    const extent = Math.max(size.x, size.z);
-    const fwd = view.look.clone().sub(view.pos).normalize();
-    const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
-    const up = new THREE.Vector3().crossVectors(right, fwd).normalize();
-    // Beside the route, in open sky, so the letters never sit on its loops: to its right on a
-    // wide screen, above it on a narrow one.
-    const narrowView = camera.aspect < 1;
-    const H = extent * (narrowView ? 0.3 : 0.38);
-    const c = box.getCenter(new THREE.Vector3()).addScaledVector(fwd, -extent * 0.3);
-    if (narrowView) c.addScaledVector(up, extent * 0.5 + H * 0.7);
-    else c.addScaledVector(right, extent * 0.45 + H * 0.8);
-    const at = (x: number, y: number) => c.clone().addScaledVector(right, (x - 0.875) * H).addScaledVector(up, (y - 0.5) * H);
-    // Straight strokes, closely sampled, so the curve through them keeps its lines and corners.
-    const out: THREE.Vector3[] = [];
-    for (let k = 0; k < AY.length - 1; k++) {
-      const [x0, y0] = AY[k];
-      const [x1, y1] = AY[k + 1];
-      const n = Math.max(2, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.06));
-      for (let i = k === 0 ? 0 : 1; i <= n; i++) out.push(at(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n));
-    }
-    // A rise from the end of the route to the first stroke.
-    return [c.clone().lerp(at(0, 0), 0.5).addScaledVector(up, -H * 0.4), ...out];
-  }
 
-  function buildThread(narrow: boolean, ending?: THREE.Vector3[]) {
+  /**
+   * Lays the thread through the sets. Some points depend on the paper's size, so it runs with
+   * setLayout. With `view` (the overview camera), the way back also writes the initials.
+   */
+  function buildThread(narrow: boolean, view?: Station) {
     const V = (x: number, yy: number, z: number) => new THREE.Vector3(x, yy, z);
     const cx = narrow ? 0 : sheetW * 0.1;
     const spanX = sheetW * (narrow ? 0.74 : 0.6);
@@ -889,13 +878,12 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       [V(M.x + 26, M.y - 1.1, M.z + 2)],
       [V(M.x + 46, M.y - 1.1, M.z + 2), 'more'],
     ];
-    if (ending) pts.push(...ending.map((p) => [p] as [THREE.Vector3]));
     // The way back: drawn only from high above, at the end. It runs from the last set back
     // through every stop to the start, bowing out on the other side of the way there, so each
     // pair of stops is joined by a loop, and passing each stop over and under the first strand
     // in turn. From above the whole path closes into one woven chain (Andrew chose the woven
     // knot, Nov 29 2026).
-    if (END === 'knot') {
+    {
       const out = new THREE.CatmullRomCurve3(pts.map((p) => p[0]), false, 'centripetal');
       const N0 = 2000;
       const lens = out.getLengths(N0);
@@ -907,6 +895,11 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       // the chain reads as one even pattern rather than loops of whatever size the way there
       // happened to leave.
       const R = 4.2;
+      // The initials go on the longest stretch, read square to the overview camera: its right,
+      // and its forward laid flat on the ground as "up".
+      const flatLen = (k: number) => Math.hypot(pts[stops[k - 1]][0].x - pts[stops[k]][0].x, pts[stops[k - 1]][0].z - pts[stops[k]][0].z);
+      let writeAt = -1;
+      if (view) for (let k = stops.length - 1; k > 0; k--) if (writeAt < 0 || flatLen(k) > flatLen(writeAt)) writeAt = k;
       for (let k = stops.length - 1; k > 0; k--) {
         const a = pts[stops[k]][0];
         const b = pts[stops[k - 1]][0];
@@ -919,10 +912,30 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
         const side = new THREE.Vector3(-chord.z, 0, chord.x).normalize();
         // Bow out on the other side from the way there.
         const sign = bow.dot(side) > 0 ? -1 : 1;
-        for (const t of [0.2, 0.4, 0.6, 0.8]) {
+        const loop = (t: number) => {
           const p = a.clone().lerp(b, t).addScaledVector(side, sign * R * Math.sin(Math.PI * t));
           p.y = lerp(a.y, b.y, t) + 0.8;
-          back.push([p]);
+          return p;
+        };
+        if (k === writeAt && view) {
+          // Out along the loop, then "AY" in one stroke at its widest point, then back to it.
+          // Standing square to the overview camera, so the letters read unsquashed from above.
+          const fwd = view.look.clone().sub(view.pos).normalize();
+          const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
+          const up = new THREE.Vector3().crossVectors(right, fwd).normalize();
+          const H = Math.min(22, flatLen(k) * 0.5);
+          const c = loop(0.5).addScaledVector(side, sign * H * 0.6).addScaledVector(up, H * 0.15);
+          const at = (x: number, yy: number) => c.clone().addScaledVector(right, (x - 0.875) * H).addScaledVector(up, (yy - 0.5) * H);
+          back.push([loop(0.15)]);
+          for (let g = 0; g < AY.length - 1; g++) {
+            const [x0, y0] = AY[g];
+            const [x1, y1] = AY[g + 1];
+            const n = Math.max(2, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.08));
+            for (let i = g === 0 ? 0 : 1; i <= n; i++) back.push([at(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n)]);
+          }
+          back.push([loop(0.85)]);
+        } else {
+          for (const t of [0.2, 0.4, 0.6, 0.8]) back.push([loop(t)]);
         }
         // At the stop: over the first strand, then under it at the next, and so on, at the
         // same two heights every time.
@@ -1123,8 +1136,10 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     drawPhrase();
 
     const narrow = camera.aspect < 1;
-    let tagged = buildThread(narrow);
-    if (END === 'initials') tagged = buildThread(narrow, initialsPoints(overviewStation(-0.18, 0.86)));
+    // Twice: the overview camera is fitted to the thread, and the initials are laid out square
+    // to that camera, so the first pass finds the camera and the second writes them in.
+    buildThread(narrow);
+    const tagged = buildThread(narrow, overviewStation(-0.18, 0.86));
     const sheetView: Station = { pos: new THREE.Vector3(0, sheetH / 2, D), look: new THREE.Vector3(0, sheetH / 2, 0) };
     const roomC = new THREE.Vector3(0, 0, -sheetH * 0.5);
     const dojoA = station(roomC, new THREE.Vector3(sheetW * 0.06, sheetH * (narrow ? 1.25 : 0.72), sheetH * (narrow ? 1.0 : 0.82)), 0.5);
@@ -1813,8 +1828,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
           if (Math.abs(d) > 0.002) dirty = true;
         }
         (cursor.material as THREE.SpriteMaterial).rotation = arrowAngle;
-        const cs = (mobile ? 0.06 : 0.04) * lerp(1, 1.2, ov);
-        cursor.scale.set(cs, cs, 1);
+        const cs = (mobile ? 0.06 : 0.042) * lerp(1, 1.2, ov);
+        cursor.scale.set(cs * 2.6, cs * 0.65, 1);
       }
     }
 
@@ -1931,7 +1946,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     glowOf(beads).set(w.lit);
     glowOf(nodes).set(w.lit);
     glowOf(head).set(w.lamp);
-    drawCursor(w.lit, next.css.onDusk);
+    drawCursor(w.lit, next.css.onDusk, w.page, next.css.dusk);
 
     paperColor.set(next.css.paper);
     (sheetMat.uniforms.uPaper.value as THREE.Color).copy(paperColor);
