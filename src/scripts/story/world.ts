@@ -18,8 +18,8 @@
  *   essay         a line of words ("the limits of language") drifts apart into fragments,
  *                 and some of it is lost in the fog
  *   splunk        60+ scattered pages snap into order
- *   workshop      a crossroads: paths branch out from one fork across the floor, and 216
- *                 lights come on along them, from the fork outward
+ *   workshop      a compass rose drawn in light on the floor, 216 lights in rings around
+ *                 it, and a needle that swings, then settles pointing the way on
  *   more          pages drift past while the cards travel sideways
  *   return        the paper flies back from the middle distance and fills the screen
  *
@@ -310,26 +310,31 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   const back = new THREE.Mesh(sheetGeo, backMat);
   sheet.add(back);
 
-  // ---------- The route spells "AY" ----------
-  // The sets stand on the strokes of the letters A and Y, so the thread that runs through them
-  // in scroll order writes the initials, and the overview at the end reveals it (Andrew's idea,
-  // Nov 29 2026). Letter units: x along the line of writing, y up the letter, 1 tall. In the
-  // world the line of writing runs away from the camera (-z), so most of each trip is forward,
-  // and "up the letter" runs to the left (-x); the overview camera is turned to read it.
-  //   A: foot (0,0), peak (0.32,1), foot (0.64,0); crossbar at a third of the way up.
-  //   Y: arms (0.9,1) and (1.54,1) meet at (1.22,0.5); stem down to (1.22,0).
-  const LS = 55;
-  const LW = (lx: number, ly: number, y = 0) => new THREE.Vector3(-ly * LS, y, -lx * LS);
-  const A_FOOT_L = [0, 0];
-  const A_PEAK = [0.32, 1];
-  const A_FOOT_R = [0.64, 0];
-  const A_BAR_L = [0.107, 0.333];
-  const A_BAR_R = [0.533, 0.333];
-  const Y_ARM_L = [0.9, 1];
-  const Y_ARM_R = [1.54, 1];
-  const Y_FORK = [1.22, 0.5];
-  const Y_FOOT = [1.22, 0];
-  const at = (p: number[], y = 0) => LW(p[0], p[1], y);
+  // ---------- The route grows a tree ----------
+  // The sets stand on a tree's trunk and branches, so the thread that runs through them in
+  // scroll order grows it, and the overview at the end reveals it (Andrew's idea, Nov 29
+  // 2026; it was his initials for a while). Tree units: x across, d up the tree, 1 tall. In
+  // the world the tree grows away from the camera (-z), so most trips go forward, and the
+  // overview camera looks down the same way, so the tree stands upright on screen.
+  //   An evergreen: one trunk from the root (0,0) up to its top (0,1), with branches leaving it
+  //   in turn, left and right, each drooping a little, so its tip (the set) sits lower than
+  //   where it leaves. The pencil goes out a branch and straight back to the trunk, then on up,
+  //   and wherever the camera stands at a set, the trunk is still ahead of it. The last branch
+  //   leaves the top, to the right.
+  const TS = 70;
+  const TW = (x: number, d: number, y = 0) => new THREE.Vector3(x * TS, y, -d * TS);
+  const T_ROOT = [0, 0];
+  const T_N1 = [0, 0.3];
+  const T_N2 = [0, 0.48];
+  const T_N3 = [0, 0.66];
+  const T_N4 = [0, 0.84];
+  const T_TOP = [0, 1];
+  const T_SALES = [-0.26, 0.2];
+  const T_PINE = [0.26, 0.38];
+  const T_SPLUNK = [-0.24, 0.56];
+  const T_ESSAY = [0.22, 0.74];
+  const T_TWIG = [0.24, 1.1];
+  const at = (p: number[], y = 0) => TW(p[0], p[1], y);
 
   // ---------- Dojo: 103 seats, about 70 lit ----------
   const SEATS = 103;
@@ -362,8 +367,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   for (let i = 0; i < SEATS; i++) seats.setColorAt(i, dim);
 
   // ---------- Salesforce: pages stream into one skill ----------
-  // The skill sits on the peak of the A.
-  const S = at(A_PEAK, 2.2).add(new THREE.Vector3(-2.8, 0, 0));
+  // The skill sits at the tip of the lowest branch, on the left.
+  const S = at(T_SALES, 2.2).add(new THREE.Vector3(-2.8, 0, 0));
   const PAGES_S = 14;
   const pageGeo = new THREE.PlaneGeometry(1, 1.32);
   const pageMat = new THREE.MeshLambertMaterial({ color: '#ffffff', side: THREE.DoubleSide });
@@ -406,8 +411,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   scene.add(salesPages, skill, sparks, skillHalo);
 
   // ---------- Pinecone: the bars ----------
-  // The bars stand at the right end of the A's crossbar.
-  const P = at(A_BAR_R).add(new THREE.Vector3(0, 0, -1.4));
+  // The bars stand at the tip of the next branch up, on the right.
+  const P = at(T_PINE).add(new THREE.Vector3(0, 0, -1.4));
   const small = [11, 89, 18, 4];
   const large = [84, 100, 84, 51];
   const BAR_H = 0.055;
@@ -448,8 +453,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   // The words are the end of the essay's title as the page prints it ("the limits of
   // language"), cut into slips at each space and a few times inside each word. The slips
   // carry a mask of the words, colored in the shader, so a theme change is two uniforms.
-  // The words float over the A's right foot.
-  const E = at(A_FOOT_R, 4).add(new THREE.Vector3(0, 0, -0.35));
+  // The words float at the tip of the fourth branch, on the right.
+  const E = at(T_ESSAY, 4).add(new THREE.Vector3(0, 0, -0.35));
   const FRAGS = 24;
   const essayTitle = document.getElementById('essay-h')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   const phrase = essayTitle.split(/,\s*(?:and\s+)?/).pop()!.replace(/\.$/, '');
@@ -598,8 +603,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   drawPhrase();
 
   // ---------- Splunk: scattered pages snap into order ----------
-  // The page grid hangs over the left end of the A's crossbar.
-  const Q = at(A_BAR_L, 8).add(new THREE.Vector3(0, 0, -0.5));
+  // The page grid hangs at the tip of the third branch, on the left.
+  const Q = at(T_SPLUNK, 8).add(new THREE.Vector3(0, 0, -0.5));
   const PAGES_Q = 64;
   const splunkPages = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.74, 0.96), pageMat, PAGES_Q);
   const scatter: { p: THREE.Vector3; r: THREE.Euler; delay: number }[] = [];
@@ -621,76 +626,108 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   splunkPages.frustumCulled = false;
   scene.add(splunkPages);
 
-  // ---------- Workshop: a crossroads, 200+ lights along the paths ----------
-  // A talk about positioning yourself to make good decisions: from one fork, three ways out
-  // across the floor, each splitting twice more, and the crowd's lights spread along the paths.
-  // They come on from the fork outward. (It replaced a lamp on a post over a crowd, Nov 29 2026.)
-  // The crossroads stand at the top of the Y's left arm.
-  const W = at(Y_ARM_L).add(new THREE.Vector3(0, 0, 1));
+  // ---------- Workshop: a compass, 200+ lights in rings around it ----------
+  // A talk about positioning yourself to make good decisions: a compass rose drawn in light on
+  // the floor, the crowd's lights in rings around it (they come on ring by ring, from the
+  // inside), and a needle at the pivot that swings, then settles pointing the way the thread
+  // goes next. (A lamp over a crowd came first, then a crossroads; Andrew chose the compass.)
+  // It stands at the top of the trunk.
+  const W = at(T_TOP).add(new THREE.Vector3(0, 0, 1));
   const CROWD = 216;
   const crowd = glow(CROWD);
-  /** How far each light is from the fork, 0 to 10 (it comes on in that order). */
+  /** Which ring each light is in, scaled 0 to 10 (inner rings come on first). */
   const crowdRow = new Float32Array(CROWD);
+  /** The compass's pivot, where the thread arrives. */
   const fork = new THREE.Vector3(W.x, 0.06, W.z - 1);
-  const paths: { a: THREE.Vector3; b: THREE.Vector3; d0: number }[] = [];
-  {
-    const branch = (from: THREE.Vector3, angle: number, len: number, depth: number, d0: number) => {
-      const to = new THREE.Vector3(from.x + Math.sin(angle) * len, 0.06, from.z - Math.cos(angle) * len);
-      paths.push({ a: from, b: to, d0 });
-      if (depth < 2) for (const side of [-1, 1]) branch(to, angle + side * (0.44 - depth * 0.12), len * 0.8, depth + 1, d0 + len);
+  const ROSE = 4.2;
+  const roseMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false });
+  const roseMesh = (() => {
+    const pieces: THREE.BufferGeometry[] = [];
+    const line = (a: THREE.Vector3, b: THREE.Vector3) => pieces.push(new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 4, 0.035, 5, false));
+    const ring = (r: number) => {
+      const pts = Array.from({ length: 72 }, (_, i) => new THREE.Vector3(fork.x + Math.cos((i / 72) * Math.PI * 2) * r, 0.06, fork.z + Math.sin((i / 72) * Math.PI * 2) * r));
+      pieces.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 120, 0.035, 5, true));
     };
-    for (const a of [-0.62, 0, 0.62]) branch(fork, a, 6, 0, 0);
-  }
-  const pathMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false });
-  const pathMesh = new THREE.Mesh(
-    mergeGeometries(paths.map((p) => new THREE.TubeGeometry(new THREE.LineCurve3(p.a, p.b), 6, 0.03, 5, false)))!,
-    pathMat,
-  );
+    ring(ROSE * 1.08);
+    ring(ROSE * 0.32);
+    // Eight points, the four quarters long and the four between short, each a kite outline.
+    for (let k = 0; k < 8; k++) {
+      const a = (k * Math.PI) / 4;
+      const len = k % 2 ? ROSE * 0.58 : ROSE;
+      const dir = new THREE.Vector3(Math.sin(a), 0, -Math.cos(a));
+      const perp = new THREE.Vector3(dir.z, 0, -dir.x);
+      const tip = fork.clone().addScaledVector(dir, len);
+      const l = fork.clone().addScaledVector(dir, len * 0.2).addScaledVector(perp, len * 0.13);
+      const r = fork.clone().addScaledVector(dir, len * 0.2).addScaledVector(perp, -len * 0.13);
+      line(fork, l);
+      line(l, tip);
+      line(tip, r);
+      line(r, fork);
+    }
+    return new THREE.Mesh(mergeGeometries(pieces)!, roseMat);
+  })();
+  // The needle: a flat diamond on the pivot, its north half in the teal, its south half paper.
+  const needleN = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
+  const needleS = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
+  const tri = (pts: number[]) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts), 3));
+    return g;
+  };
+  const NL = ROSE * 0.85;
+  const NW = ROSE * 0.11;
+  const needle = new THREE.Group();
+  needle.add(new THREE.Mesh(tri([0, 0, -NL, NW, 0, 0, -NW, 0, 0]), needleN), new THREE.Mesh(tri([0, 0, NL, -NW, 0, 0, NW, 0, 0]), needleS));
+  needle.position.set(fork.x, 0.14, fork.z);
   {
     const pos = crowd.geometry.getAttribute('position') as THREE.BufferAttribute;
     const size = crowd.geometry.getAttribute('aSize') as THREE.BufferAttribute;
     const r = rng(200);
-    const lens = paths.map((p) => p.a.distanceTo(p.b));
-    const total = lens.reduce((x, l) => x + l, 0);
-    const maxD = Math.max(...paths.map((p, i) => p.d0 + lens[i]));
+    // Five rings, with an opening toward the camera so the rose stays in view.
+    const rings = [1.5, 1.85, 2.2, 2.55, 2.9].map((k) => k * ROSE);
+    const span = (Math.PI * 2 * 300) / 360;
+    const total = rings.reduce((x, rr) => x + rr, 0);
     let placed = 0;
-    paths.forEach((p, i) => {
-      const n = i === paths.length - 1 ? CROWD - placed : Math.round((CROWD * lens[i]) / total);
-      const side = new THREE.Vector3(-(p.b.z - p.a.z), 0, p.b.x - p.a.x).normalize();
+    rings.forEach((rr, ri) => {
+      const n = ri === rings.length - 1 ? CROWD - placed : Math.round((CROWD * rr) / total);
       for (let k = 0; k < n && placed < CROWD; k++) {
-        const t = (k + 0.5) / n;
-        const off = (r() - 0.5) * 0.7;
-        pos.setXYZ(
-          placed,
-          p.a.x + (p.b.x - p.a.x) * t + side.x * off,
-          0.32 + (r() - 0.5) * 0.12,
-          p.a.z + (p.b.z - p.a.z) * t + side.z * off,
-        );
+        const a = Math.PI / 2 + (Math.PI * 2 - span) / 2 + ((k + 0.5) / n) * span + (r() - 0.5) * 0.02;
+        pos.setXYZ(placed, fork.x + Math.cos(a) * rr, 0.32 + (r() - 0.5) * 0.1, fork.z + Math.sin(a) * rr);
         size.setX(placed, 0.62 + r() * 0.2);
-        crowdRow[placed] = ((p.d0 + lens[i] * t) / maxD) * 10;
+        crowdRow[placed] = (ri / (rings.length - 1)) * 10;
         placed++;
       }
     });
   }
-  // A light at the fork, where the thread arrives.
+  // Settles pointing out along the twig the side projects travel.
+  const toTwig = at(T_TWIG).sub(at(T_TOP)).normalize();
+  const NEEDLE_TO = Math.atan2(-toTwig.x, -toTwig.z);
+  // A light at the pivot (kept off: the pencil arriving there is enough).
   const lamp = glow(1);
   (lamp.geometry.getAttribute('position') as THREE.BufferAttribute).setXYZ(0, fork.x, fork.y + 0.25, fork.z);
   (lamp.geometry.getAttribute('aSize') as THREE.BufferAttribute).setX(0, 2.2);
   // The floor fades in only as the camera heads for the workshop; seen from the essay or
   // Splunk it was a dark oval near the horizon.
   const floorMat = new THREE.MeshLambertMaterial({ transparent: true, opacity: 0 });
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(30, 48), floorMat);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(18, 48), floorMat);
   floor.rotation.x = -Math.PI / 2;
-  floor.position.set(W.x, W.y, W.z - 8);
+  floor.position.set(fork.x, W.y, fork.z);
   const crowdBase = Float32Array.from((crowd.geometry.getAttribute('position') as THREE.BufferAttribute).array as Float32Array);
   let crowdMoved = false;
-  scene.add(floor, pathMesh, crowd, lamp);
+  // The floor is see-through, and these lights write no depth, so left to the renderer's
+  // distance sort the floor could paint over them: it goes down first, then the rose, the
+  // needle and the lights.
+  floor.renderOrder = -1;
+  roseMesh.renderOrder = 1;
+  needle.renderOrder = 2;
+  crowd.renderOrder = 3;
+  scene.add(floor, roseMesh, needle, crowd, lamp);
 
   // ---------- More: pages drifting past ----------
-  // The side projects travel down the Y's left arm to its fork: to the right and forward, the
-  // way the cards slide. The right arm and the stem are written last, as the camera rises.
-  const MORE_DIR = at(Y_FORK).sub(at(Y_ARM_L)).normalize();
-  const MORE_IN = at(Y_ARM_L, 2.9).addScaledVector(MORE_DIR, 5);
+  // The side projects travel out the last branch, from the top to the right and a little
+  // forward, the way the cards slide.
+  const MORE_DIR = at(T_TWIG).sub(at(T_TOP)).normalize();
+  const MORE_IN = at(T_TOP, 2.9).addScaledVector(MORE_DIR, 6);
   const M = new THREE.Vector3(MORE_IN.x - 6, 4, MORE_IN.z - 2);
   const DRIFT = mobile ? 26 : 44;
   const driftPages = new THREE.InstancedMesh(pageGeo, pageMat, DRIFT);
@@ -874,24 +911,27 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       const n = pts.length ? Math.max(1, Math.ceil(from.distanceTo(to) / 2.5)) : 1;
       for (let i = 1; i <= n; i++) pts.push([from.clone().lerp(to, i / n), i === n ? tag : undefined]);
     };
-    pts.push([at(A_FOOT_L, 0.035), 'start']);
-    // Inside the room it runs straight back over the seats, in view (the room's left part sits
-    // behind the words), then turns up the A's left leg. From above the kink is too small to see.
+    pts.push([at(T_ROOT, 0.035), 'start']);
+    // Up the trunk: inside the room straight back over the seats, in view.
     strokeTo(new THREE.Vector3(0.6, 1.1, -2.5));
     strokeTo(new THREE.Vector3(0.6, 1.2, -5.5), 'dojo');
-    strokeTo(at(A_BAR_L, 1.5));
+    // Each branch: up the trunk to where it leaves, out to its tip (the set), straight back.
+    strokeTo(at(T_N1, 1.2));
     strokeTo(skillPos.clone(), 'sales');
+    strokeTo(at(T_N1, 0.6));
+    strokeTo(at(T_N2, 1));
     strokeTo(new THREE.Vector3(P.x, 0.06, P.z + 1.4), 'pine');
+    strokeTo(at(T_N2, 0.5));
+    strokeTo(at(T_N3, 1.2));
     strokeTo(new THREE.Vector3(Q.x, Q.y - 4.65, Q.z + 0.5), 'splunk');
-    strokeTo(at(A_BAR_R, 0.6));
+    strokeTo(at(T_N3, 0.6));
+    strokeTo(at(T_N4, 1.2));
     strokeTo(new THREE.Vector3(E.x, E.y - 0.95, E.z + 0.35), 'essay');
+    strokeTo(at(T_N4, 0.6));
+    // The top of the trunk (the compass), then out the last branch with the side projects.
     strokeTo(fork.clone(), 'workshop');
     strokeTo(MORE_IN.clone(), 'moreIn');
-    strokeTo(at(Y_FORK, 2.9), 'more');
-    // Written as the camera rises: up the right arm, back to the fork, down the stem.
-    strokeTo(at(Y_ARM_R, 2.4));
-    strokeTo(at(Y_FORK, 0.8));
-    strokeTo(at(Y_FOOT, 0.06), 'end');
+    strokeTo(at(T_TWIG, 2.9), 'more');
     // (narrow, cx, spanX and side are kept for the Dojo's camera; the route no longer needs them.)
     void narrow;
     void cx;
@@ -1107,13 +1147,13 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     const essayB = station(E, new THREE.Vector3(1.2, 0.1, narrow ? 13.5 : 9.8), 0.5);
     const splA = station(Q, new THREE.Vector3(0, -1.5, narrow ? 21 : 14.5), 0.52);
     const splB = station(Q, new THREE.Vector3(1.6, 0.5, narrow ? 19 : 13), 0.52);
-    const wsA = station(W.clone().add(new THREE.Vector3(0, 0, -6)), new THREE.Vector3(0, 11, narrow ? 26 : 20), 0.3);
-    const wsB = station(W.clone().add(new THREE.Vector3(0, 0, -9)), new THREE.Vector3(0, 7.5, narrow ? 17 : 12.5), 0.26);
+    const wsA = station(fork.clone(), new THREE.Vector3(0, 12, narrow ? 24 : 19), 0.3);
+    const wsB = station(fork.clone(), new THREE.Vector3(0, 9, narrow ? 15 : 11), 0.26);
     // From the workshop the camera goes straight on to the side projects, which start where it
     // stands, and runs down the Y's arm with the cards.
     const moreA = { pos: new THREE.Vector3(M.x + 6, M.y + 1, M.z + 10), look: new THREE.Vector3(M.x + 6, M.y, M.z - 14) };
-    // Down the Y's left arm, as far as the fork.
-    const armLen = at(Y_FORK).distanceTo(new THREE.Vector3(MORE_IN.x, 0, MORE_IN.z));
+    // Out the branch, as far as its tip.
+    const armLen = at(T_TWIG).distanceTo(new THREE.Vector3(MORE_IN.x, 0, MORE_IN.z));
     const moreB = { pos: moreA.pos.clone().addScaledVector(MORE_DIR, armLen), look: moreA.look.clone().addScaledVector(MORE_DIR, armLen) };
 
     // One continuous camera path. Each act has two stations: the camera arrives at the first
@@ -1185,15 +1225,14 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     let last: Station = moreB;
     ovFrom = ovTo = Infinity;
     if (layout.overview && layout.more) {
-      // Turned a quarter round so the line of writing reads left to right, and steep, so the
-      // letters are barely foreshortened.
-      const ovA = overviewStation(-Math.PI / 2, 1.12);
-      const ovB = overviewStation(-Math.PI / 2 + 0.06, 1.05);
+      // Looking down the way the tree grows, so it stands upright on screen, and steep, so it
+      // is barely foreshortened.
+      const ovA = overviewStation(0, 1.12);
+      const ovB = overviewStation(0.06, 1.05);
       ovFrom = layout.more.top + layout.more.trip;
       ovTo = Math.max(ovFrom + vh, layout.overview.top + vh * 0.55);
       starFrom = ovFrom + (ovTo - ovFrom) * 0.35;
       starLen = Math.max(vh * 0.8, ovTo + vh * 0.5 - starFrom);
-      // The last strokes of the Y are written as the camera climbs.
       hk.push({ y: starFrom, u: tagged.more }, { y: starFrom + starLen, u: 1 });
       // From high above, the arrow carries on and draws the way back, closing the knot.
       k.push({ y: ovTo, st: ovA });
@@ -1644,15 +1683,19 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     const [wsAway, wsGrow] = flockAt('workshop', y);
     const dWs = camera.position.distanceTo(W);
     const nearWs = dWs < Math.max(80, fogFar) || ov > 0;
-    crowd.visible = pathMesh.visible = nearWs;
+    crowd.visible = roseMesh.visible = needle.visible = nearWs;
     // No light at the fork: the cursor arriving there is enough.
     lamp.visible = false;
-    // The floor and the paths come up together while the camera heads for the workshop.
+    // The floor and the rose come up together while the camera heads for the workshop.
     const wsIn = smooth(clamp((approachOf('workshop', y) - 0.05) / 0.8));
     floorMat.opacity = wsIn;
     floor.visible = nearWs && floorMat.opacity > 0.001;
     const wsLight = Math.max(Math.min(nearFade(dWs, 80), wsIn), ov);
-    pathMat.opacity = 0.42 * wsLight;
+    roseMat.opacity = 0.5 * wsLight;
+    needleN.opacity = needleS.opacity = 0.95 * wsLight;
+    // The needle swings, then settles pointing out along the next twig as the act is read.
+    const settle = easeOut(clamp(wsP * 1.4));
+    needle.rotation.y = NEEDLE_TO + (1 - settle) * (2.2 + Math.sin(time * 1.7) * 0.5);
     if (nearWs) {
       const al = crowd.geometry.getAttribute('aAlpha') as THREE.BufferAttribute;
       for (let i = 0; i < CROWD; i++) {
@@ -1922,7 +1965,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     }
     gridCols.needsUpdate = true;
     floorMat.color.set(w.floor);
-    pathMat.color.set(w.ghost);
+    roseMat.color.set(w.ghost);
+    needleN.color.set(w.lit);
+    needleS.color.set(w.page);
     (wordMat.uniforms.uPaper.value as THREE.Color).set(w.page);
     (wordMat.uniforms.uInk.value as THREE.Color).set(w.pageInk);
     dirty = true;
