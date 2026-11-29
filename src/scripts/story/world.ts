@@ -105,8 +105,9 @@ function glowMaterial(color: string, scale: number) {
         float d = length(gl_PointCoord - 0.5);
         float a = smoothstep(0.5, 0.0, d);
         a = a * a;
-        // By night a light brightens to white at its heart; by day it is painted in its own color.
-        gl_FragColor = vec4(mix(uColor * (0.75 + a), uColor, uDay), a * vAlpha);
+        // By night a light brightens a little at its heart, staying its own color rather than
+        // turning white (Andrew: the teal had too much white in it); by day it is painted flat.
+        gl_FragColor = vec4(mix(uColor * (0.85 + 0.4 * a), uColor, uDay), a * vAlpha);
         #include <colorspace_fragment>
       }`,
     transparent: true,
