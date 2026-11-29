@@ -310,6 +310,27 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   const back = new THREE.Mesh(sheetGeo, backMat);
   sheet.add(back);
 
+  // ---------- The route spells "AY" ----------
+  // The sets stand on the strokes of the letters A and Y, so the thread that runs through them
+  // in scroll order writes the initials, and the overview at the end reveals it (Andrew's idea,
+  // Nov 29 2026). Letter units: x along the line of writing, y up the letter, 1 tall. In the
+  // world the line of writing runs away from the camera (-z), so most of each trip is forward,
+  // and "up the letter" runs to the left (-x); the overview camera is turned to read it.
+  //   A: foot (0,0), peak (0.32,1), foot (0.64,0); crossbar at a third of the way up.
+  //   Y: arms (0.9,1) and (1.54,1) meet at (1.22,0.5); stem down to (1.22,0).
+  const LS = 55;
+  const LW = (lx: number, ly: number, y = 0) => new THREE.Vector3(-ly * LS, y, -lx * LS);
+  const A_FOOT_L = [0, 0];
+  const A_PEAK = [0.32, 1];
+  const A_FOOT_R = [0.64, 0];
+  const A_BAR_L = [0.107, 0.333];
+  const A_BAR_R = [0.533, 0.333];
+  const Y_ARM_L = [0.9, 1];
+  const Y_ARM_R = [1.54, 1];
+  const Y_FORK = [1.22, 0.5];
+  const Y_FOOT = [1.22, 0];
+  const at = (p: number[], y = 0) => LW(p[0], p[1], y);
+
   // ---------- Dojo: 103 seats, about 70 lit ----------
   const SEATS = 103;
   const LIT = 70;
@@ -341,7 +362,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   for (let i = 0; i < SEATS; i++) seats.setColorAt(i, dim);
 
   // ---------- Salesforce: pages stream into one skill ----------
-  const S = new THREE.Vector3(44, 2.2, -26);
+  // The skill sits on the peak of the A.
+  const S = at(A_PEAK, 2.2).add(new THREE.Vector3(-2.8, 0, 0));
   const PAGES_S = 14;
   const pageGeo = new THREE.PlaneGeometry(1, 1.32);
   const pageMat = new THREE.MeshLambertMaterial({ color: '#ffffff', side: THREE.DoubleSide });
@@ -384,7 +406,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   scene.add(salesPages, skill, sparks, skillHalo);
 
   // ---------- Pinecone: the bars ----------
-  const P = new THREE.Vector3(44, 0, -56);
+  // The bars stand at the right end of the A's crossbar.
+  const P = at(A_BAR_R).add(new THREE.Vector3(0, 0, -1.4));
   const small = [11, 89, 18, 4];
   const large = [84, 100, 84, 51];
   const BAR_H = 0.055;
@@ -425,7 +448,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   // The words are the end of the essay's title as the page prints it ("the limits of
   // language"), cut into slips at each space and a few times inside each word. The slips
   // carry a mask of the words, colored in the shader, so a theme change is two uniforms.
-  const E = new THREE.Vector3(31, 4, -63);
+  // The words float over the A's right foot.
+  const E = at(A_FOOT_R, 4).add(new THREE.Vector3(0, 0, -0.35));
   const FRAGS = 24;
   const essayTitle = document.getElementById('essay-h')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   const phrase = essayTitle.split(/,\s*(?:and\s+)?/).pop()!.replace(/\.$/, '');
@@ -574,7 +598,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   drawPhrase();
 
   // ---------- Splunk: scattered pages snap into order ----------
-  const Q = new THREE.Vector3(20, 16, -74);
+  // The page grid hangs over the left end of the A's crossbar.
+  const Q = at(A_BAR_L, 8).add(new THREE.Vector3(0, 0, -0.5));
   const PAGES_Q = 64;
   const splunkPages = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.74, 0.96), pageMat, PAGES_Q);
   const scatter: { p: THREE.Vector3; r: THREE.Euler; delay: number }[] = [];
@@ -600,7 +625,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   // A talk about positioning yourself to make good decisions: from one fork, three ways out
   // across the floor, each splitting twice more, and the crowd's lights spread along the paths.
   // They come on from the fork outward. (It replaced a lamp on a post over a crowd, Nov 29 2026.)
-  const W = new THREE.Vector3(0, 0, -112);
+  // The crossroads stand at the top of the Y's left arm.
+  const W = at(Y_ARM_L).add(new THREE.Vector3(0, 0, 1));
   const CROWD = 216;
   const crowd = glow(CROWD);
   /** How far each light is from the fork, 0 to 10 (it comes on in that order). */
@@ -661,7 +687,11 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   scene.add(floor, pathMesh, crowd, lamp);
 
   // ---------- More: pages drifting past ----------
-  const M = new THREE.Vector3(0, 4, -160);
+  // The side projects travel down the Y's left arm to its fork: to the right and forward, the
+  // way the cards slide. The right arm and the stem are written last, as the camera rises.
+  const MORE_DIR = at(Y_FORK).sub(at(Y_ARM_L)).normalize();
+  const MORE_IN = at(Y_ARM_L, 2.9).addScaledVector(MORE_DIR, 5);
+  const M = new THREE.Vector3(MORE_IN.x - 6, 4, MORE_IN.z - 2);
   const DRIFT = mobile ? 26 : 44;
   const driftPages = new THREE.InstancedMesh(pageGeo, pageMat, DRIFT);
   const drift: { p: THREE.Vector3; r: THREE.Euler; spin: number }[] = [];
@@ -823,20 +853,11 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   let starFrom = Infinity;
   let starLen = 1;
   const fogBase = fog.density;
-  /**
-   * "AY" in one stroke, in letter units (x right, y up; each letter 0.75 wide and 1 tall). The
-   * way back writes it into the knot, standing square to the overview camera.
-   */
-  const AY: [number, number][] = [
-    [0, 0], [0.375, 1], [0.6, 0.4], [0.15, 0.4], [0.6, 0.4], [0.75, 0],
-    [1.0, 1], [1.375, 0.5], [1.75, 1], [1.375, 0.5], [1.375, 0],
-  ];
 
   /**
-   * Lays the thread through the sets. Some points depend on the paper's size, so it runs with
-   * setLayout. With `view` (the overview camera), the way back also writes the initials.
+   * Lays the thread through the sets, along the strokes of "AY". It runs with setLayout.
    */
-  function buildThread(narrow: boolean, view?: Station) {
+  function buildThread(narrow: boolean) {
     const V = (x: number, yy: number, z: number) => new THREE.Vector3(x, yy, z);
     const cx = narrow ? 0 : sheetW * 0.1;
     const spanX = sheetW * (narrow ? 0.74 : 0.6);
@@ -844,106 +865,38 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     // far edge: it passes over them without cutting through them. On a wide screen the camera
     // frames the room's left part (the right runs off the edge), so the arc keeps to that part.
     const side = narrow ? 0 : -0.22;
-    const pts: [THREE.Vector3, string?][] = [
-      [V(cx + spanX * (side - 0.28), 0.035, -sheetH * 0.07), 'start'],
-      [V(cx + spanX * (side + 0.05), 0.035, -sheetH * 0.075)],
-      [V(cx + spanX * (side + 0.1), 0.85, -sheetH * 0.32)],
-      [V(cx + spanX * (side + 0.12), 1.2, -sheetH * 0.64)],
-      [V(cx + spanX * (side + 0.14), 0.55, -sheetH * 0.96), 'dojo'],
-      [V(cx + spanX * 0.3 + 2.6, 1.2, -sheetH - 4)],
-      [V(30, 2.4, -20)],
-      [V(skillPos.x - 1.8, skillPos.y, skillPos.z + 0.5)],
-      [skillPos.clone(), 'sales'],
-      [V(skillPos.x + 2.4, 1.6, skillPos.z - 3)],
-      [V(48.6, 0.06, -50)],
-      [V(46.8, 0.06, -54.6)],
-      [V(P.x, 0.06, -54.6), 'pine'],
-      [V(40.6, 0.06, -54.6)],
-      [V(35, 3.5, -62)],
-      [V(Q.x + 5.6, Q.y - 5.1, Q.z + 0.6)],
-      [V(Q.x, Q.y - 4.65, Q.z + 0.5), 'splunk'],
-      [V(Q.x - 4.3, Q.y - 4.65, Q.z + 0.5)],
-      [V(23, 7, -63.5)],
-      [V(E.x - 3.4, E.y - 0.95, E.z + 0.35)],
-      [V(E.x, E.y - 0.95, E.z + 0.35), 'essay'],
-      [V(E.x + 3.4, E.y - 0.95, E.z + 0.35)],
-      [V(26, 2.5, -86)],
-      [V(W.x + 2.5, 0.06, W.z + 8)],
-      [V(W.x, 0.06, W.z + 3)],
-      [fork.clone(), 'workshop'],
-      [V(W.x, 0.07, W.z - 6)],
-      [V(W.x + 1.6, 0.07, W.z - 10.5)],
-      [V(W.x + 4, 3, W.z - 20)],
-      [V(M.x + 6, M.y - 1.1, M.z + 2), 'moreIn'],
-      [V(M.x + 26, M.y - 1.1, M.z + 2)],
-      [V(M.x + 46, M.y - 1.1, M.z + 2), 'more'],
-    ];
-    // The way back: drawn only from high above, at the end. It runs from the last set back
-    // through every stop to the start, bowing out on the other side of the way there, so each
-    // pair of stops is joined by a loop, and passing each stop over and under the first strand
-    // in turn. From above the whole path closes into one woven chain (Andrew chose the woven
-    // knot, Nov 29 2026).
-    {
-      const out = new THREE.CatmullRomCurve3(pts.map((p) => p[0]), false, 'centripetal');
-      const N0 = 2000;
-      const lens = out.getLengths(N0);
-      const tot = lens[N0];
-      const idxU = (i: number) => lens[Math.round((i / (pts.length - 1)) * N0)] / tot;
-      const stops = NODE_NAMES.map((name) => pts.findIndex((p) => p[1] === name));
-      const back: [THREE.Vector3, string?][] = [];
-      // Every loop the same width and the same smooth arc (a half sine across the chord), so
-      // the chain reads as one even pattern rather than loops of whatever size the way there
-      // happened to leave.
-      const R = 4.2;
-      // The initials go on the longest stretch, read square to the overview camera: its right,
-      // and its forward laid flat on the ground as "up".
-      const flatLen = (k: number) => Math.hypot(pts[stops[k - 1]][0].x - pts[stops[k]][0].x, pts[stops[k - 1]][0].z - pts[stops[k]][0].z);
-      let writeAt = -1;
-      if (view) for (let k = stops.length - 1; k > 0; k--) if (writeAt < 0 || flatLen(k) > flatLen(writeAt)) writeAt = k;
-      for (let k = stops.length - 1; k > 0; k--) {
-        const a = pts[stops[k]][0];
-        const b = pts[stops[k - 1]][0];
-        const chord = b.clone().sub(a);
-        const midU = (idxU(stops[k]) + idxU(stops[k - 1])) / 2;
-        const f = out.getPointAt(midU);
-        const mid = a.clone().add(b).multiplyScalar(0.5);
-        const bow = f.clone().sub(mid);
-        bow.y = 0;
-        const side = new THREE.Vector3(-chord.z, 0, chord.x).normalize();
-        // Bow out on the other side from the way there.
-        const sign = bow.dot(side) > 0 ? -1 : 1;
-        const loop = (t: number) => {
-          const p = a.clone().lerp(b, t).addScaledVector(side, sign * R * Math.sin(Math.PI * t));
-          p.y = lerp(a.y, b.y, t) + 0.8;
-          return p;
-        };
-        if (k === writeAt && view) {
-          // Out along the loop, then "AY" in one stroke at its widest point, then back to it.
-          // Standing square to the overview camera, so the letters read unsquashed from above.
-          const fwd = view.look.clone().sub(view.pos).normalize();
-          const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
-          const up = new THREE.Vector3().crossVectors(right, fwd).normalize();
-          const H = Math.min(22, flatLen(k) * 0.5);
-          const c = loop(0.5).addScaledVector(side, sign * H * 0.6).addScaledVector(up, H * 0.15);
-          const at = (x: number, yy: number) => c.clone().addScaledVector(right, (x - 0.875) * H).addScaledVector(up, (yy - 0.5) * H);
-          back.push([loop(0.15)]);
-          for (let g = 0; g < AY.length - 1; g++) {
-            const [x0, y0] = AY[g];
-            const [x1, y1] = AY[g + 1];
-            const n = Math.max(2, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.08));
-            for (let i = g === 0 ? 0 : 1; i <= n; i++) back.push([at(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n)]);
-          }
-          back.push([loop(0.85)]);
-        } else {
-          for (const t of [0.2, 0.4, 0.6, 0.8]) back.push([loop(t)]);
-        }
-        // At the stop: over the first strand, then under it at the next, and so on, at the
-        // same two heights every time.
-        const over = (stops.length - k) % 2 === 1;
-        back.push([b.clone().add(new THREE.Vector3(0, over ? 1.4 : 0.1, 0))]);
-      }
-      pts.push(...back);
-    }
+    // The strokes of "AY", closely sampled so they stay straight with crisp corners, through
+    // each set's light in scroll order. Where a stroke is retraced (the crossbar, the stem) the
+    // second pass rides at a different height, so the two strands do not merge.
+    const pts: [THREE.Vector3, string?][] = [];
+    const strokeTo = (to: THREE.Vector3, tag?: string) => {
+      const from = pts.length ? pts[pts.length - 1][0] : to;
+      const n = pts.length ? Math.max(1, Math.ceil(from.distanceTo(to) / 2.5)) : 1;
+      for (let i = 1; i <= n; i++) pts.push([from.clone().lerp(to, i / n), i === n ? tag : undefined]);
+    };
+    pts.push([at(A_FOOT_L, 0.035), 'start']);
+    // Inside the room it runs straight back over the seats, in view (the room's left part sits
+    // behind the words), then turns up the A's left leg. From above the kink is too small to see.
+    strokeTo(new THREE.Vector3(0.6, 1.1, -2.5));
+    strokeTo(new THREE.Vector3(0.6, 1.2, -5.5), 'dojo');
+    strokeTo(at(A_BAR_L, 1.5));
+    strokeTo(skillPos.clone(), 'sales');
+    strokeTo(new THREE.Vector3(P.x, 0.06, P.z + 1.4), 'pine');
+    strokeTo(new THREE.Vector3(Q.x, Q.y - 4.65, Q.z + 0.5), 'splunk');
+    strokeTo(at(A_BAR_R, 0.6));
+    strokeTo(new THREE.Vector3(E.x, E.y - 0.95, E.z + 0.35), 'essay');
+    strokeTo(fork.clone(), 'workshop');
+    strokeTo(MORE_IN.clone(), 'moreIn');
+    strokeTo(at(Y_FORK, 2.9), 'more');
+    // Written as the camera rises: up the right arm, back to the fork, down the stem.
+    strokeTo(at(Y_ARM_R, 2.4));
+    strokeTo(at(Y_FORK, 0.8));
+    strokeTo(at(Y_FOOT, 0.06), 'end');
+    // (narrow, cx, spanX and side are kept for the Dojo's camera; the route no longer needs them.)
+    void narrow;
+    void cx;
+    void spanX;
+    void side;
     const curve = new THREE.CatmullRomCurve3(
       pts.map((p) => p[0]),
       false,
@@ -1136,10 +1089,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     drawPhrase();
 
     const narrow = camera.aspect < 1;
-    // Twice: the overview camera is fitted to the thread, and the initials are laid out square
-    // to that camera, so the first pass finds the camera and the second writes them in.
-    buildThread(narrow);
-    const tagged = buildThread(narrow, overviewStation(-0.18, 0.86));
+    const tagged = buildThread(narrow);
     const sheetView: Station = { pos: new THREE.Vector3(0, sheetH / 2, D), look: new THREE.Vector3(0, sheetH / 2, 0) };
     const roomC = new THREE.Vector3(0, 0, -sheetH * 0.5);
     const dojoA = station(roomC, new THREE.Vector3(sheetW * 0.06, sheetH * (narrow ? 1.25 : 0.72), sheetH * (narrow ? 1.0 : 0.82)), 0.5);
@@ -1159,12 +1109,12 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     const splB = station(Q, new THREE.Vector3(1.6, 0.5, narrow ? 19 : 13), 0.52);
     const wsA = station(W.clone().add(new THREE.Vector3(0, 0, -6)), new THREE.Vector3(0, 11, narrow ? 26 : 20), 0.3);
     const wsB = station(W.clone().add(new THREE.Vector3(0, 0, -9)), new THREE.Vector3(0, 7.5, narrow ? 17 : 12.5), 0.26);
-    // Leaving the workshop the camera cranes up over the far ends of the paths (wsUp), already
-    // drifting right, then runs on to the right past the drifting pages: one heading the
-    // whole way, never a stop and a turn.
-    const wsUp = { pos: new THREE.Vector3(W.x + 2, W.y + 7.5, W.z - 5), look: new THREE.Vector3(W.x + 4, W.y + 5, W.z - 28) };
+    // From the workshop the camera goes straight on to the side projects, which start where it
+    // stands, and runs down the Y's arm with the cards.
     const moreA = { pos: new THREE.Vector3(M.x + 6, M.y + 1, M.z + 10), look: new THREE.Vector3(M.x + 6, M.y, M.z - 14) };
-    const moreB = { pos: new THREE.Vector3(M.x + 46, M.y + 1, M.z + 10), look: new THREE.Vector3(M.x + 46, M.y, M.z - 14) };
+    // Down the Y's left arm, as far as the fork.
+    const armLen = at(Y_FORK).distanceTo(new THREE.Vector3(MORE_IN.x, 0, MORE_IN.z));
+    const moreB = { pos: moreA.pos.clone().addScaledVector(MORE_DIR, armLen), look: moreA.look.clone().addScaledVector(MORE_DIR, armLen) };
 
     // One continuous camera path. Each act has two stations: the camera arrives at the first
     // a quarter screen after the act's title has pinned, drifts to the second while the body
@@ -1220,7 +1170,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       // later, already moving sideways, so the trip from the workshop spans well over a screen.
       const at = layout.more.top + vh * 0.35;
       approach.more = [prev, at];
-      k.push({ y: prev + (at - prev) * 0.4, st: wsUp });
+      // (No crane over the workshop any more: the side projects start where it stands, at the
+      // top of the Y's left arm, so the camera goes straight on and the pencil stays in view.)
       k.push({ y: Math.max(prev + 1, at), st: moreA });
       k.push({ y: Math.max(prev + 2, layout.more.top + layout.more.trip), st: moreB });
       hk.push({ y: Math.max(prev + 1, at), u: tagged.moreIn });
@@ -1234,14 +1185,17 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     let last: Station = moreB;
     ovFrom = ovTo = Infinity;
     if (layout.overview && layout.more) {
-      const ovA = overviewStation(-0.18, 0.86);
-      const ovB = overviewStation(0.16, 0.8);
+      // Turned a quarter round so the line of writing reads left to right, and steep, so the
+      // letters are barely foreshortened.
+      const ovA = overviewStation(-Math.PI / 2, 1.12);
+      const ovB = overviewStation(-Math.PI / 2 + 0.06, 1.05);
       ovFrom = layout.more.top + layout.more.trip;
       ovTo = Math.max(ovFrom + vh, layout.overview.top + vh * 0.55);
-      starFrom = ovTo - vh * 0.1;
-      starLen = vh * 1.1;
-      // From high above, the arrow carries on and draws the way back, closing the knot.
+      starFrom = ovFrom + (ovTo - ovFrom) * 0.35;
+      starLen = Math.max(vh * 0.8, ovTo + vh * 0.5 - starFrom);
+      // The last strokes of the Y are written as the camera climbs.
       hk.push({ y: starFrom, u: tagged.more }, { y: starFrom + starLen, u: 1 });
+      // From high above, the arrow carries on and draws the way back, closing the knot.
       k.push({ y: ovTo, st: ovA });
       last = ovB;
     }
