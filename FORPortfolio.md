@@ -43,6 +43,14 @@ When you reach the end of the opening, `main.ts` takes a picture of what's on sc
 
 At the end it runs backwards. A sheet with the same dotted path and dot flies in from the distance and fills the screen. Once it covers everything, the page lays down an identical flat copy, and "Where I come from" scrolls up on plain paper.
 
+### The thread: what makes it one trip
+
+The scenes used to be separate sets the camera flew between, and the page didn't feel continuous. (An orange dot and dotted line on the opening were an early try at fixing that. They led nowhere, so they're gone.) "The Last Boring Slide", the reference video, flows because one object, the slide and its red line, persists and turns into everything, and because at the end it zooms out to show the whole path.
+
+So one teal thread (`world.ts`, "The thread") now runs through every set: down the Dojo aisle, into the Salesforce skill cube, along the front of the Pinecone bars, under the Splunk grid, under the essay's words, through the workshop crowd and up the lamp post, then out along the side projects. Its head grows with the scroll, reaching each set a little before the camera does, so the camera seems to follow it. A small light marks each set it has passed.
+
+After the side projects the camera climbs until the whole thread is in view (`overviewStation()` finds the closest spot that fits all of it), the fog thins so every set shows, and "The whole timeline" list is read over that view. Pointing at a stop in the list lights its set below. Then the paper flies back in, and the page ends flat.
+
 ### Finding your way: the rail and the whole timeline
 
 For a while there were two layouts: this story, and the same story laid sideways as a horizontal timeline. Andrew liked both, so they became one page (Nov 29 2026). The sideways version is in `_archive/2026-11-timeline/`, and `/timeline` and `/story` now redirect home.

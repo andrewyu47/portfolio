@@ -46,6 +46,8 @@ export type Layout = {
   breakH: number;
   acts: ActLayout[];
   more?: { top: number; trip: number; bottom: number };
+  /** The whole timeline's section: the camera climbs over the whole thread while it is read. */
+  overview?: { top: number; bottom: number };
   returnTop: number;
   returnH: number;
   /** Draws the opening, as it looked at the start of the break, onto the paper sheet (CSS px, scaled by k). */
@@ -668,6 +670,166 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   returnSheet.visible = false;
   camera.add(returnSheet);
 
+  // ---------- The thread: one teal line through every set ----------
+  // It starts on the landed paper and runs down the Dojo aisle, into the skill, along the
+  // front of the Pinecone bars, under the Splunk grid, under the essay's words, through the
+  // workshop crowd and up the lamp post, then out along the side projects. Its head grows
+  // with the scroll, a little ahead of the camera, so the camera seems to follow it from set
+  // to set. At the end the camera climbs and the whole thread shows at once, every set a
+  // light on it: the timeline, from above (overview).
+  const THREAD_SEG = mobile ? 900 : 1600;
+  const THREAD_RAD = 6;
+  const threadMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+  const threadMesh = new THREE.Mesh(new THREE.BufferGeometry(), threadMat);
+  threadMesh.frustumCulled = false;
+  threadMesh.visible = false;
+  let threadCurve: THREE.CatmullRomCurve3 | null = null;
+  const BEADS = mobile ? 260 : 420;
+  const beads = glow(BEADS);
+  const beadU = new Float32Array(BEADS);
+  const head = glow(1);
+  /** The sets the thread passes, in the order it reaches them. */
+  const NODE_NAMES = ['start', 'dojo', 'sales', 'pine', 'splunk', 'essay', 'workshop', 'more'] as const;
+  const nodes = glow(NODE_NAMES.length);
+  const nodeU = new Float32Array(NODE_NAMES.length);
+  const nodeFocus = new Float32Array(NODE_NAMES.length);
+  let focusNode = -1;
+  /** Scroll offset to how far along the thread its head is (0 to 1), eased between keys. */
+  let headKeys: { y: number; u: number }[] = [];
+  const headPos = new THREE.Vector3();
+  scene.add(threadMesh, beads, nodes, head);
+  const fogBase = fog.density;
+
+  /** Lays the thread through the sets. Some points depend on the paper's size, so it runs with setLayout. */
+  function buildThread(narrow: boolean) {
+    const V = (x: number, yy: number, z: number) => new THREE.Vector3(x, yy, z);
+    const cx = narrow ? 0 : sheetW * 0.1;
+    const spanX = sheetW * (narrow ? 0.74 : 0.6);
+    // Down an aisle between two seat columns a little right of the middle, front to back.
+    const dx = spanX / seatCols;
+    const xr = cx + (seatCols % 2 ? dx * 1.5 : dx);
+    const pts: [THREE.Vector3, string?][] = [
+      [V(xr, 0.035, -0.12), 'start'],
+      [V(xr, 0.035, -sheetH * 0.5)],
+      [V(xr, 0.035, -sheetH * 0.97), 'dojo'],
+      [V(xr + 2.4, 1, -sheetH - 4)],
+      [V(30, 2.4, -20)],
+      [V(skillPos.x - 1.8, skillPos.y, skillPos.z + 0.5)],
+      [skillPos.clone(), 'sales'],
+      [V(skillPos.x + 2.4, 1.6, skillPos.z - 3)],
+      [V(48.6, 0.06, -50)],
+      [V(46.8, 0.06, -54.6)],
+      [V(P.x, 0.06, -54.6), 'pine'],
+      [V(40.6, 0.06, -54.6)],
+      [V(35, 3.5, -62)],
+      [V(Q.x + 5.6, Q.y - 5.1, Q.z + 0.6)],
+      [V(Q.x, Q.y - 4.65, Q.z + 0.5), 'splunk'],
+      [V(Q.x - 4.3, Q.y - 4.65, Q.z + 0.5)],
+      [V(23, 7, -63.5)],
+      [V(E.x - 3.4, E.y - 0.95, E.z + 0.35)],
+      [V(E.x, E.y - 0.95, E.z + 0.35), 'essay'],
+      [V(E.x + 3.4, E.y - 0.95, E.z + 0.35)],
+      [V(26, 2.5, -86)],
+      [V(W.x + 2.5, 0.06, W.z + 7)],
+      [V(W.x, 0.06, W.z - 3)],
+      [V(lampAt.x, 0.06, lampAt.z + 0.6)],
+      [V(lampAt.x, lampAt.y - 0.32, lampAt.z + 0.12), 'workshop'],
+      [V(lampAt.x + 1.2, lampAt.y + 3, lampAt.z - 7)],
+      [V(M.x + 6, M.y - 2.4, M.z + 3), 'moreIn'],
+      [V(M.x + 26, M.y - 2.4, M.z + 3)],
+      [V(M.x + 46, M.y - 2.4, M.z + 3), 'more'],
+    ];
+    const curve = new THREE.CatmullRomCurve3(
+      pts.map((p) => p[0]),
+      false,
+      'centripetal',
+    );
+    threadCurve = curve;
+    threadMesh.geometry.dispose();
+    threadMesh.geometry = new THREE.TubeGeometry(curve, THREAD_SEG, mobile ? 0.05 : 0.04, THREAD_RAD, false);
+    // Where each tagged point falls along the thread's length (0 to 1).
+    const N = 4000;
+    const lengths = curve.getLengths(N);
+    const total = lengths[N];
+    const uOf = (i: number) => lengths[Math.round((i / (pts.length - 1)) * N)] / total;
+    const tagged: Record<string, number> = {};
+    pts.forEach((p, i) => p[1] && (tagged[p[1]] = uOf(i)));
+    const np = nodes.geometry.getAttribute('position') as THREE.BufferAttribute;
+    NODE_NAMES.forEach((name, i) => {
+      nodeU[i] = tagged[name];
+      const at = pts.find((p) => p[1] === name)![0];
+      np.setXYZ(i, at.x, at.y, at.z);
+    });
+    np.needsUpdate = true;
+    const bp = beads.geometry.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < BEADS; i++) {
+      beadU[i] = i / (BEADS - 1);
+      const p = curve.getPointAt(beadU[i]);
+      bp.setXYZ(i, p.x, p.y, p.z);
+    }
+    bp.needsUpdate = true;
+    return tagged;
+  }
+
+  /** How far along the thread its head is at this scroll offset. */
+  function headAt(y: number) {
+    const k = headKeys;
+    if (!k.length || y <= k[0].y) return 0;
+    for (let i = 1; i < k.length; i++) {
+      if (y <= k[i].y) return lerp(k[i - 1].u, k[i].u, smooth(clamp((y - k[i - 1].y) / Math.max(1, k[i].y - k[i - 1].y))));
+    }
+    return k[k.length - 1].u;
+  }
+
+  /** The overview: from the end of the side projects the camera climbs until the whole thread is in view (0 to 1). */
+  let ovFrom = Infinity;
+  let ovTo = Infinity;
+  const overviewAt = (y: number) => smooth(clamp((y - ovFrom) / Math.max(1, ovTo - ovFrom)));
+
+  /** Lights one set's node on the thread (the whole timeline's list does this on hover), or none. */
+  function focus(name: string | null) {
+    focusNode = name ? NODE_NAMES.indexOf(name as (typeof NODE_NAMES)[number]) : -1;
+    dirty = true;
+  }
+
+  /**
+   * A camera station that shows the whole thread from high above: looking down at about 50
+   * degrees, turned `turn` radians about the vertical, as close as it can be with every point
+   * of the thread inside the frame (right of the reading column on a wide screen).
+   */
+  function overviewStation(turn: number, pitch: number): Station {
+    const box = new THREE.Box3();
+    const samples: THREE.Vector3[] = [];
+    for (let i = 0; i <= 120; i++) samples.push(threadCurve!.getPointAt(i / 120));
+    samples.forEach((p) => box.expandByPoint(p));
+    const center = box.getCenter(new THREE.Vector3());
+    const dir = new THREE.Vector3(Math.sin(turn) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(turn) * Math.cos(pitch)).normalize();
+    const narrow = camera.aspect < 1;
+    const probe = camera.clone();
+    const right = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize();
+    const xMin = narrow ? -0.9 : -0.22;
+    const xMax = 0.94;
+    const yMin = narrow ? -0.88 : -0.8;
+    const yMax = narrow ? 0.5 : 0.8;
+    let best: Station | null = null;
+    for (let dist = 40; dist < 600; dist *= 1.04) {
+      const half = Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * dist * camera.aspect;
+      const look = center.clone().addScaledVector(right, -half * ((xMin + xMax) / 2));
+      look.y -= Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * dist * ((yMin + yMax) / 2) * 0.9;
+      const pos = look.clone().addScaledVector(dir, -dist);
+      probe.position.copy(pos);
+      probe.lookAt(look);
+      probe.updateMatrixWorld();
+      const fits = samples.every((p) => {
+        const s = p.clone().project(probe);
+        return s.z < 1 && s.x > xMin && s.x < xMax && s.y > yMin && s.y < yMax;
+      });
+      best = { pos, look };
+      if (fits) break;
+    }
+    return best!;
+  }
+
   // ---------- Layout ----------
   let sheetW = 1;
   let sheetH = 1;
@@ -740,6 +902,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     drawPhrase();
 
     const narrow = camera.aspect < 1;
+    const tagged = buildThread(narrow);
     const sheetView: Station = { pos: new THREE.Vector3(0, sheetH / 2, D), look: new THREE.Vector3(0, sheetH / 2, 0) };
     const roomC = new THREE.Vector3(0, 0, -sheetH * 0.5);
     const dojoA = station(roomC, new THREE.Vector3(sheetW * 0.06, sheetH * (narrow ? 1.25 : 0.72), sheetH * (narrow ? 1.0 : 0.82)), 0.5);
@@ -787,6 +950,11 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     approach = {};
     flock = {};
     let prev = foldEnd;
+    // The thread's head: it appears as the paper lands, runs down the Dojo aisle while the
+    // seats light, then reaches each set a little before the camera does and waits there
+    // while the act is read.
+    const hk: { y: number; u: number }[] = [{ y: foldEnd - vh * 0.3, u: 0 }];
+    const nodeOf = (scene: string) => tagged[scene === 'dojo' ? 'dojo' : scene] ?? 0;
     for (const a of layout.acts) {
       const st = stations[a.scene];
       if (!st) continue;
@@ -798,6 +966,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       }
       const leave = Math.max(arrive + 1, Math.min(a.bottom - vh, a.leave ?? a.bottom - vh));
       k.push({ y: leave, st: st[1] });
+      if (a.scene === 'dojo') hk.push({ y: a.stageTop + (a.stageH - vh) * 0.82, u: nodeOf('dojo') });
+      else hk.push({ y: arrive - vh * 0.1, u: nodeOf(a.scene) });
+      hk.push({ y: Math.max(leave, arrive), u: nodeOf(a.scene) });
       prev = leave;
     }
     if (layout.more) {
@@ -808,8 +979,24 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       k.push({ y: prev + (at - prev) * 0.4, st: wsUp });
       k.push({ y: Math.max(prev + 1, at), st: moreA });
       k.push({ y: Math.max(prev + 2, layout.more.top + layout.more.trip), st: moreB });
+      hk.push({ y: Math.max(prev + 1, at), u: tagged.moreIn });
+      hk.push({ y: Math.max(prev + 2, layout.more.top + layout.more.trip), u: 1 });
     }
-    k.push({ y: layout.returnTop + layout.returnH - vh, st: moreB });
+    // The overview: past the side projects the camera climbs until the whole thread is in
+    // view, then turns slowly over it while the whole timeline is read, and the paper comes
+    // back from there.
+    let last: Station = moreB;
+    ovFrom = ovTo = Infinity;
+    if (layout.overview && layout.more) {
+      const ovA = overviewStation(-0.18, 0.86);
+      const ovB = overviewStation(0.16, 0.8);
+      ovFrom = layout.more.top + layout.more.trip;
+      ovTo = Math.max(ovFrom + vh, layout.overview.top + vh * 0.55);
+      k.push({ y: ovTo, st: ovA });
+      last = ovB;
+    }
+    k.push({ y: layout.returnTop + layout.returnH - vh, st: last });
+    headKeys = hk.sort((a, b) => a.y - b.y);
     keys = k.sort((a, b) => a.y - b.y);
     for (let i = 1; i < keys.length; i++) keys[i].y = Math.max(keys[i].y, keys[i - 1].y + 1);
     spline();
@@ -1046,6 +1233,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     if (allPaper && !dirty && lastAllPaper) return false;
     lastAllPaper = allPaper;
     dirty = false;
+    // From high above, the fog thins so every set along the thread shows at once.
+    const ov = overviewAt(y);
+    fog.density = fogBase * lerp(1, 0.07, ov);
 
     // Camera
     cameraAt(y);
@@ -1076,7 +1266,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     const litFrom = L.breakTop + L.breakH - L.vh + L.vh * 0.1;
     const litTo = da ? da.stageTop + (da.stageH - L.vh) * 0.82 : litFrom + 1;
     const litF = (LIT + 3) * clamp((y - litFrom) / Math.max(1, litTo - litFrom));
-    const seatVisible = rise > 0 && y < (da?.bottom ?? 0) + L.vh;
+    const seatVisible = rise > 0 && (y < (da?.bottom ?? 0) + L.vh || ov > 0);
     seats.visible = seatGlow.visible = seatVisible;
     if (seatVisible) {
       const gp = seatGlow.geometry.getAttribute('position') as THREE.BufferAttribute;
@@ -1110,8 +1300,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     const salesP = stageProgress('sales', y);
     const [salesAway, salesGrow] = flockAt('sales', y);
     const dSales = camera.position.distanceTo(S);
-    const nearSales = dSales < Math.max(60, fogFar);
-    const salesLight = nearFade(dSales, 60);
+    const nearSales = dSales < Math.max(60, fogFar) || ov > 0;
+    const salesLight = Math.max(nearFade(dSales, 60), ov);
     salesPages.visible = skill.visible = sparks.visible = skillHalo.visible = nearSales;
     if (nearSales) {
       for (let i = 0; i < PAGES_S; i++) {
@@ -1174,7 +1364,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     // The line arrives whole and only comes apart once its title has pinned.
     const essayP = stageProgress('essay', y, false);
     const dEssay = camera.position.distanceTo(E);
-    const nearEssay = words.count > 0 && dEssay < Math.max(50, fogFar);
+    const nearEssay = words.count > 0 && (dEssay < Math.max(50, fogFar) || ov > 0);
     words.visible = crumbs.visible = nearEssay;
     if (nearEssay) {
       const t = clamp((essayP - 0.12) / 0.74);
@@ -1182,7 +1372,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       // title, and fades with distance (as well as fog) once the camera leaves.
       // On the way in, its slips drift loose in the camera's path and come together into the line.
       const [essayAway, essayGrow] = flockAt('essay', y);
-      const appear = essayGrow * nearFade(dEssay, 50);
+      const appear = essayGrow * Math.max(nearFade(dEssay, 50), ov);
       const bob = Math.sin(time * 0.5) * 0.05;
       for (let k = 0; k < words.count; k++) {
         const f = frags[k];
@@ -1225,7 +1415,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     // Splunk: scattered pages fall into a grid.
     const splP = stageProgress('splunk', y);
     const [splAway, splGrow] = flockAt('splunk', y);
-    const nearSplunk = camera.position.distanceTo(Q) < Math.max(70, fogFar);
+    const nearSplunk = camera.position.distanceTo(Q) < Math.max(70, fogFar) || ov > 0;
     splunkPages.visible = nearSplunk;
     if (nearSplunk) {
       for (let i = 0; i < PAGES_Q; i++) {
@@ -1247,20 +1437,20 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     const wsP = stageProgress('workshop', y);
     const [wsAway, wsGrow] = flockAt('workshop', y);
     const dWs = camera.position.distanceTo(W);
-    const nearWs = dWs < Math.max(80, fogFar);
+    const nearWs = dWs < Math.max(80, fogFar) || ov > 0;
     crowd.visible = lamp.visible = stage.visible = post.visible = lampShade.visible = beam.visible = nearWs;
     // The floor, the lamp and its beam come up together while the camera heads for the workshop.
     const wsIn = smooth(clamp((approachOf('workshop', y) - 0.05) / 0.8));
     floorMat.opacity = wsIn;
     floor.visible = nearWs && floorMat.opacity > 0.001;
-    const wsLight = Math.min(nearFade(dWs, 80), wsIn);
+    const wsLight = Math.max(Math.min(nearFade(dWs, 80), wsIn), ov);
     lampLight.intensity = 0;
     if (nearWs) {
       const al = crowd.geometry.getAttribute('aAlpha') as THREE.BufferAttribute;
       for (let i = 0; i < CROWD; i++) {
         // On the way in they drift in the camera's path like fireflies, all lit, then settle.
         const on = Math.max(clamp(wsP * 14 - crowdRow[i] * 1.1), wsAway * wsGrow);
-        al.setX(i, on * nearFade(dWs, 80) * (0.8 + 0.2 * Math.sin(time * 1.6 + i * 2.3)));
+        al.setX(i, on * Math.max(nearFade(dWs, 80), ov) * (0.8 + 0.2 * Math.sin(time * 1.6 + i * 2.3)));
       }
       al.needsUpdate = true;
       if (wsAway > 0 || crowdMoved) {
@@ -1289,7 +1479,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     }
 
     // More: pages drift and turn.
-    const nearMore = camera.position.distanceTo(M) < Math.max(90, fogFar);
+    const nearMore = camera.position.distanceTo(M) < Math.max(90, fogFar) || ov > 0;
     driftPages.visible = nearMore;
     if (nearMore) {
       for (let i = 0; i < DRIFT; i++) {
@@ -1317,6 +1507,49 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       // It comes out of the distance rather than appearing there.
       returnSheet.material.opacity = smooth(clamp(retP / 0.14));
     }
+    // The thread: drawn up to its head, a string of small lights along what is drawn, and a
+    // light at each set it has reached. From high above the lights grow so the whole line
+    // reads at once, and a set named in the whole timeline's list glows brighter.
+    if (threadCurve) {
+      const grown = headKeys.length > 0 && y >= headKeys[0].y && fold > 0.5;
+      const u = grown ? headAt(y) : 0;
+      const segs = Math.floor(u * THREAD_SEG);
+      threadMesh.geometry.setDrawRange(0, segs * THREAD_RAD * 6);
+      threadMesh.visible = segs > 0;
+      beads.visible = nodes.visible = head.visible = grown;
+      if (grown) {
+        const ba = beads.geometry.getAttribute('aAlpha') as THREE.BufferAttribute;
+        const bs = beads.geometry.getAttribute('aSize') as THREE.BufferAttribute;
+        const bsize = lerp(0.1, mobile ? 3.4 : 2.6, ov);
+        for (let i = 0; i < BEADS; i++) {
+          const behind = beadU[i] <= u ? 1 : 0;
+          const twinkle = 0.75 + 0.25 * Math.sin(time * 1.3 + i * 0.9);
+          ba.setX(i, behind * lerp(0.45 * twinkle, 0.9, ov));
+          bs.setX(i, bsize);
+        }
+        ba.needsUpdate = bs.needsUpdate = true;
+        const na = nodes.geometry.getAttribute('aAlpha') as THREE.BufferAttribute;
+        const ns = nodes.geometry.getAttribute('aSize') as THREE.BufferAttribute;
+        const dtF = lastTime < 0 ? 0 : 0.016;
+        for (let i = 0; i < NODE_NAMES.length; i++) {
+          nodeFocus[i] += ((i === focusNode ? 1 : 0) - nodeFocus[i]) * Math.min(1, dtF * 9);
+          if (Math.abs(nodeFocus[i] - (i === focusNode ? 1 : 0)) > 0.002) dirty = true;
+          const reached = u >= nodeU[i] - 0.0005 ? 1 : 0;
+          na.setX(i, reached * (0.85 + 0.15 * Math.sin(time * 2 + i)));
+          ns.setX(i, lerp(0.7, mobile ? 11 : 8, ov) * (1 + nodeFocus[i] * 1.4 * ov));
+        }
+        na.needsUpdate = ns.needsUpdate = true;
+        threadCurve.getPointAt(Math.min(1, u), headPos);
+        const hp = head.geometry.getAttribute('position') as THREE.BufferAttribute;
+        const hA = head.geometry.getAttribute('aAlpha') as THREE.BufferAttribute;
+        const hS = head.geometry.getAttribute('aSize') as THREE.BufferAttribute;
+        hp.setXYZ(0, headPos.x, headPos.y, headPos.z);
+        hA.setX(0, 0.85 + 0.15 * Math.sin(time * 3.1));
+        hS.setX(0, lerp(1.1, mobile ? 9 : 7, ov));
+        hp.needsUpdate = hA.needsUpdate = hS.needsUpdate = true;
+      }
+    }
+
     measureGround(fold, retP);
 
     stars.rotation.y = time * 0.004;
@@ -1428,6 +1661,10 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     glowOf(crowd).set(w.lit);
     glowOf(lamp).set(w.lamp);
     glowOf(crumbs).set(w.lit);
+    threadMat.color.set(w.lit);
+    glowOf(beads).set(w.lit);
+    glowOf(nodes).set(w.lit);
+    glowOf(head).set(w.lamp);
 
     paperColor.set(next.css.paper);
     (sheetMat.uniforms.uPaper.value as THREE.Color).copy(paperColor);
@@ -1544,7 +1781,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   }
   canvas.dataset.ratio = String(ratios[0]);
 
-  return { frame, setLayout, setPalette, ground, band, warm, invalidate, degrade, renderer, camera, setPine, pickPine, pineTagAt };
+  return { frame, setLayout, setPalette, ground, band, warm, invalidate, degrade, renderer, camera, setPine, pickPine, pineTagAt, focus };
 }
 
 export type World = ReturnType<typeof createWorld>;

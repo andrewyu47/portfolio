@@ -350,6 +350,22 @@ export function start() {
     };
   }
 
+  // ---------- The whole timeline over the world ----------
+  // Its section is where the camera climbs over the whole thread (world.ts overview). A stop
+  // in its list, pointed at or focused, lights that set's light on the thread below.
+  const whole = document.getElementById('timeline');
+  const NODE_FOR: Record<string, string> = { roots: 'start', dojo: 'dojo', salesforce: 'sales', pinecone: 'pine', splunk: 'splunk', essay: 'essay', workshop: 'workshop' };
+  whole?.querySelectorAll<HTMLAnchorElement>('.whole__stop a').forEach((a) => {
+    const node = NODE_FOR[a.hash.slice(1)];
+    if (!node) return;
+    const on = () => world?.focus(node);
+    const off = () => world?.focus(null);
+    a.addEventListener('pointerenter', on);
+    a.addEventListener('focus', on);
+    a.addEventListener('pointerleave', off);
+    a.addEventListener('blur', off);
+  });
+
   // ---------- Layout ----------
   let layout: Layout | null = null;
   let moreTop = 0;
@@ -404,6 +420,7 @@ export function start() {
         return { scene: a.dataset.scene!, top, bottom, stageTop: docTop(stage), stageH: stage.offsetHeight, leave };
       }),
       more: more ? { top: moreTop, trip, bottom: moreTop + more.offsetHeight } : undefined,
+      overview: whole ? { top: docTop(whole), bottom: docTop(whole) + whole.offsetHeight } : undefined,
       returnTop: docTop(returnEl),
       returnH: returnEl.offsetHeight,
     };

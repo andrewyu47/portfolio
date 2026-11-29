@@ -2,8 +2,10 @@
 /**
  * The home page: one long scroll, every word from src/content/story.md, in its order.
  * A vertical timeline rides along the right edge (components/story/Rail.astro): it marks
- * the part you are in and glides you to any other. Near the end the whole timeline lays
- * every stop out oldest first, each one a link back up to its part.
+ * the part you are in and glides you to any other. One teal thread runs through every scene
+ * of the world (world.ts), and after the side projects the camera climbs until the whole
+ * thread is in view, while the whole timeline lays every stop out oldest first, each one a
+ * link back up to its part.
  *
  * It opens as a calm paper page. Then the paper, with the opening still printed on it,
  * tips back and falls into a dusk world (src/scripts/story/world.ts), where each piece of
@@ -195,22 +197,11 @@ const jsonLd = {
   </section>
 
   <!--
-    The return: the paper flies back and fills the screen. When it lands, the pin puts down
-    a flat paper ground in its place.
+    The whole timeline: every stop, oldest first, each one a link back up to its part. With
+    the world on, the camera climbs over the whole thread behind it (world.ts overview), and
+    a stop pointed at lights its set below.
   -->
-  <div class="return" data-return aria-hidden="true">
-    <div class="return__pin">
-    </div>
-  </div>
-
-  <section class="roots ground-paper" id="roots" data-ground="paper" aria-label="Where I come from">
-    <div class="shell">
-      <p class="roots__text reveal">{roots.paragraphs[0]}</p>
-    </div>
-  </section>
-
-  <!-- The whole timeline: every stop, oldest first, each one a link back up to its part. -->
-  <section class="whole ground-paper" id="timeline" data-ground="paper" data-now={whole.eyebrow} aria-labelledby="timeline-h">
+  <section class="whole ground-dusk" id="timeline" data-scene="more" data-now={whole.eyebrow} aria-labelledby="timeline-h">
     <div class="shell">
       <p class="eyebrow reveal">{whole.eyebrow}</p>
       <h2 class="display whole__title reveal" id="timeline-h">{whole.title}</h2>
@@ -227,6 +218,21 @@ const jsonLd = {
           ))
         }
       </ol>
+    </div>
+  </section>
+
+  <!--
+    The return: the paper flies back and fills the screen. When it lands, the pin puts down
+    a flat paper ground in its place.
+  -->
+  <div class="return" data-return aria-hidden="true">
+    <div class="return__pin">
+    </div>
+  </div>
+
+  <section class="roots ground-paper" id="roots" data-ground="paper" aria-label="Where I come from">
+    <div class="shell">
+      <p class="roots__text reveal">{roots.paragraphs[0]}</p>
     </div>
   </section>
 

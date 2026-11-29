@@ -5,7 +5,8 @@
  *   scroll it, named by its eyebrow, with its year where it has one. It sits at the right
  *   edge and glides you to any part.
  * - The whole timeline ("7b. The whole timeline" in story.md): the same stops, oldest
- *   first, near the end of the page. Each one links back up to its part.
+ *   first, right after the side projects, over the world seen from high above. Each one
+ *   links back up to its part.
  *
  * A stop names its part by the name story.md gives it ("Splunk"). TARGETS says which part
  * of the page that is. A name with no target fails the build, so story.md can't add a
@@ -36,8 +37,8 @@ const PARTS: Record<string, string> = {
   essay: '4b.',
   workshop: '5. The decision-making',
   more: '6. More things',
-  roots: '7. Where I come from',
   timeline: '7b. The whole timeline',
+  roots: '7. Where I come from',
 };
 
 /** The whole timeline, oldest first. */

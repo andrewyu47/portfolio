@@ -147,14 +147,6 @@ Short cards, one or two sentences each:
 
 ---
 
-## 7. Where I come from
-
-One short paragraph, no timeline grid:
-
-I studied English at UC Berkeley. I started writing docs at Workday in 2015, moved to Splunk in 2020, spent the first half of 2026 at Pinecone, and joined Salesforce in July 2026. Somewhere along the way I realized that writing a good guide and teaching a good class are the same skill.
-
----
-
 ## 7b. The whole timeline
 
 Eyebrow: The whole timeline
@@ -169,6 +161,14 @@ Stops (oldest first, each one links back to its part of the page; the words afte
 - 2026 · Pinecone
 - July 2026 · Claude Dojo
 - July 2026 · Salesforce
+
+---
+
+## 7. Where I come from
+
+One short paragraph, no timeline grid:
+
+I studied English at UC Berkeley. I started writing docs at Workday in 2015, moved to Splunk in 2020, spent the first half of 2026 at Pinecone, and joined Salesforce in July 2026. Somewhere along the way I realized that writing a good guide and teaching a good class are the same skill.
 
 ---
 

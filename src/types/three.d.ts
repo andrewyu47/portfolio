@@ -2,6 +2,12 @@
 // The world module (src/scripts/story/world.ts) is the only user, so it is typed loosely:
 // every name it uses is declared as both a value and a type of 'any'.
 declare module 'three' {
+  export const CatmullRomCurve3: any;
+  export type CatmullRomCurve3 = any;
+  export const TubeGeometry: any;
+  export type TubeGeometry = any;
+  export const Box3: any;
+  export type Box3 = any;
   export const InstancedBufferAttribute: any;
   export type InstancedBufferAttribute = any;
   export const NoColorSpace: any;

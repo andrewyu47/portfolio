@@ -663,7 +663,56 @@ html.gl[data-ground='dusk'] .mast::after {
   outline: 2px solid var(--amber);
   outline-offset: 2px;
 }
+/* On the dusk: the list sits over the world, which by now shows the whole thread from
+   high above. With the world on, the section is transparent and starts low, so the camera's
+   climb plays before the list arrives; the reading shade on the left keeps it readable. */
+.whole.ground-dusk .whole__list::before {
+  background: color-mix(in srgb, var(--on-dusk) 30%, transparent);
+}
+.whole.ground-dusk .whole__stop a::before {
+  border-color: var(--amber);
+  background: var(--dusk);
+}
+.whole.ground-dusk .whole__when {
+  color: var(--amber);
+}
+.whole.ground-dusk .whole__line {
+  color: var(--mist);
+}
+.whole.ground-dusk .whole__stop a:hover,
+.whole.ground-dusk .whole__stop a:focus-visible {
+  background: color-mix(in srgb, var(--amber) 14%, transparent);
+}
+.gl .whole {
+  background: transparent;
+  padding: 80vh 0 30vh;
+}
+.gl .whole .whole__list {
+  max-width: 760px;
+}
+
 @media (max-width: 760px) {
+  .gl .whole {
+    padding-top: 70vh;
+  }
+  .gl .whole .shell {
+    position: relative;
+    isolation: isolate;
+  }
+  .gl .whole .shell::before {
+    content: '';
+    position: absolute;
+    inset: -96px 0 -120px 0;
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--dusk) 0%, transparent) 0%,
+      color-mix(in srgb, var(--dusk) var(--body-a, 82%), transparent) 136px,
+      color-mix(in srgb, var(--dusk) var(--body-a, 82%), transparent) calc(100% - 180px),
+      color-mix(in srgb, var(--dusk) 0%, transparent) 100%
+    );
+  }
   .whole__stop a {
     grid-template-columns: minmax(0, 1fr);
     row-gap: 4px;

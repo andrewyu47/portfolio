@@ -21,8 +21,8 @@ const RAIL = [
   ['essay', 'Writing', '2022'],
   ['workshop', 'Workshop', 'July 2024'],
   ['more', 'Side projects', ''],
-  ['roots', 'Where I come from', '2012'],
   ['timeline', 'The whole timeline', ''],
+  ['roots', 'Where I come from', '2012'],
 ];
 const WHOLE = [
   ['2012', 'UC Berkeley', 'roots'],
