@@ -29,7 +29,7 @@ This page is my work, in the order I'd tell it to you over coffee. Scroll down. 
 ## 1. Claude Dojo
 
 Eyebrow: Claude Dojo
-Title: I've helped teach 103 people to build with Claude Code.
+Title: I've helped teach 100+ people to build with Claude Code.
 
 Claude Dojo is a nonprofit. A few of us teach people how to use Claude Code, even if they have never opened a terminal before.
 
@@ -143,6 +143,7 @@ Short cards, one or two sentences each:
 - QuickRamp. With a physician assistant, I started a tool that writes a day-by-day onboarding plan for new hires at small medical clinics.
 - Fold. Student group leaders paste in a messy list of names, and Fold turns it into a clean roster they can ask questions in plain English.
 - A YouTube pipeline that turns one long video into captioned shorts, for about 8 cents a run.
+- A livestream experiment. In June 2023 I read the whole New Testament out loud, start to finish, in about 15 hours, as a fundraiser for Children's Hunger Fund.
 - This site. You can connect your own Claude to it at andrewyu.app/mcp and ask it about my work.
 
 ---

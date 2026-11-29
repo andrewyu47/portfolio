@@ -53,7 +53,7 @@ Between two sets the head moves with the scroll, but never off the screen or beh
 
 The music follows the thread too (`src/scripts/sound.ts`, still off until the speaker is pressed): soft plucks through a short echo, one pattern for each scene over that scene's chord. Each stop is a little busier than the last, the overview plays every step, and a three-note chime marks each new stop. The old pads and room textures stay underneath, turned down.
 
-After the side projects the camera climbs until the whole thread is in view (`overviewStation()` finds the closest spot that fits all of it), the fog thins so every set shows, and "The whole timeline" list is read over that view. Pointing at a stop in the list lights its set below. Then the paper flies back in, and the page ends flat.
+After the side projects the camera climbs until the whole thread is in view (`overviewStation()` finds the closest spot that fits all of it), the fog thins so every set shows, and "The whole timeline" list is read over that view. Pointing at a stop in the list lights its set below. Then the constellation: each set's light lifts off the thread, the seven settle on the points of a regular star in the sky above the route, and its lines draw point to point. Then the paper flies back in, and the page ends flat.
 
 ### Finding your way: the rail and the whole timeline
 

@@ -206,7 +206,7 @@ test.describe('the thread', () => {
   test('its head stays on screen from the Dojo to the whole timeline', async ({ page }) => {
     // Reads the world's own numbers, which only the dev server exposes.
     test.skip(!!process.env.SITE_URL, 'needs the dev server');
-    test.setTimeout(180000);
+    test.setTimeout(300000);
     await page.goto('/');
     await ready(page);
     await page.waitForTimeout(800);
@@ -215,7 +215,8 @@ test.describe('the thread', () => {
     const off = [];
     for (let y = L.breakTop + L.breakH; y < L.overview.top; y += L.vh * 0.15) {
       await page.evaluate((y) => window.__story.lenis.scrollTo(y, { immediate: true, force: true }), y);
-      await page.waitForTimeout(50);
+      // The cursor glides to its place over a few frames; measure it once it has arrived.
+      await page.waitForTimeout(450);
       const h = await page.evaluate(() => window.__story.world.headScreen());
       checked++;
       if (!h.front || Math.abs(h.x) > 1 || Math.abs(h.y) > 1) off.push(Math.round(y));
@@ -256,6 +257,7 @@ test.describe('project cards', () => {
     'DocOps Workbench.': 'https://github.com/andrewyu47/docops-workbench',
     'QuickRamp.': 'https://quickramp.vercel.app',
     'Fold.': 'https://fold-public.vercel.app',
+    'A livestream experiment.': 'https://www.youtube.com/watch?v=dRUxdFJ-qkM',
   };
   LINKED['Six hands-on labs'] = 'https://github.com/andrewyu47/launch-day-labs';
   const PLAIN = ['SAGE.', 'A YouTube pipeline'];
@@ -266,7 +268,7 @@ test.describe('project cards', () => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.goto('/');
       const cards = page.locator('[data-card]');
-      await expect(cards).toHaveCount(9);
+      await expect(cards).toHaveCount(10);
       for (const [lead, href] of Object.entries(LINKED)) {
         const card = cards.filter({ hasText: lead });
         const a = card.locator('a');

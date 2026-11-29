@@ -694,7 +694,42 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   // light on it: the timeline, from above (overview).
   const THREAD_SEG = mobile ? 900 : 1600;
   const THREAD_RAD = 6;
-  const threadMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+  // Drawn as a dashed route, not a solid tube (Andrew: the filled, even line read as heavy):
+  // dashes about a third of a unit long, brightest just behind the tip and fading to a faint
+  // trace further back, so the newest part of the path leads.
+  const threadMat = new THREE.ShaderMaterial({
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uColor: { value: new THREE.Color() }, uHead: { value: 0 }, uLen: { value: 1 }, uOv: { value: 0 } }]),
+    vertexShader: /* glsl */ `
+      varying float vU;
+      #include <fog_pars_vertex>
+      void main() {
+        vU = uv.x;
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor;
+      uniform float uHead;
+      uniform float uLen;
+      uniform float uOv;
+      varying float vU;
+      #include <fog_pars_fragment>
+      void main() {
+        float along = vU * uLen;
+        float dash = step(0.42, fract(along / 0.34));
+        float behind = (uHead - vU) * uLen;
+        float trail = mix(0.28, 1.0, exp(-max(0.0, behind) / 9.0));
+        float a = mix(dash * trail, 0.55, uOv);
+        if (a < 0.01) discard;
+        gl_FragColor = vec4(uColor, a);
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }`,
+    fog: true,
+    transparent: true,
+    depthWrite: false,
+  });
   const threadMesh = new THREE.Mesh(new THREE.BufferGeometry(), threadMat);
   threadMesh.frustumCulled = false;
   threadMesh.visible = false;
@@ -719,8 +754,144 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
    */
   let headLegs: { y0: number; y1: number; from: THREE.Vector3; to: THREE.Vector3; u0: number; u1: number; pts?: THREE.Vector3[] }[] = [];
   const headPos = new THREE.Vector3();
+  /**
+   * The thread's tip: a pointer, the shape of a screen's arrow cursor, as if it were drawing
+   * the line (a glowing orb read as odd, Andrew said). It keeps one size on screen and is
+   * never hidden behind a set. Drawn on a canvas, so a mode change redraws it in the new teal.
+   */
+  const cursorCanvas = document.createElement('canvas');
+  cursorCanvas.width = cursorCanvas.height = 128;
+  const cursorTex = new THREE.CanvasTexture(cursorCanvas);
+  cursorTex.colorSpace = THREE.SRGBColorSpace;
+  const cursor = new THREE.Sprite(new THREE.SpriteMaterial({ map: cursorTex, sizeAttenuation: false, depthTest: false, depthWrite: false, transparent: true, fog: false }));
+  // The arrow's tip is the image's top-left corner, so that is the point that sits on the thread.
+  cursor.center.set(0.14, 0.88);
+  cursor.renderOrder = 20;
+  cursor.visible = false;
+  function drawCursor(fill: string, edge: string) {
+    const g = cursorCanvas.getContext('2d')!;
+    g.clearRect(0, 0, 128, 128);
+    g.save();
+    g.translate(18, 15);
+    g.beginPath();
+    // The classic pointer: down the left edge, the notch, the tail, back up to the tip.
+    g.moveTo(0, 0);
+    g.lineTo(0, 78);
+    g.lineTo(19, 60);
+    g.lineTo(31, 88);
+    g.lineTo(45, 82);
+    g.lineTo(33, 55);
+    g.lineTo(58, 55);
+    g.closePath();
+    g.lineJoin = 'round';
+    g.lineWidth = 7;
+    g.strokeStyle = edge;
+    g.stroke();
+    g.fillStyle = fill;
+    g.fill();
+    g.restore();
+    cursorTex.needsUpdate = true;
+  }
+  /** The tip's place along the thread, eased toward where the scroll puts it, so it glides. */
+  let headU = -1;
+  let headT = -1;
   const headAim = new THREE.Vector3();
-  scene.add(threadMesh, beads, nodes, head);
+  scene.add(threadMesh, beads, nodes, head, cursor);
+
+  // The constellation: once the camera has climbed over the whole thread, lines draw out
+  // between the sets' lights, one after another, and lock into a seven-point star (each light
+  // joined to the third one round from it, going round the middle). Andrew chose it for the
+  // end of the overview, Nov 29 2026.
+  const starMat = new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: new THREE.Color() }, uC: { value: 0 }, uN: { value: 7 } },
+    vertexShader: /* glsl */ `
+      attribute float aLine;
+      varying float vU;
+      varying float vLine;
+      void main() {
+        vU = uv.x;
+        vLine = aLine;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor;
+      uniform float uC;
+      uniform float uN;
+      varying float vU;
+      varying float vLine;
+      void main() {
+        // Each line starts a little after the one before and draws from its first light.
+        float start = vLine / uN * 0.55;
+        float p = clamp((uC - start) / 0.45, 0.0, 1.0);
+        if (vU > p) discard;
+        gl_FragColor = vec4(uColor, 0.8);
+        #include <colorspace_fragment>
+      }`,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const starMesh = new THREE.Mesh(new THREE.BufferGeometry(), starMat);
+  starMesh.frustumCulled = false;
+  starMesh.visible = false;
+  scene.add(starMesh);
+  /** Where the camera has finished its climb; the star draws over the next screen of scroll. */
+  let starFrom = Infinity;
+  // The sets' lights rise off the thread into the sky and settle on the star's points before
+  // its lines draw: where each starts (its set) and where it ends (its point).
+  const STAR_N = NODE_NAMES.length - 1;
+  const starLights = glow(STAR_N);
+  starLights.visible = false;
+  scene.add(starLights);
+  const starFromPos: THREE.Vector3[] = [];
+  const starToPos: THREE.Vector3[] = [];
+
+  /**
+   * Lays the star out square to the overview camera, above the middle of the thread: a regular
+   * seven-point star, each point joined to the third one round from it.
+   */
+  function buildStar(view: Station) {
+    const nodePos = NODE_NAMES.map((_, i) => {
+      const a = nodes.geometry.getAttribute('position') as THREE.BufferAttribute;
+      return new THREE.Vector3(a.getX(i), a.getY(i) + 0.6, a.getZ(i));
+    }).slice(1);
+    const box = new THREE.Box3();
+    for (let i = 0; i <= 60; i++) box.expandByPoint(threadCurve!.getPointAt(i / 60));
+    const size = box.getSize(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
+    const fwd = view.look.clone().sub(view.pos).normalize();
+    const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
+    const up = new THREE.Vector3().crossVectors(right, fwd).normalize();
+    // Lifted toward the camera, so it hangs in the sky over the route.
+    const c = center.clone().addScaledVector(fwd, -Math.max(size.x, size.z) * 0.25);
+    const r = Math.max(size.x, size.z) * 0.28;
+    const pts = Array.from({ length: STAR_N }, (_, k) => {
+      const a = Math.PI / 2 + (k * Math.PI * 2) / STAR_N;
+      return c.clone().addScaledVector(right, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r);
+    });
+    // Each set's light goes to the point in the same direction from the middle, so the rise
+    // fans out instead of crossing.
+    const angleOf = (p: THREE.Vector3) => Math.atan2(p.clone().sub(c).dot(up), p.clone().sub(c).dot(right));
+    const sets = [...nodePos].sort((a, b) => angleOf(a) - angleOf(b));
+    const order = [...pts].sort((a, b) => angleOf(a) - angleOf(b));
+    starFromPos.length = starToPos.length = 0;
+    sets.forEach((p, k) => {
+      starFromPos.push(p);
+      starToPos.push(order[k]);
+    });
+    const tubes = pts.map((a, k) => {
+      const t = new THREE.TubeGeometry(new THREE.LineCurve3(a, pts[(k + 3) % STAR_N]), 24, r * 0.012, 5, false);
+      t.setAttribute('aLine', new THREE.BufferAttribute(new Float32Array(t.getAttribute('position').count).fill(k), 1));
+      return t;
+    });
+    starMesh.geometry.dispose();
+    starMesh.geometry = mergeGeometries(tubes)!;
+    starMat.uniforms.uN.value = STAR_N;
+    const sa = starLights.geometry.getAttribute('aSize') as THREE.BufferAttribute;
+    for (let k = 0; k < STAR_N; k++) sa.setX(k, r * 0.09);
+    sa.needsUpdate = true;
+  }
+  let starLen = 1;
   const fogBase = fog.density;
 
   /** Lays the thread through the sets. Some points depend on the paper's size, so it runs with setLayout. */
@@ -728,14 +899,17 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     const V = (x: number, yy: number, z: number) => new THREE.Vector3(x, yy, z);
     const cx = narrow ? 0 : sheetW * 0.1;
     const spanX = sheetW * (narrow ? 0.74 : 0.6);
-    // Down an aisle between two seat columns a little right of the middle, front to back.
-    const dx = spanX / seatCols;
-    const xr = cx + (seatCols % 2 ? dx * 1.5 : dx);
+    // Along the front of the first row, then up in a gentle arc over the seats to the room's
+    // far edge: it passes over them without cutting through them. On a wide screen the camera
+    // frames the room's left part (the right runs off the edge), so the arc keeps to that part.
+    const side = narrow ? 0 : -0.22;
     const pts: [THREE.Vector3, string?][] = [
-      [V(xr, 0.035, -0.12), 'start'],
-      [V(xr, 0.035, -sheetH * 0.5)],
-      [V(xr, 0.035, -sheetH * 0.97), 'dojo'],
-      [V(xr + 2.4, 1, -sheetH - 4)],
+      [V(cx + spanX * (side - 0.28), 0.035, -sheetH * 0.07), 'start'],
+      [V(cx + spanX * (side + 0.05), 0.035, -sheetH * 0.075)],
+      [V(cx + spanX * (side + 0.1), 0.85, -sheetH * 0.32)],
+      [V(cx + spanX * (side + 0.12), 1.2, -sheetH * 0.64)],
+      [V(cx + spanX * (side + 0.14), 0.55, -sheetH * 0.96), 'dojo'],
+      [V(cx + spanX * 0.3 + 2.6, 1.2, -sheetH - 4)],
       [V(30, 2.4, -20)],
       [V(skillPos.x - 1.8, skillPos.y, skillPos.z + 0.5)],
       [skillPos.clone(), 'sales'],
@@ -770,7 +944,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     );
     threadCurve = curve;
     threadMesh.geometry.dispose();
-    threadMesh.geometry = new THREE.TubeGeometry(curve, THREAD_SEG, mobile ? 0.05 : 0.04, THREAD_RAD, false);
+    threadMesh.geometry = new THREE.TubeGeometry(curve, THREAD_SEG, mobile ? 0.045 : 0.035, THREAD_RAD, false);
+    threadMat.uniforms.uLen.value = curve.getLength();
     // Where each tagged point falls along the thread's length (0 to 1).
     const N = 4000;
     const lengths = curve.getLengths(N);
@@ -785,6 +960,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       np.setXYZ(i, at.x, at.y, at.z);
     });
     np.needsUpdate = true;
+
     const bp = beads.geometry.getAttribute('position') as THREE.BufferAttribute;
     for (let i = 0; i < BEADS; i++) {
       beadU[i] = i / (BEADS - 1);
@@ -809,9 +985,11 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
           headAim.copy(pts[k]).project(camera);
           return headAim.z < 1 && headAim.x > xMin && headAim.x < 0.92 && headAim.y > -0.88 && headAim.y < 0.85;
         };
-        const want = Math.round(smooth(clamp((y - g.y0) / Math.max(1, g.y1 - g.y0))) * (n - 1));
+        const wantF = smooth(clamp((y - g.y0) / Math.max(1, g.y1 - g.y0))) * (n - 1);
+        const want = Math.round(wantF);
+        if (seen(want)) return lerp(g.u0, g.u1, wantF / (n - 1));
         let pick = want;
-        if (!seen(want)) {
+        {
           pick = -1;
           for (let d = 1; d < n && pick < 0; d++) {
             if (want - d >= 0 && seen(want - d)) pick = want - d;
@@ -1047,15 +1225,18 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     ovFrom = ovTo = Infinity;
     if (layout.overview && layout.more) {
       const ovA = overviewStation(-0.18, 0.86);
+      buildStar(ovA);
       const ovB = overviewStation(0.16, 0.8);
       ovFrom = layout.more.top + layout.more.trip;
       ovTo = Math.max(ovFrom + vh, layout.overview.top + vh * 0.55);
+      starFrom = ovTo - vh * 0.1;
+      starLen = vh * 1.1;
       k.push({ y: ovTo, st: ovA });
       last = ovB;
     }
     k.push({ y: layout.returnTop + layout.returnH - vh, st: last });
     headKeys = hk.sort((a, b) => a.y - b.y);
-    for (const g of legs) g.pts = Array.from({ length: 64 }, (_, i) => threadCurve!.getPointAt(lerp(g.u0, g.u1, i / 63)));
+    for (const g of legs) g.pts = Array.from({ length: 160 }, (_, i) => threadCurve!.getPointAt(lerp(g.u0, g.u1, i / 159)));
     headLegs = legs;
     keys = k.sort((a, b) => a.y - b.y);
     for (let i = 1; i < keys.length; i++) keys[i].y = Math.max(keys[i].y, keys[i - 1].y + 1);
@@ -1570,11 +1751,23 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     // reads at once, and a set named in the whole timeline's list glows brighter.
     if (threadCurve) {
       const grown = headKeys.length > 0 && y >= headKeys[0].y && fold > 0.5;
-      const u = grown ? headAt(y) : 0;
+      const target = grown ? headAt(y) : 0;
+      // Eased in time toward where the scroll puts it, so it glides instead of stepping; a
+      // big jump (a link to another part, a reload) is taken at once.
+      const dtH = headT < 0 ? 1 : clamp(time - headT, 0, 0.1);
+      headT = time;
+      if (headU < 0 || !grown || Math.abs(target - headU) > 0.15) headU = target;
+      else headU += (target - headU) * (1 - Math.exp(-dtH * 9));
+      if (Math.abs(target - headU) > 1e-4) dirty = true;
+      const u = headU;
       const segs = Math.floor(u * THREAD_SEG);
+      threadMat.uniforms.uHead.value = u;
+      threadMat.uniforms.uOv.value = ov;
       threadMesh.geometry.setDrawRange(0, segs * THREAD_RAD * 6);
       threadMesh.visible = segs > 0;
-      beads.visible = nodes.visible = head.visible = grown;
+      beads.visible = nodes.visible = grown;
+      head.visible = false;
+      cursor.visible = grown;
       if (grown) {
         const ba = beads.geometry.getAttribute('aAlpha') as THREE.BufferAttribute;
         const bs = beads.geometry.getAttribute('aSize') as THREE.BufferAttribute;
@@ -1582,7 +1775,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
         for (let i = 0; i < BEADS; i++) {
           const behind = beadU[i] <= u ? 1 : 0;
           const twinkle = 0.75 + 0.25 * Math.sin(time * 1.3 + i * 0.9);
-          ba.setX(i, behind * lerp(0.45 * twinkle, 0.9, ov));
+          // Up close the dashes are the line; from high above the lights make it read at once.
+          ba.setX(i, behind * ov * 0.9 * lerp(twinkle, 1, ov));
           bs.setX(i, bsize);
         }
         ba.needsUpdate = bs.needsUpdate = true;
@@ -1598,15 +1792,29 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
         }
         na.needsUpdate = ns.needsUpdate = true;
         threadCurve.getPointAt(Math.min(1, u), headPos);
-        const hp = head.geometry.getAttribute('position') as THREE.BufferAttribute;
-        const hA = head.geometry.getAttribute('aAlpha') as THREE.BufferAttribute;
-        const hS = head.geometry.getAttribute('aSize') as THREE.BufferAttribute;
-        hp.setXYZ(0, headPos.x, headPos.y, headPos.z);
-        hA.setX(0, 0.85 + 0.15 * Math.sin(time * 3.1));
-        hS.setX(0, lerp(1.1, mobile ? 9 : 7, ov));
-        hp.needsUpdate = hA.needsUpdate = hS.needsUpdate = true;
+        cursor.position.copy(headPos);
+        const cs = (mobile ? 0.075 : 0.05) * lerp(1, 1.2, ov);
+        cursor.scale.set(cs, cs, 1);
       }
     }
+
+    // The constellation: the sets' lights rise to the star's points (first half), then its
+    // lines draw from point to point (second half).
+    const starC = clamp((y - starFrom) / starLen);
+    const lift = easeInOut(clamp(starC / 0.5));
+    starLights.visible = ov > 0.5 && starC > 0 && starToPos.length > 0;
+    if (starLights.visible) {
+      const sp = starLights.geometry.getAttribute('position') as THREE.BufferAttribute;
+      const sa = starLights.geometry.getAttribute('aAlpha') as THREE.BufferAttribute;
+      for (let k = 0; k < starToPos.length; k++) {
+        v.lerpVectors(starFromPos[k], starToPos[k], lift);
+        sp.setXYZ(k, v.x, v.y, v.z);
+        sa.setX(k, 0.95);
+      }
+      sp.needsUpdate = sa.needsUpdate = true;
+    }
+    starMesh.visible = ov > 0.5 && starC > 0.5;
+    starMat.uniforms.uC.value = easeOut(clamp((starC - 0.5) / 0.5));
 
     measureGround(fold, retP);
 
@@ -1717,10 +1925,13 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     glowOf(crowd).set(w.lit);
     glowOf(lamp).set(w.lamp);
     glowOf(crumbs).set(w.lit);
-    threadMat.color.set(w.lit);
+    (threadMat.uniforms.uColor.value as THREE.Color).set(w.lit);
+    (starMat.uniforms.uColor.value as THREE.Color).set(w.lit);
+    glowOf(starLights).set(w.lamp);
     glowOf(beads).set(w.lit);
     glowOf(nodes).set(w.lit);
     glowOf(head).set(w.lamp);
+    drawCursor(w.lit, next.css.onDusk);
 
     paperColor.set(next.css.paper);
     (sheetMat.uniforms.uPaper.value as THREE.Color).copy(paperColor);
@@ -1837,7 +2048,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   /** Where the thread's head is on screen (x and y from -1 to 1), and whether it is drawn: for tests. */
   const headScreen = () => {
     const p = headPos.clone().project(camera);
-    return { x: p.x, y: p.y, front: p.z < 1, shown: head.visible };
+    return { x: p.x, y: p.y, front: p.z < 1, shown: cursor.visible };
   };
   return { frame, setLayout, setPalette, ground, band, warm, invalidate, degrade, renderer, camera, setPine, pickPine, pineTagAt, focus, headScreen };
 }

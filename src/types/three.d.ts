@@ -8,6 +8,10 @@ declare module 'three' {
   export type LineCurve3 = any;
   export const TubeGeometry: any;
   export type TubeGeometry = any;
+  export const Sprite: any;
+  export type Sprite = any;
+  export const SpriteMaterial: any;
+  export type SpriteMaterial = any;
   export const Box3: any;
   export type Box3 = any;
   export const InstancedBufferAttribute: any;
