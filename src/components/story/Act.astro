@@ -24,7 +24,7 @@ const words = title.split(' ');
     <div class="act__pin">
       <div class="shell act__head">
         <p class="eyebrow">{eyebrow}</p>
-        <h2 class="display act__title" id={`${id}-h`} data-words>
+        <h2 class="display act__title" id={`${id}-h`} data-words style={`--n:${words.length}`}>
           {words.map((w, i) => (
             <span class="w" style={`--i:${i}`}>
               {w.includes("+") ? w.split(/(\+)/).map((part) => (part === "+" ? <span class="plus">+</span> : part)) : w}

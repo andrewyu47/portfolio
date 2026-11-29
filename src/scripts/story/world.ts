@@ -39,7 +39,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { currentVariant, type Variant } from '../../lib/palettes';
 
-export type ActLayout = { scene: string; top: number; bottom: number; stageTop: number; stageH: number };
+/** leave: the scroll offset where the camera starts for the next scene (main.ts holds it while the act's last block, or its chart, is still being read). */
+export type ActLayout = { scene: string; top: number; bottom: number; stageTop: number; stageH: number; leave?: number };
 export type Layout = {
   vh: number;
   breakTop: number;
@@ -53,7 +54,7 @@ export type Layout = {
 };
 
 type Station = { pos: THREE.Vector3; look: THREE.Vector3 };
-type Key = { y: number; st: Station; ease: boolean };
+type Key = { y: number; st: Station };
 
 const FOV = 40;
 const D = 10; // camera distance to the paper sheet
@@ -62,6 +63,10 @@ const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
+/** A sine ease: starts and ends at rest like easeInOut, but its fastest moment is half as fast. */
+const easeSine = (t: number) => 0.5 - 0.5 * Math.cos(Math.PI * t);
+/** 1 near a set, easing to 0 at the distance it stops being drawn, for lights that fog does not dim. */
+const nearFade = (d: number, gate: number) => smooth(clamp((gate - d) / (gate * 0.35)));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 function rng(seed: number) {
@@ -138,6 +143,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   scene.background = background;
   const fog = new THREE.FogExp2(pal.world.skyMid, mobile ? 0.026 : 0.022);
   scene.fog = fog;
+  /** The distance at which the fog leaves 1% of a thing showing. */
+  const fogFar = Math.sqrt(Math.log(100)) / fog.density;
 
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 700);
   scene.add(camera);
@@ -297,13 +304,19 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       uniform float uInk;
       varying vec2 vUv;
       void main() {
-        vec3 c = uHasMap > 0.5 ? mix(uPaper, texture2D(map, vUv).rgb, uInk) : uPaper;
+        // The picture's top edge is cut at the screen's top, often through a word; its top
+        // strip fades to plain paper (under the masthead's own paper band, so never seen go).
+        float ink = uInk * (1.0 - smoothstep(0.9, 0.985, vUv.y));
+        vec3 c = uHasMap > 0.5 ? mix(uPaper, texture2D(map, vUv).rgb, ink) : uPaper;
         c *= uShade;
         float far = smoothstep(0.3, 1.0, vUv.y);
         float side = 1.0 - smoothstep(0.0, 0.14, min(vUv.x, 1.0 - vUv.x));
         float a = 1.0 - uFade * max(far, side);
         gl_FragColor = vec4(c, a);
         #include <colorspace_fragment>
+        // Dither: the shaded paper is a slow gradient that bands in 8 bits.
+        float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+        gl_FragColor.rgb += (n - 0.5) / 255.0;
       }`,
     transparent: true,
     side: THREE.DoubleSide,
@@ -366,7 +379,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   skill.position.copy(skillPos);
   const skillCore = new THREE.Mesh(
     new THREE.BoxGeometry(1, 1, 1),
-    new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85 }),
+    new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85, depthWrite: false }),
   );
   skillCore.scale.setScalar(0.62);
   const skillEdges = new THREE.LineSegments(
@@ -379,6 +392,12 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   const sparkSeed = Array.from({ length: SPARKS }, (_, i) => ({ page: i % PAGES_S, off: rand(), lift: (rand() - 0.5) * 2.2, speed: 0.18 + rand() * 0.16 }));
   const skillHalo = glow(1);
   (skillHalo.geometry.getAttribute('position') as THREE.BufferAttribute).setXYZ(0, skillPos.x, skillPos.y, skillPos.z);
+  // The halo sits inside the cube; both are see-through and at one spot, so left to the
+  // renderer's depth sort they swapped order from one frame to the next and the glow blinked.
+  // The cube also writes no depth, or its turning faces hid the glow on some frames.
+  salesPages.frustumCulled = false;
+  skill.traverse((o: THREE.Object3D) => (o.renderOrder = 1));
+  skillHalo.renderOrder = 2;
   scene.add(salesPages, skill, sparks, skillHalo);
 
   // ---------- Pinecone: the bars ----------
@@ -588,6 +607,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       ordered.push(new THREE.Vector3(Q.x + (col - 3.5) * 0.88, Q.y + (3.5 - row) * 1.1, Q.z));
     }
   }
+  // Their pages travel (see flock), so a bounding sphere measured once would cull them.
+  splunkPages.frustumCulled = false;
   scene.add(splunkPages);
 
   // ---------- Workshop: 200+ lights facing one lamp ----------
@@ -636,6 +657,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   beam.position.copy(lampAt).add(new THREE.Vector3(0, -1.2, 0));
   const lampLight = new THREE.PointLight('#ffffff', 0, 34, 1.1);
   lampLight.position.copy(lampAt);
+  const crowdBase = Float32Array.from((crowd.geometry.getAttribute('position') as THREE.BufferAttribute).array as Float32Array);
+  let crowdMoved = false;
   scene.add(floor, stage, post, lampShade, beam, lampLight, crowd, lamp);
 
   // ---------- More: pages drifting past ----------
@@ -648,7 +671,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     for (let i = 0; i < DRIFT; i++) {
       drift.push({
         // On a phone the heading takes the top of the screen, so the pages keep to the lower half.
-        p: new THREE.Vector3(M.x + (r() - 0.5) * 110, mobile ? M.y - 2.5 - r() * 6 : M.y + (r() - 0.5) * 12, M.z - 6 - r() * 26),
+        p: new THREE.Vector3(M.x + 12 + (r() - 0.5) * 100, mobile ? M.y - 2.5 - r() * 6 : M.y + (r() - 0.5) * 12, M.z - 6 - r() * 26),
         r: new THREE.Euler(r() * 6, r() * 6, r() * 6),
         spin: (r() - 0.5) * 0.4,
       });
@@ -659,7 +682,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   // ---------- Return: the sheet that flies back ----------
   const returnSheet = new THREE.Mesh(
     new THREE.PlaneGeometry(1, 1),
-    new THREE.MeshBasicMaterial({ color: '#ffffff', map: texPath, fog: false, side: THREE.DoubleSide, depthTest: false, transparent: true }),
+    new THREE.MeshBasicMaterial({ color: '#ffffff', map: texPath, fog: false, side: THREE.DoubleSide, depthTest: false, transparent: true, dithering: true }),
   );
   returnSheet.renderOrder = 10;
   returnSheet.visible = false;
@@ -756,14 +779,23 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     const splB = station(Q, new THREE.Vector3(1.6, 0.5, narrow ? 19 : 13), 0.52);
     const wsA = station(W.clone().add(new THREE.Vector3(0, 1, -4)), new THREE.Vector3(0, 9, narrow ? 26 : 20), 0.3);
     const wsB = station(W.clone().add(new THREE.Vector3(0, 1.6, -8)), new THREE.Vector3(0, 1.4, narrow ? 12 : 8.5), 0.26);
-    const moreA = { pos: new THREE.Vector3(M.x - 34, M.y + 1, M.z + 10), look: new THREE.Vector3(M.x - 34, M.y, M.z - 14) };
-    const moreB = { pos: new THREE.Vector3(M.x + 34, M.y + 1, M.z + 10), look: new THREE.Vector3(M.x + 34, M.y, M.z - 14) };
+    // Leaving the workshop the camera cranes up over the lamp and the stage (wsUp), already
+    // drifting right, then runs on to the right past the drifting pages: one heading the
+    // whole way, never a stop and a turn.
+    const wsUp = { pos: new THREE.Vector3(W.x + 2, W.y + 7.5, W.z - 5), look: new THREE.Vector3(W.x + 4, W.y + 5, W.z - 28) };
+    const moreA = { pos: new THREE.Vector3(M.x + 6, M.y + 1, M.z + 10), look: new THREE.Vector3(M.x + 6, M.y, M.z - 14) };
+    const moreB = { pos: new THREE.Vector3(M.x + 46, M.y + 1, M.z + 10), look: new THREE.Vector3(M.x + 46, M.y, M.z - 14) };
 
+    // One continuous camera path. Each act has two stations: the camera arrives at the first
+    // a quarter screen after the act's title has pinned, drifts to the second while the body
+    // is read, and leaves for the next act from `leave` (set by the page), so every move
+    // between sets is spread over a screen and more of scroll, overlapping the end of one
+    // act's text and the arrival of the next title.
     const k: Key[] = [];
     const vh = layout.vh;
-    k.push({ y: layout.breakTop, st: sheetView, ease: true });
+    k.push({ y: layout.breakTop, st: sheetView });
     const foldEnd = layout.breakTop + layout.breakH - vh;
-    k.push({ y: foldEnd, st: dojoA, ease: true });
+    k.push({ y: foldEnd, st: dojoA });
     const stations: Record<string, [Station, Station]> = {
       dojo: [dojoA, dojoB],
       sales: [salesA, salesB],
@@ -772,51 +804,247 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       splunk: [splA, splB],
       workshop: [wsA, wsB],
     };
+    approach = {};
+    flock = {};
+    let prev = foldEnd;
     for (const a of layout.acts) {
       const st = stations[a.scene];
       if (!st) continue;
-      if (a.scene !== 'dojo') k.push({ y: a.top, st: st[0], ease: true });
-      k.push({ y: Math.max(a.top + 1, a.bottom - vh), st: st[1], ease: a.scene === 'workshop' });
+      let arrive = prev;
+      if (a.scene !== 'dojo') {
+        arrive = Math.max(prev + vh * 0.5, a.top + vh * 0.25);
+        k.push({ y: arrive, st: st[0] });
+        approach[a.scene] = [prev, arrive];
+      }
+      const leave = Math.max(arrive + 1, Math.min(a.bottom - vh, a.leave ?? a.bottom - vh));
+      k.push({ y: leave, st: st[1] });
+      prev = leave;
     }
     if (layout.more) {
-      k.push({ y: layout.more.top, st: moreA, ease: true });
-      k.push({ y: layout.more.top + layout.more.trip, st: moreB, ease: false });
+      // The cards' title pins at more.top; the camera reaches the pages a third of a screen
+      // later, already moving sideways, so the trip from the workshop spans well over a screen.
+      const at = layout.more.top + vh * 0.35;
+      approach.more = [prev, at];
+      k.push({ y: prev + (at - prev) * 0.4, st: wsUp });
+      k.push({ y: Math.max(prev + 1, at), st: moreA });
+      k.push({ y: Math.max(prev + 2, layout.more.top + layout.more.trip), st: moreB });
     }
-    k.push({ y: layout.returnTop + layout.returnH - vh, st: moreB, ease: false });
+    k.push({ y: layout.returnTop + layout.returnH - vh, st: moreB });
     keys = k.sort((a, b) => a.y - b.y);
+    for (let i = 1; i < keys.length; i++) keys[i].y = Math.max(keys[i].y, keys[i - 1].y + 1);
+    spline();
+    buildSmooth(foldEnd - vh * 0.55, keys[keys.length - 1].y, vh);
+    // Where each set's pages wait on the way in: just in front of the camera a third of the way
+    // through its trip, right of the reading column.
+    for (const [name, center] of [['sales', S], ['splunk', Q], ['essay', E], ['workshop', W]] as const) {
+      const w = approach[name];
+      flock[name] = undefined;
+      if (!w) continue;
+      cameraAt(w[0] + (w[1] - w[0]) * 0.3);
+      const dir = camLook.clone().sub(camPos).normalize();
+      const right = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize();
+      const dist = narrow ? 20 : 14;
+      const side = narrow ? 0 : Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * dist * camera.aspect * 0.3;
+      flock[name] = camPos.clone().addScaledVector(dir, dist).addScaledVector(right, side).sub(center);
+    }
     returnSheet.scale.set(sheetW * 1.01, sheetH * 1.01, 1);
     dirty = true;
   }
 
-  const camPos = new THREE.Vector3();
-  const camLook = new THREE.Vector3();
-  function cameraAt(y: number) {
-    if (!keys.length) return;
-    if (y <= keys[0].y) {
-      camPos.copy(keys[0].st.pos);
-      camLook.copy(keys[0].st.look);
-      return;
-    }
-    for (let i = 0; i < keys.length - 1; i++) {
-      const a = keys[i];
-      const b = keys[i + 1];
-      if (y <= b.y) {
-        let t = b.y === a.y ? 1 : (y - a.y) / (b.y - a.y);
-        t = b.ease ? easeInOut(t) : t;
-        camPos.lerpVectors(a.st.pos, b.st.pos, t);
-        camLook.lerpVectors(a.st.look, b.st.look, t);
-        return;
+  /**
+   * The pages of Salesforce and Splunk, the essay's slips and the workshop's lights do not
+   * wait at their sets: through the first quarter of the camera's trip they hang loose in its
+   * path (this offset from the set), then fly home as it arrives, so the trip between two sets
+   * is never empty sky.
+   */
+  let flock: Record<string, THREE.Vector3 | undefined> = {};
+  /** How far off home a set's pages still are (1 in the camera's path, 0 home), and how big (they grow in as the trip starts). */
+  const flockAt = (name: string, y: number): [number, number] => {
+    if (!flock[name]) return [0, 1];
+    const k = approachOf(name, y);
+    return [1 - easeInOut(clamp((k - 0.25) / 0.5)), smooth(clamp(k / 0.15))];
+  };
+  const jit = Array.from({ length: 64 }, (_, i) => {
+    const r = rng(500 + i);
+    return new THREE.Vector3((r() - 0.5) * 7, (r() - 0.5) * 4.5, (r() - 0.5) * 5);
+  });
+  /** Where each act's set comes into view: the scroll span from the last act's leaving to this one's arrival. */
+  let approach: Record<string, [number, number]> = {};
+  const approachOf = (name: string, y: number) => {
+    const w = approach[name];
+    return w ? clamp((y - w[0]) / Math.max(1, w[1] - w[0])) : 1;
+  };
+
+  // The camera path is a monotone cubic (Fritsch-Carlson) through the keys, each of the six
+  // numbers (position and look-at point) on its own. Its speed never jumps at a key, unlike a
+  // chain of separate eases, and it never overshoots a station.
+  let kv: number[][] = [];
+  let km: number[][] = [];
+  const valsOf = (s: Station) => [s.pos.x, s.pos.y, s.pos.z, s.look.x, s.look.y, s.look.z];
+  function spline() {
+    kv = keys.map((key) => valsOf(key.st));
+    km = kv.map(() => [0, 0, 0, 0, 0, 0]);
+    for (let i = 1; i < keys.length - 1; i++) {
+      const h0 = keys[i].y - keys[i - 1].y;
+      const h1 = keys[i + 1].y - keys[i].y;
+      for (let c = 0; c < 6; c++) {
+        const d0 = (kv[i][c] - kv[i - 1][c]) / h0;
+        const d1 = (kv[i + 1][c] - kv[i][c]) / h1;
+        if (d0 * d1 <= 0) continue;
+        const w1 = 2 * h1 + h0;
+        const w2 = h1 + 2 * h0;
+        km[i][c] = (w1 + w2) / (w1 / d0 + w2 / d1);
       }
     }
-    const last = keys[keys.length - 1];
-    camPos.copy(last.st.pos);
-    camLook.copy(last.st.look);
   }
 
-  const stageProgress = (name: string, y: number) => {
+  const camPos = new THREE.Vector3();
+  const camLook = new THREE.Vector3();
+  const cv = [0, 0, 0, 0, 0, 0];
+
+  // The curve above passes each station at the scroll offset it is keyed to, but its speed
+  // still turns a sharp corner wherever a slow drift meets a trip to the next set. So from the
+  // landing on, the camera runs on a smoothed copy: the curve sampled every STEP px and
+  // blurred along the scroll (three box passes, a near-Gaussian a third of a screen wide),
+  // which rounds every change of speed and direction into a gradual one. The look-at point is
+  // sampled a little ahead (LEAD), so the camera turns toward the next set before it travels,
+  // and the next set is in view through the trip instead of empty sky between two sets.
+  const STEP = 6;
+  const BLUR = 0.7; // box width, in screens
+  const LEAD = 0.15; // screens
+  let tab = new Float32Array(0);
+  let tabFrom = 0;
+  let tabN = 0;
+  let tabBlend = 1;
+  function buildSmooth(from: number, to: number, vh: number) {
+    const n = Math.max(2, Math.ceil((to - from) / STEP) + 1);
+    const r = Math.max(1, Math.round((vh * BLUR) / STEP / 2));
+    const lead = Math.round((vh * LEAD) / STEP);
+    const pad = 3 * r + lead + 2;
+    const total = n + 2 * pad;
+    let a = new Float32Array(total * 6);
+    let b = new Float32Array(total * 6);
+    for (let j = 0; j < total; j++) {
+      rawAt(clamp(from + (j - pad) * STEP, from, to));
+      for (let c = 0; c < 6; c++) a[j * 6 + c] = cv[c];
+    }
+    // Look ahead.
+    for (let j = 0; j < total; j++) {
+      const s = Math.min(total - 1, j + lead) * 6;
+      for (let c = 3; c < 6; c++) b[j * 6 + c] = a[s + c];
+    }
+    for (let j = 0; j < total; j++) for (let c = 3; c < 6; c++) a[j * 6 + c] = b[j * 6 + c];
+    // Three box passes (running sums, ends held).
+    const w = 2 * r + 1;
+    for (let pass = 0; pass < 3; pass++) {
+      for (let c = 0; c < 6; c++) {
+        let sum = 0;
+        for (let k = -r; k <= r; k++) sum += a[clamp(k, 0, total - 1) * 6 + c];
+        for (let j = 0; j < total; j++) {
+          b[j * 6 + c] = sum / w;
+          sum += a[Math.min(total - 1, j + r + 1) * 6 + c] - a[Math.max(0, j - r) * 6 + c];
+        }
+      }
+      [a, b] = [b, a];
+    }
+    tab = a.slice(pad * 6, (pad + n) * 6);
+    tabFrom = from;
+    tabN = n;
+    // Eases from the exact curve onto the smoothed one over the last of the landing, so the
+    // camera settles into the room instead of braking at it.
+    tabBlend = vh * 0.9;
+  }
+
+  function cameraAt(y: number) {
+    rawAt(y);
+    if (!tabN || y <= tabFrom) return;
+    const f = Math.min(tabN - 1.0001, (y - tabFrom) / STEP);
+    const j = Math.floor(f);
+    const s = f - j;
+    const w = smooth(clamp((y - tabFrom) / tabBlend));
+    for (let c = 0; c < 6; c++) {
+      const t = tab[j * 6 + c] + (tab[(j + 1) * 6 + c] - tab[j * 6 + c]) * s;
+      cv[c] += (t - cv[c]) * w;
+    }
+    camPos.set(cv[0], cv[1], cv[2]);
+    camLook.set(cv[3], cv[4], cv[5]);
+  }
+
+  function rawAt(y: number) {
+    const n = keys.length;
+    if (!n) return;
+    if (y <= keys[0].y || n === 1) {
+      for (let c = 0; c < 6; c++) cv[c] = kv[0][c];
+    } else if (y >= keys[n - 1].y) {
+      for (let c = 0; c < 6; c++) cv[c] = kv[n - 1][c];
+    } else {
+      let i = 0;
+      while (i < n - 2 && y > keys[i + 1].y) i++;
+      const h = keys[i + 1].y - keys[i].y;
+      const s = (y - keys[i].y) / h;
+      const s2 = s * s;
+      const s3 = s2 * s;
+      const h00 = 2 * s3 - 3 * s2 + 1;
+      const h10 = s3 - 2 * s2 + s;
+      const h01 = -2 * s3 + 3 * s2;
+      const h11 = s3 - s2;
+      for (let c = 0; c < 6; c++) cv[c] = h00 * kv[i][c] + h10 * h * km[i][c] + h01 * kv[i + 1][c] + h11 * h * km[i + 1][c];
+    }
+    camPos.set(cv[0], cv[1], cv[2]);
+    camLook.set(cv[3], cv[4], cv[5]);
+  }
+
+  /** How far the paper has tipped back (0 flat, 1 on the floor). */
+  const foldAt = (y: number) => (L ? clamp((y - L.breakTop) / Math.max(1, (L.breakH - L.vh) * 0.75)) : 0);
+  /**
+   * How far the returning paper has come (0 not yet, 1 covering the screen). It sets out
+   * while the side projects are still sliding away, so the screen never sits empty between.
+   */
+  const returnAt = (y: number) => {
+    if (!L) return 0;
+    const from = L.returnTop - L.vh * 0.7;
+    return clamp((y - from) / Math.max(1, L.returnTop + L.returnH - L.vh - from));
+  };
+
+  // Paper or dusk under the masthead, worked out from where the sheets really are on screen
+  // each drawn frame: paper while a sheet's top edge is still above the masthead's name, dusk
+  // once it has dropped below. While that edge crosses the masthead's band (BAND, its fade
+  // included), the band itself is better left out (band()): no reading text passes under
+  // it then, and a band of either ground would lie half over the other.
+  const MAST = 48;
+  const BAND: [number, number] = [20, 150];
+  const corner = new THREE.Vector3();
+  let groundNow: 'paper' | 'dusk' = 'paper';
+  let edgeNow = Infinity;
+  function screenY(obj: THREE.Object3D, x: number, y: number) {
+    corner.set(x, y, 0).applyMatrix4(obj.matrixWorld).project(camera);
+    return (-corner.y * 0.5 + 0.5) * canvas.clientHeight;
+  }
+  function measureGround(fold: number, retP: number) {
+    edgeNow = Infinity;
+    if (fold < 1) {
+      sheet.updateMatrixWorld();
+      edgeNow = (screenY(sheet, -0.5, 1) + screenY(sheet, 0.5, 1)) / 2;
+    }
+    if (retP > 0) {
+      returnSheet.updateMatrixWorld();
+      edgeNow = Math.min(edgeNow, Math.max(screenY(returnSheet, -0.5, 0.5), screenY(returnSheet, 0.5, 0.5)));
+    }
+    groundNow = edgeNow <= MAST ? 'paper' : 'dusk';
+  }
+
+  /**
+   * How far an act's set has played (0 to 1). It starts while the camera is still on its way
+   * (`early`, from 15% of the approach), so a set is already moving as it comes out of the
+   * fog instead of waiting, still, until its title pins; it finishes when the stage does.
+   */
+  const stageProgress = (name: string, y: number, early = true) => {
     const a = actOf(name);
     if (!a || !L) return 0;
-    return clamp((y - a.stageTop) / Math.max(1, a.stageH - L.vh));
+    const end = a.stageTop + Math.max(1, a.stageH - L.vh);
+    const w = approach[name];
+    const from = early && w ? Math.min(a.stageTop, w[0] + (w[1] - w[0]) * 0.15) : a.stageTop;
+    return clamp((y - from) / Math.max(1, end - from));
   };
 
   // ---------- Per-frame ----------
@@ -831,8 +1059,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
 
   function frame(y: number, time: number): boolean {
     if (!L) return false;
-    const fold = clamp((y - L.breakTop) / Math.max(1, (L.breakH - L.vh) * 0.75));
-    const retP = clamp((y - L.returnTop) / Math.max(1, L.returnH - L.vh));
+    const fold = foldAt(y);
+    const retP = returnAt(y);
     // While the screen is all paper nothing moves: draw it once, then idle.
     const allPaper = fold <= 0 || retP >= 1;
     if (allPaper && !dirty && lastAllPaper) return false;
@@ -843,10 +1071,12 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     cameraAt(y);
     camera.position.copy(camPos);
     camera.lookAt(camLook);
+    camera.updateMatrixWorld();
     sky.position.copy(camera.position);
 
-    // The sheet: flat to the screen, then tipping back onto the floor.
-    const f = easeInOut(fold);
+    // The sheet: flat to the screen, then tipping back onto the floor. A sine ease, so the
+    // tip starts from rest at the first pixel of the break and never whips through its middle.
+    const f = easeSine(fold);
     sheet.rotation.x = -f * Math.PI * 0.5;
     sheet.rotation.z = Math.sin(f * Math.PI) * 0.035;
     // Flat, the sheet is plain paper under the page's own text. From the first pixel of the
@@ -858,11 +1088,15 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     // The opening's words leave the paper as it lands, so they never sit behind the first title.
     sheetMat.uniforms.uInk.value = 1 - smooth(clamp((fold - 0.6) / 0.3));
 
-    // Dojo seats rise as the paper lands, then light up.
-    const dojoP = stageProgress('dojo', y);
+    // Dojo seats rise as the paper lands, then light up one by one, starting as the camera
+    // settles (so the landing never holds on a still, empty room) and done once the title has pinned.
+    // Each seat eases on over a short stretch instead of switching.
+    const da = actOf('dojo');
     const rise = clamp((fold - 0.55) / 0.45);
-    const litCount = Math.round(LIT * clamp((dojoP - 0.12) / 0.7));
-    const seatVisible = rise > 0 && y < (actOf('dojo')?.bottom ?? 0) + L.vh;
+    const litFrom = L.breakTop + L.breakH - L.vh + L.vh * 0.1;
+    const litTo = da ? da.stageTop + (da.stageH - L.vh) * 0.82 : litFrom + 1;
+    const litF = (LIT + 3) * clamp((y - litFrom) / Math.max(1, litTo - litFrom));
+    const seatVisible = rise > 0 && y < (da?.bottom ?? 0) + L.vh;
     seats.visible = seatGlow.visible = seatVisible;
     if (seatVisible) {
       const gp = seatGlow.geometry.getAttribute('position') as THREE.BufferAttribute;
@@ -876,13 +1110,13 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
         sc.set(seatScale.v, seatScale.v * Math.max(0.001, r), seatScale.v);
         m4.compose(b, q, sc);
         seats.setMatrixAt(i, m4);
-        const on = litRank[i] < litCount;
-        tmpC.copy(on ? lit : dim);
+        const on = litRank[i] < LIT ? smooth(clamp((litF - litRank[i]) / 3)) : 0;
+        tmpC.copy(dim).lerp(lit, on);
         seats.setColorAt(i, tmpC);
         // A warm pool on the floor under each lit seat, not a sprite on its back.
         gp.setXYZ(i, b.x, 0.03, b.z);
         const flicker = 0.88 + 0.12 * Math.sin(time * 2.1 + i * 1.7);
-        ga.setX(i, on ? flicker * 0.42 * r : 0);
+        ga.setX(i, on * flicker * 0.42 * r);
         gs.setX(i, 1.15 * seatScale.v);
       }
       seats.instanceMatrix.needsUpdate = true;
@@ -891,17 +1125,23 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     }
 
     // Salesforce: the pages fan out, sparks stream across, the skill takes shape.
+    // Each set is drawn from about where the fog has all but hidden it (fogFar), so nothing
+    // appears or vanishes in one frame; the lights, which fog does not dim, fade with distance.
     const salesP = stageProgress('sales', y);
-    const nearSales = camera.position.distanceTo(S) < 60;
+    const [salesAway, salesGrow] = flockAt('sales', y);
+    const dSales = camera.position.distanceTo(S);
+    const nearSales = dSales < Math.max(60, fogFar);
+    const salesLight = nearFade(dSales, 60);
     salesPages.visible = skill.visible = sparks.visible = skillHalo.visible = nearSales;
     if (nearSales) {
       for (let i = 0; i < PAGES_S; i++) {
         const pose = salesPagePose[i];
         const fan = easeOut(clamp(salesP * 2.2 - i * 0.04));
         v.copy(pose.p).lerp(salesStack, 1 - fan);
-        v.y += Math.sin(time * 0.6 + i) * 0.06;
-        q.setFromEuler(eu.set(pose.r.x * fan, pose.r.y, pose.r.z * fan));
-        m4.compose(v, q, sc.set(1, 1, 1));
+        v.y += Math.sin(time * 0.6 + i) * (0.06 + 0.3 * salesAway);
+        if (salesAway > 0) v.addScaledVector(flock.sales!, salesAway).addScaledVector(jit[i], salesAway);
+        q.setFromEuler(eu.set(pose.r.x * fan + salesAway * (jit[i].x + time * 0.2), pose.r.y + salesAway * jit[i].y, pose.r.z * fan));
+        m4.compose(v, q, sc.setScalar(Math.max(0.001, salesGrow)));
         salesPages.setMatrixAt(i, m4);
       }
       salesPages.instanceMatrix.needsUpdate = true;
@@ -918,7 +1158,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
         const yy = (1 - t) * (1 - t) * from.y + 2 * (1 - t) * t * mid + t * t * skillPos.y;
         const z = lerp(from.z, skillPos.z, t) + Math.sin(t * Math.PI) * s.lift * 0.5;
         pos.setXYZ(i, x, yy, z);
-        al.setX(i, flow * Math.sin(t * Math.PI) * 0.9);
+        al.setX(i, flow * salesLight * (1 - salesAway) * Math.sin(t * Math.PI) * 0.9);
         sz.setX(i, 0.22);
       }
       pos.needsUpdate = al.needsUpdate = sz.needsUpdate = true;
@@ -927,7 +1167,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       skill.rotation.set(time * 0.25, time * 0.4, 0);
       const ha = skillHalo.geometry.getAttribute('aAlpha') as THREE.BufferAttribute;
       const hs = skillHalo.geometry.getAttribute('aSize') as THREE.BufferAttribute;
-      ha.setX(0, build * (0.8 + 0.2 * Math.sin(time * 2)));
+      ha.setX(0, build * salesLight * (0.8 + 0.2 * Math.sin(time * 2)));
       hs.setX(0, 7);
       ha.needsUpdate = hs.needsUpdate = true;
     }
@@ -951,14 +1191,18 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
 
     // Essay: the line of words holds, then comes apart. Words drift away from each other,
     // each one breaks into its slips, and some slips fade into the fog.
-    const essayP = stageProgress('essay', y);
-    const nearEssay = words.count > 0 && camera.position.distanceTo(E) < 50;
+    // The line arrives whole and only comes apart once its title has pinned.
+    const essayP = stageProgress('essay', y, false);
+    const dEssay = camera.position.distanceTo(E);
+    const nearEssay = words.count > 0 && dEssay < Math.max(50, fogFar);
     words.visible = crumbs.visible = nearEssay;
     if (nearEssay) {
       const t = clamp((essayP - 0.12) / 0.74);
-      // The line fades up as the camera leaves Pinecone, so it never hangs behind that title.
-      const ea = actOf('essay');
-      const appear = ea ? smooth(clamp((y - (ea.top - L.vh * 1.1)) / (L.vh * 0.9))) : 1;
+      // The line fades up while the camera comes in from Splunk, so it never hangs behind that
+      // title, and fades with distance (as well as fog) once the camera leaves.
+      // On the way in, its slips drift loose in the camera's path and come together into the line.
+      const [essayAway, essayGrow] = flockAt('essay', y);
+      const appear = essayGrow * nearFade(dEssay, 50);
       const bob = Math.sin(time * 0.5) * 0.05;
       for (let k = 0; k < words.count; k++) {
         const f = frags[k];
@@ -966,7 +1210,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
         const spread = (f.word - (nWords - 1) / 2) * 0.55 * smooth(clamp(t * 1.6));
         v.set(E.x + f.cx + spread, E.y + bob, E.z).addScaledVector(f.dir, e * e * 1.6);
         v.y += Math.sin(time * 0.7 + k) * 0.06 * e;
-        q.setFromEuler(eu.set(f.rot.x * e, f.rot.y * e, f.rot.z * e));
+        if (essayAway > 0) v.addScaledVector(flock.essay!, essayAway).addScaledVector(jit[k], essayAway * 0.5);
+        const loose = Math.max(e, essayAway);
+        q.setFromEuler(eu.set(f.rot.x * loose, f.rot.y * loose, f.rot.z * loose));
         const shrink = 1 - 0.4 * e * f.loss;
         // Whole, the slips meet edge to edge; the seams open as the line comes apart.
         m4.compose(v, q, sc.set(f.w * shrink * lerp(1.004, 0.95, e), slipH * shrink, 1));
@@ -998,7 +1244,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
 
     // Splunk: scattered pages fall into a grid.
     const splP = stageProgress('splunk', y);
-    const nearSplunk = camera.position.distanceTo(Q) < 70;
+    const [splAway, splGrow] = flockAt('splunk', y);
+    const nearSplunk = camera.position.distanceTo(Q) < Math.max(70, fogFar);
     splunkPages.visible = nearSplunk;
     if (nearSplunk) {
       for (let i = 0; i < PAGES_Q; i++) {
@@ -1007,8 +1254,10 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
         v.lerpVectors(s.p, ordered[i], t);
         const wob = (1 - t) * 0.3;
         v.y += Math.sin(time * 0.7 + i) * wob;
+        // On the way in, the scatter is pulled into the camera's path and drawn closer together.
+        if (splAway > 0) v.lerp(Q, splAway * 0.55).addScaledVector(flock.splunk!, splAway).addScaledVector(jit[i], splAway * 0.6);
         q.setFromEuler(eu.set(s.r.x * (1 - t) + time * 0.1 * (1 - t), s.r.y * (1 - t), s.r.z * (1 - t)));
-        m4.compose(v, q, sc.set(1, 1, 1));
+        m4.compose(v, q, sc.setScalar(Math.max(0.001, splGrow)));
         splunkPages.setMatrixAt(i, m4);
       }
       splunkPages.instanceMatrix.needsUpdate = true;
@@ -1016,29 +1265,51 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
 
     // Workshop: the crowd comes on row by row from the front.
     const wsP = stageProgress('workshop', y);
-    const nearWs = camera.position.distanceTo(W) < 80;
+    const [wsAway, wsGrow] = flockAt('workshop', y);
+    const dWs = camera.position.distanceTo(W);
+    const nearWs = dWs < Math.max(80, fogFar);
     crowd.visible = lamp.visible = stage.visible = post.visible = lampShade.visible = beam.visible = nearWs;
-    const wa = actOf('workshop');
-    floorMat.opacity = wa ? smooth(clamp((y - (wa.top - L.vh * 0.9)) / (L.vh * 0.8))) : 1;
+    // The floor, the lamp and its beam come up together while the camera heads for the workshop.
+    const wsIn = smooth(clamp((approachOf('workshop', y) - 0.05) / 0.8));
+    floorMat.opacity = wsIn;
     floor.visible = nearWs && floorMat.opacity > 0.001;
+    const wsLight = Math.min(nearFade(dWs, 80), wsIn);
     lampLight.intensity = 0;
     if (nearWs) {
       const al = crowd.geometry.getAttribute('aAlpha') as THREE.BufferAttribute;
       for (let i = 0; i < CROWD; i++) {
-        const on = clamp(wsP * 14 - crowdRow[i] * 1.1);
-        al.setX(i, on * (0.8 + 0.2 * Math.sin(time * 1.6 + i * 2.3)));
+        // On the way in they drift in the camera's path like fireflies, all lit, then settle.
+        const on = Math.max(clamp(wsP * 14 - crowdRow[i] * 1.1), wsAway * wsGrow);
+        al.setX(i, on * nearFade(dWs, 80) * (0.8 + 0.2 * Math.sin(time * 1.6 + i * 2.3)));
       }
       al.needsUpdate = true;
+      if (wsAway > 0 || crowdMoved) {
+        const cp = crowd.geometry.getAttribute('position') as THREE.BufferAttribute;
+        const off = flock.workshop;
+        for (let i = 0; i < CROWD; i++) {
+          const j = jit[i % 64];
+          const s = (0.9 + (i >> 6) * 0.25) * wsAway;
+          cp.setXYZ(
+            i,
+            // (kept to the right, away from the reading column)
+            crowdBase[i * 3] + (off ? off.x * wsAway : 0) + (Math.abs(j.x) + 1) * s,
+            crowdBase[i * 3 + 1] + (off ? off.y * wsAway : 0) + j.y * s + Math.sin(time * 0.8 + i) * 0.25 * wsAway,
+            crowdBase[i * 3 + 2] + (off ? off.z * wsAway : 0) + j.z * s,
+          );
+        }
+        cp.needsUpdate = true;
+        crowdMoved = wsAway > 0;
+      }
       const la = lamp.geometry.getAttribute('aAlpha') as THREE.BufferAttribute;
       const on = clamp(wsP * 3);
-      la.setX(0, 0.6 + 0.4 * on);
+      la.setX(0, (0.6 + 0.4 * on) * wsLight);
       la.needsUpdate = true;
-      lampLight.intensity = 3 + 7 * on;
-      beam.material.opacity = 0.03 + 0.045 * on;
+      lampLight.intensity = (3 + 7 * on) * wsLight;
+      beam.material.opacity = (0.03 + 0.045 * on) * wsLight;
     }
 
     // More: pages drift and turn.
-    const nearMore = camera.position.distanceTo(M) < 90;
+    const nearMore = camera.position.distanceTo(M) < Math.max(90, fogFar);
     driftPages.visible = nearMore;
     if (nearMore) {
       for (let i = 0; i < DRIFT; i++) {
@@ -1061,8 +1332,12 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       const near = 1 - Math.pow(1 - t, 2.2);
       returnSheet.position.set(0, lerp(0.9, 0, t), lerp(-64, -D, near));
       returnSheet.rotation.set(lerp(-0.62, 0, t), lerp(0.34, 0, t), lerp(0.22, 0, t));
-      returnSheet.material.color.setScalar(lerp(0.72, 1, smooth(t)));
+      // A touch of dusk on it far off, gone well before it lands, so it never lands grey.
+      returnSheet.material.color.setScalar(lerp(0.8, 1, smooth(clamp(retP / 0.6))));
+      // It comes out of the distance rather than appearing there.
+      returnSheet.material.opacity = smooth(clamp(retP / 0.14));
     }
+    measureGround(fold, retP);
 
     stars.rotation.y = time * 0.004;
     renderer.render(scene, camera);
@@ -1207,12 +1482,20 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   /** Paper or dusk under the masthead at this scroll position. */
   function ground(y: number): 'paper' | 'dusk' {
     if (!L) return 'paper';
-    if (y < L.breakTop) return 'paper';
-    const fold = clamp((y - L.breakTop) / Math.max(1, (L.breakH - L.vh) * 0.75));
-    if (y < L.breakTop + L.breakH) return fold > 0.06 ? 'dusk' : 'paper';
-    const retP = clamp((y - L.returnTop) / Math.max(1, L.returnH - L.vh));
-    if (y >= L.returnTop) return retP > 0.97 ? 'paper' : 'dusk';
-    return 'dusk';
+    // All paper (the world idles and frame() measures nothing): before the fold, after the return.
+    if (foldAt(y) <= 0 || returnAt(y) >= 1) return 'paper';
+    return groundNow;
+  }
+  /**
+   * How much of the masthead's band to show (0 to 1), straight from where the sheet's top edge
+   * is this frame: none while the edge crosses the band, coming back as the edge moves clear,
+   * on the paper side over the last 20 px and on the dusk side over 60 px. No timed fade, so it
+   * keeps up however fast the edge crosses.
+   */
+  function band(y: number) {
+    if (!L || foldAt(y) <= 0 || returnAt(y) >= 1) return 1;
+    if (edgeNow <= BAND[0]) return clamp((BAND[0] - edgeNow) / 20);
+    return clamp((edgeNow - BAND[1]) / 60);
   }
 
   /**
@@ -1281,7 +1564,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   }
   canvas.dataset.ratio = String(ratios[0]);
 
-  return { frame, setLayout, setPalette, ground, warm, invalidate, degrade, renderer, setPine, pickPine, pineTagAt };
+  return { frame, setLayout, setPalette, ground, band, warm, invalidate, degrade, renderer, camera, setPine, pickPine, pineTagAt };
 }
 
 export type World = ReturnType<typeof createWorld>;

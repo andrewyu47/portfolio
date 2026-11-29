@@ -85,10 +85,10 @@
     color-mix(in srgb, var(--dusk) 0%, transparent) 74%
   );
   opacity: 0;
-  transition: opacity 0.8s var(--ease);
 }
+/* Its strength follows the scroll (main.ts sets --shade). */
 html.gl.shade .scrim {
-  opacity: 1;
+  opacity: var(--shade, 1);
 }
 @media (max-width: 760px) {
   .gl .scrim {
@@ -283,6 +283,34 @@ html.gl.shade .scrim {
 .motion .act__title.in .w {
   opacity: 1;
   transform: none;
+}
+/* With the world on, a title's words rise with the scroll instead of on a timer, so a title
+   is never half there over the wrong scene and reverses cleanly on the way back up. main.ts
+   sets --in (0 to 1) on the act; each word (--i of --n) takes its turn inside that span. */
+html.motion.gl .act[data-scene] .act__title .w {
+  --k: clamp(0, calc(var(--in, 0) * (1 + (var(--n, 1) - 1) * 0.08) - var(--i) * 0.08), 1);
+  opacity: var(--k);
+  transform: translateY(calc((1 - var(--k)) * 0.5em)) rotate(calc((1 - var(--k)) * 1.5deg));
+  transition: none;
+}
+/* While the paper's top edge crosses the masthead (tipping back, or flying in to land), the
+   masthead's band steps aside and comes back on the far side, so no band of one ground ever
+   lies over the other. How much shows (--band) follows the sheet's edge each frame
+   (world.ts band()), never a timed fade that could lag behind it. */
+html.gl .mast::before,
+html.gl .mast::after {
+  transition: none;
+}
+html.gl:not([data-ground='dusk']) .mast::before,
+html.gl[data-ground='dusk'] .mast::after {
+  opacity: var(--band, 1);
+}
+/* The section's name in the masthead fades out, changes, and fades back in (main.ts). */
+.motion .mast__now {
+  transition: opacity 0.16s var(--ease);
+}
+.motion .mast__now.is-changing {
+  opacity: 0;
 }
 
 .act__body {
@@ -580,21 +608,40 @@ html.gl.shade .scrim {
     grid-template-columns: 8.5rem minmax(0, 1fr);
     gap: 10px;
   }
-  /* The scene plays behind the reading column, so the column gets a ground of its own. */
+  /* The scene plays behind the reading column, so the column gets a ground of its own,
+     feathered at the top and bottom so no hard seam slides across the scene. */
   .gl .act__body {
-    background: color-mix(in srgb, var(--dusk) var(--body-a, 82%), transparent);
+    position: relative;
+    isolation: isolate;
     padding-top: 40px;
     margin-bottom: 24vh;
     padding-bottom: 72px;
+  }
+  .gl .act__body::before {
+    content: '';
+    position: absolute;
+    inset: -96px 0 -120px 0;
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--dusk) 0%, transparent) 0%,
+      color-mix(in srgb, var(--dusk) var(--body-a, 82%), transparent) 136px,
+      color-mix(in srgb, var(--dusk) var(--body-a, 82%), transparent) calc(100% - 180px),
+      color-mix(in srgb, var(--dusk) 0%, transparent) 100%
+    );
   }
   .gl .return {
     height: 170vh;
   }
   .gl .act__pin {
     padding-top: 92px;
+    /* Its top edge is feathered too: it rises across the scene before the title pins (once
+       pinned, that edge sits under the masthead's own band). */
     background: linear-gradient(
       to bottom,
-      color-mix(in srgb, var(--dusk) var(--pin-a, 85%), transparent) 0%,
+      color-mix(in srgb, var(--dusk) 0%, transparent) 0,
+      color-mix(in srgb, var(--dusk) var(--pin-a, 85%), transparent) 72px,
       color-mix(in srgb, var(--dusk) calc(var(--pin-a, 85%) - 25%), transparent) var(--pin-hold, 34%),
       color-mix(in srgb, var(--dusk) 0%, transparent) var(--pin-end, 56%)
     );

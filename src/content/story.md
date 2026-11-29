@@ -115,14 +115,14 @@ Links (essay): Read the essay on LinkedIn
 
 ---
 
-## 5. The Mental Models workshop
+## 5. The decision-making workshop
 
-Eyebrow: Mental Models workshop
+Eyebrow: Workshop
 Title: A workshop for 200+ people.
 
-In July 2024 I gave a workshop called Mental Models for Decision Making to more than 200 people at the All-Team Training Retreat.
+In July 2024 I gave a workshop called Positioning Yourself to Optimize Decision-Making to more than 200 people at the All-Team Training Retreat.
 
-It's about simple thinking tools that help you make a hard decision without freezing up. It's the same thing I try to do with AI: take something big and confusing and give people a couple of simple ways to get a grip on it.
+It's about setting yourself up to make good decisions, so a hard choice doesn't freeze you. It's the same thing I try to do with AI: take something big and confusing and give people a couple of simple ways to get a grip on it.
 
 ---
 

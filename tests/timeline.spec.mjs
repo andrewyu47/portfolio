@@ -62,7 +62,7 @@ test.describe('/timeline', () => {
       'I started writing docs at Workday in 2015,',
       titleOf('Splunk'),
       titleOf('An essay'),
-      titleOf('Mental Models'),
+      titleOf('decision-making'),
       titleOf('Pinecone'),
       titleOf('Salesforce'),
       titleOf('Claude Dojo'),

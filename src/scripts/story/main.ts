@@ -193,9 +193,9 @@ export function start() {
   });
 
   // ---------- Smooth scroll ----------
-  // A little quicker than Lenis's default 0.1, so the page keeps up with a trackpad's own
-  // momentum instead of trailing behind it.
-  const lenis = new Lenis({ lerp: 0.15, smoothWheel: true });
+  // Lenis's own 0.1: one smoothing over the wheel's steps and the trackpad's momentum, soft
+  // enough that the camera, which follows the scroll exactly, never moves in steps.
+  const lenis = new Lenis({ lerp: 0.1, smoothWheel: true });
   document.querySelectorAll<HTMLAnchorElement>('a[href^="#"]').forEach((a) => {
     // The skip link keeps the browser's own behavior: it moves keyboard focus into the page.
     if (a.classList.contains('skip')) return;
@@ -308,7 +308,9 @@ export function start() {
         const r = range.getClientRects()[0];
         if (!r) continue;
         const top = r.top + shift;
-        if (!inView(top, r.height)) continue;
+        // A word the screen's top edge cuts through (it sits under the masthead's paper band
+        // then) is left off, or the tipping sheet would carry it sliced in half along its edge.
+        if (!inView(top, r.height) || top < 0) continue;
         const word = m[0];
         const left = r.left;
         ops.push((g) => {
@@ -382,7 +384,9 @@ export function start() {
   let nowRanges: { top: number; bottom: number; label: string }[] = [];
   let paperRanges: { top: number; bottom: number }[] = [];
 
+  let devMeasures = 0;
   function measure() {
+    if (import.meta.env.DEV) devMeasures++;
     sizeRail();
     const vh = window.innerHeight;
     const breakEl = document.querySelector<HTMLElement>('[data-break]')!;
@@ -400,7 +404,18 @@ export function start() {
       breakH: breakEl.offsetHeight,
       acts: acts.map((a) => {
         const stage = a.querySelector<HTMLElement>('[data-stage]')!;
-        return { scene: a.dataset.scene!, top: docTop(a), bottom: docTop(a) + a.offsetHeight, stageTop: docTop(stage), stageH: stage.offsetHeight };
+        const top = docTop(a);
+        const bottom = top + a.offsetHeight;
+        // The camera leaves for the next set once the act's last block (its videos, say) has
+        // passed above 60% of the screen, or, where the act ends on the chart that plays the 3D
+        // bars, once the chart's middle is a little past the middle of the screen, so the set
+        // stays behind the words and pictures that belong to it. Never earlier than 1.7 screens
+        // before the act ends, never later than one.
+        const chartEl = a.querySelector<HTMLElement>('[data-chart]');
+        const hold = chartEl ?? (a.querySelector<HTMLElement>('.act__body')?.lastElementChild as HTMLElement | null);
+        const at = !hold ? bottom : chartEl ? docTop(hold) + hold.offsetHeight / 2 - vh * 0.45 : docTop(hold) + hold.offsetHeight - vh * 0.6;
+        const leave = Math.min(bottom - vh, Math.max(bottom - vh * 1.7, at));
+        return { scene: a.dataset.scene!, top, bottom, stageTop: docTop(stage), stageH: stage.offsetHeight, leave };
       }),
       more: more ? { top: moreTop, trip, bottom: moreTop + more.offsetHeight } : undefined,
       returnTop: docTop(returnEl),
@@ -502,6 +517,11 @@ export function start() {
   let lastNow = '';
   let lastGround = '';
   let lastShade = false;
+  let shadeNow = -1;
+  let nowTimer = 0;
+  let lastClear = false;
+  let bandNow = -1;
+  const titleIn = acts.map(() => -1);
   function tick(t: number) {
     lenis.raf(t);
     const y = window.scrollY;
@@ -532,11 +552,32 @@ export function start() {
       }
     }
 
+    // Each act's title rises into place with the scroll: its words come in, one after another,
+    // while the stage climbs from the bottom of the screen to near the top (--in, 0 to 1).
+    if (layout && world) {
+      for (let i = 0; i < acts.length; i++) {
+        const a = layout.acts[i];
+        if (!a) continue;
+        const p = Math.min(1, Math.max(0, (vh * 0.85 - (a.stageTop - y)) / (vh * 0.7)));
+        const v = Math.round(p * p * (3 - 2 * p) * 1000) / 1000;
+        if (v !== titleIn[i]) {
+          acts[i].style.setProperty('--in', String(v));
+          titleIn[i] = v;
+        }
+      }
+    }
+
+    // The section's name in the masthead fades out, changes, and fades back in.
     const probe = y + vh * 0.35;
     const now = nowRanges.find((r) => probe >= r.top && probe < r.bottom)?.label ?? '';
     if (now !== lastNow && nowEl) {
-      nowEl.textContent = now;
       lastNow = now;
+      nowEl.classList.add('is-changing');
+      clearTimeout(nowTimer);
+      nowTimer = window.setTimeout(() => {
+        nowEl.textContent = lastNow;
+        nowEl.classList.remove('is-changing');
+      }, 160);
     }
     const mastY = y + 30;
     const ground = world ? world.ground(y) : paperRanges.some((r) => mastY >= r.top && mastY < r.bottom) ? 'paper' : 'dusk';
@@ -544,8 +585,29 @@ export function start() {
       root.dataset.ground = ground;
       lastGround = ground;
     }
-    // The reading shade comes in while the paper is landing, before the first title arrives, and leaves before it returns.
-    const shade = !!(world && layout && y > layout.breakTop + (layout.breakH - vh) * 0.45 && y < layout.returnTop + vh * 0.2);
+    // The masthead's band follows the sheet's edge frame by frame (world.ts band()).
+    const bandV = world ? Math.round(world.band(y) * 100) / 100 : 1;
+    if (bandV !== bandNow) {
+      root.style.setProperty('--band', String(bandV));
+      bandNow = bandV;
+    }
+    lastClear = bandV < 0.5;
+    // The reading shade comes up with the scroll while the paper is landing, before the first
+    // title arrives, and goes with the scroll as the paper sets out to return, so it never lies
+    // over the returning sheet as a grey band.
+    let shadeV = 0;
+    if (world && layout) {
+      const on = (y - (layout.breakTop + (layout.breakH - vh) * 0.45)) / (vh * 0.25);
+      const retFrom = layout.returnTop - vh * 0.7;
+      const off = (y - retFrom) / Math.max(1, (layout.returnTop + layout.returnH - vh - retFrom) * 0.3);
+      const k = Math.min(1, Math.max(0, on)) * (1 - Math.min(1, Math.max(0, off)));
+      shadeV = Math.round(k * k * (3 - 2 * k) * 100) / 100;
+    }
+    if (shadeV !== shadeNow) {
+      root.style.setProperty('--shade', String(shadeV));
+      shadeNow = shadeV;
+    }
+    const shade = shadeV > 0;
     if (shade !== lastShade) {
       root.classList.toggle('shade', shade);
       lastShade = shade;
@@ -553,6 +615,18 @@ export function start() {
     // Every frame, sound on or off: it only stores the position until sound is live, so
     // turning sound on mid-page starts from the right scene.
     soundTrack.at(sound, y + vh * 0.5);
+    // Dev only: what the motion recorder reads each frame (never in a production build).
+    if (import.meta.env.DEV) {
+      const w = window as unknown as { __story?: unknown; __storyLog?: unknown[] };
+      const c = world?.camera.position;
+      const m = world?.camera.matrixWorld.elements;
+      w.__story = { lenis, layout, measures: devMeasures };
+      w.__storyLog?.push({
+        t, y, v: lenis.velocity, now, ground, folded: lastFolded, landed: lastLanded, shade: lastShade, clear: lastClear, measures: devMeasures,
+        cam: c ? [+c.x.toFixed(3), +c.y.toFixed(3), +c.z.toFixed(3)] : null,
+        dir: m ? [-m[8], -m[9], -m[10]].map((n) => +n.toFixed(7)) : null,
+      });
+    }
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
