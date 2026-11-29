@@ -41,7 +41,7 @@ I led two of the sessions. In the first, I showed how I use a Claude Skill, a sm
 
 I also made a rap with Claude to help people remember the 15 Claude Code terms you run into on day one. Honestly, it worked better than any slide I've made.
 
-Media: the 55-second clip of me opening the final project · the full 2:54 walkthrough of how I made the rap · the rap itself
+Media: the 55-second clip of me opening the final project · the rap itself · the full 2:54 walkthrough of how I made the rap
 
 ---
 
