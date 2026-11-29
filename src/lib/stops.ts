@@ -2,7 +2,7 @@
  * The home page's two timelines, built from story.md and nothing else.
  *
  * - The rail (src/components/story/Rail.astro): every part of the page in the order you
- *   scroll it, named by its eyebrow, with its year where it has one. It sits at the left
+ *   scroll it, named by its eyebrow, with its year where it has one. It sits at the right
  *   edge and glides you to any part.
  * - The whole timeline ("7b. The whole timeline" in story.md): the same stops, oldest
  *   first, near the end of the page. Each one links back up to its part.

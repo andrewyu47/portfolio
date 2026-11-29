@@ -1,7 +1,7 @@
 ---
 /**
  * The home page: one long scroll, every word from src/content/story.md, in its order.
- * A vertical timeline rides along the left edge (components/story/Rail.astro): it marks
+ * A vertical timeline rides along the right edge (components/story/Rail.astro): it marks
  * the part you are in and glides you to any other. Near the end the whole timeline lays
  * every stop out oldest first, each one a link back up to its part.
  *
@@ -27,6 +27,7 @@ import { railStops, wholeTimeline } from '../lib/stops';
 import profile from '../data/profile.json';
 import portrait from '../assets/portrait-source.jpg';
 import roomSkill from '../assets/room-skill-demo-source.jpg';
+import dojoGroup from '../assets/dojo-group-source.jpg';
 import '../styles/home.css';
 
 const loader = section('Loading screen');
@@ -48,12 +49,13 @@ const [hello, ...openingRest] = opening.paragraphs;
 const helloMatch = /^(.*?)(Andrew\.)$/.exec(hello);
 
 const pdf = '/resume/andrew-yu-resume.pdf';
-const endLinks = { 'Resume (PDF)': pdf, GitHub: profile.links.github, LinkedIn: profile.links.linkedin } as Record<string, string>;
+const endLinks = { 'Resume (PDF)': pdf, GitHub: profile.links.github, LinkedIn: profile.links.linkedin, Substack: profile.links.substack } as Record<string, string>;
 for (const label of end.links) if (!endLinks[label]) throw new Error(`story.md ending names a link with no address: ${label}`);
 const [thanks, ...endRest] = end.paragraphs;
 // The essay's one link, named by its label in story.md.
 const essayLinks: Record<string, string> = {
   'Read the essay on LinkedIn': 'https://www.linkedin.com/pulse/lecun-studied-llms-i-cs-lewis-both-learned-limits-language-andrew-yu-kogmc/',
+  'Read my Substack': profile.links.substack,
 };
 for (const label of essay.links) if (!essayLinks[label]) throw new Error(`story.md essay names a link with no address: ${label}`);
 
@@ -66,7 +68,7 @@ const jsonLd = {
   jobTitle: profile.roles[0].title,
   worksFor: { '@type': 'Organization', name: profile.roles[0].org },
   address: { '@type': 'PostalAddress', addressLocality: profile.location },
-  sameAs: [profile.links.github, profile.links.linkedin],
+  sameAs: [profile.links.github, profile.links.linkedin, profile.links.substack],
 };
 ---
 
@@ -98,10 +100,6 @@ const jsonLd = {
         <Image src={portrait} alt="Andrew Yu" widths={[320, 520, 760]} sizes="(max-width: 760px) 46vw, 28vw" loading="eager" fetchpriority="high" data-poster />
       </div>
     </div>
-    <svg class="opening__path" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M78 44 C 92 58, 58 72, 70 86 S 72 96, 72 100" />
-    </svg>
-    <span class="opening__dot" aria-hidden="true"></span>
   </section>
 
   <!--
@@ -116,10 +114,16 @@ const jsonLd = {
       {dojo.paragraphs.slice(0, 3).map((p) => <p>{p}</p>)}
     </div>
     <figure class="photo reveal">
+      <Image src={dojoGroup} alt="A group photo of Claude Dojo, about 70 people in front of a Claude Dojo screen" widths={[600, 1000, 1440]} sizes="(max-width: 760px) 92vw, 52vw" />
+    </figure>
+    <div class="prose reveal">
+      {dojo.paragraphs.slice(3, 4).map((p) => <p>{p}</p>)}
+    </div>
+    <figure class="photo reveal">
       <Image src={roomSkill} alt="Andrew leading a session at the July 2026 intensive" widths={[600, 1000, 1420]} sizes="(max-width: 760px) 92vw, 52vw" />
     </figure>
     <div class="prose reveal">
-      {dojo.paragraphs.slice(3).map((p) => <p>{p}</p>)}
+      {dojo.paragraphs.slice(4).map((p) => <p>{p}</p>)}
     </div>
     {dojo.numbers.length > 0 && <Figures items={dojo.numbers} />}
     <div class="media">
@@ -185,12 +189,10 @@ const jsonLd = {
 
   <!--
     The return: the paper flies back and fills the screen. When it lands, the pin puts down
-    a flat copy of it (the dotted path and its dot, where they were at the break).
+    a flat paper ground in its place.
   -->
   <div class="return" data-return aria-hidden="true">
     <div class="return__pin">
-      <svg class="return__path" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M72 0 L 72 50" /></svg>
-      <span class="return__dot"></span>
     </div>
   </div>
 

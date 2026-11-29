@@ -1,5 +1,5 @@
 // Getting around the home page and the project cards, on a desktop and a phone:
-//   - the rail (the vertical timeline at the left edge) lists every part of the page in
+//   - the rail (the vertical timeline at the right edge) lists every part of the page in
 //     order, named and dated from story.md, and stays off the opening screen
 //   - a dot glides there (eased, many frames, not a jump-cut), marks itself, and the hash
 //     follows with replaceState (no new history entries); the hash clears at the top
@@ -153,6 +153,11 @@ test.describe('the rail', () => {
     await toggle.tap();
     await expect(list).toBeVisible();
     await page.mouse.click(300, 200);
+    await expect(list).toBeHidden();
+    // Scrolling away closes it too.
+    await toggle.tap();
+    await expect(list).toBeVisible();
+    await page.evaluate(() => scrollBy(0, innerHeight));
     await expect(list).toBeHidden();
   });
 

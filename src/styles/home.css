@@ -156,45 +156,6 @@ html.gl.shade .scrim {
   clip-path: inset(0 round 50% 50% 4px 4px / 40% 40% 4px 4px);
   filter: saturate(0.88) sepia(0.08);
 }
-.opening__path {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  overflow: visible;
-}
-.opening__path path,
-.return__path path {
-  fill: none;
-  stroke: var(--amber-ink);
-  stroke-width: 1.6;
-  stroke-dasharray: 5 7;
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
-}
-
-/* The dot the path ends in. With the 3D world on, the path stops half a screen above the
-   bottom of the opening, so at the first pixel of the break the dot sits mid-screen. */
-.opening__dot,
-.return__dot {
-  display: none;
-  position: absolute;
-  left: 72%;
-  width: 16px;
-  height: 16px;
-  margin: -8px 0 0 -8px;
-  border-radius: 50%;
-  background: var(--amber);
-  box-shadow: 0 0 0 2px var(--amber-ink);
-}
-.gl .opening__path {
-  height: calc(100% - 50vh);
-}
-.gl .opening__dot {
-  display: block;
-  top: calc(100% - 50vh);
-}
 /* Folded: the 3D sheet now carries the opening, so the page's own copy steps aside. */
 .gl.folded .opening > * {
   visibility: hidden;
@@ -223,25 +184,9 @@ html.gl.shade .scrim {
   top: 0;
   height: 100vh;
 }
-.return__path {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  visibility: hidden;
-}
-.return__dot {
-  top: 50%;
-}
 /* Landed: the flying sheet covers the screen, and the page lays down the same paper. */
 .gl.landed .return__pin {
   background: var(--paper);
-}
-.gl.landed .return__path {
-  visibility: visible;
-}
-.gl.landed .return__dot {
-  display: block;
 }
 
 /* ---------- Acts ---------- */
@@ -729,12 +674,13 @@ html.gl[data-ground='dusk'] .mast::after {
   }
 }
 
-/* ---------- The rail: a vertical timeline at the left edge ----------
-   Wide screens with a mouse: a line of dots in the left margin. The line fills to the part
-   you are in (--p from rail.ts), and the names show on hover or keyboard focus, each on a
-   small chip of the ground so it reads over any scene. Phones and touch screens: a
-   Timeline button at the bottom left opens the same list. Hidden on the opening screen,
-   in from half a screen down (html.rail-on). */
+/* ---------- The rail: a vertical timeline at the right edge ----------
+   Wide screens with a mouse: a line of dots in the right margin, clear of the reading
+   column on the left. The line fills to the part you are in (--p from rail.ts), and the
+   names show to the left of the dots on hover or keyboard focus, on one panel of the ground
+   so they read over any scene. Phones and touch screens: a Timeline button at the bottom
+   right opens the same list. Hidden on the opening screen, in from half a screen down
+   (html.rail-on). */
 
 .rail {
   --rail-ink: var(--ink);
@@ -844,16 +790,33 @@ html:not(.js) .rail {
 @media (min-width: 900px) and (hover: hover) and (pointer: fine) {
   .rail {
     top: 50%;
-    left: max(0px, calc(var(--gutter) / 2 - 18px));
+    right: max(0px, calc(var(--gutter) / 2 - 18px));
     transform: translateY(-50%);
+  }
+  /* Dot on the right, then the year, then the name, all ending at the same edge. */
+  .rail__stop a {
+    flex-direction: row-reverse;
+  }
+  .rail__label {
+    grid-template-columns: auto 5rem;
+    justify-items: end;
+  }
+  .rail__name {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  .rail__when {
+    grid-row: 1;
+    grid-column: 2;
   }
   /* On hover or focus the list becomes one panel of the ground behind the names, so they
      read over any scene and over the page's own words. */
   .rail__list {
     display: flex;
     flex-direction: column;
+    align-items: flex-end;
     gap: clamp(6px, 1.6vh, 16px);
-    padding: 10px 16px 10px 6px;
+    padding: 10px 6px 10px 16px;
     border-radius: 6px;
     transition:
       background-color 0.25s var(--ease),
@@ -869,7 +832,7 @@ html:not(.js) .rail {
   .rail__list::after {
     content: '';
     position: absolute;
-    left: 17.5px;
+    right: 17.5px;
     top: 22px;
     bottom: 22px;
     width: 1px;
@@ -886,7 +849,7 @@ html:not(.js) .rail {
   }
   .rail__label {
     opacity: 0;
-    transform: translateX(-6px);
+    transform: translateX(6px);
     pointer-events: none;
     transition:
       opacity 0.25s var(--ease),
@@ -903,7 +866,7 @@ html:not(.js) .rail {
 /* Phones and touch screens: a Timeline button that opens the list. */
 @media not ((min-width: 900px) and (hover: hover) and (pointer: fine)) {
   .rail {
-    left: var(--gutter);
+    right: var(--gutter);
     bottom: max(14px, env(safe-area-inset-bottom));
   }
   .rail__toggle {
@@ -937,7 +900,7 @@ html:not(.js) .rail {
   }
   .rail__list {
     position: absolute;
-    left: 0;
+    right: 0;
     bottom: calc(100% + 10px);
     display: none;
     width: min(300px, calc(100vw - 2 * var(--gutter)));
@@ -1066,10 +1029,3 @@ html:not(.js) .rail {
   }
 }
 
-@media (max-width: 760px) {
-  /* On a phone the paragraphs run the full width, so the path would cross them. */
-  .opening__path,
-  .gl .opening__dot {
-    display: none;
-  }
-}

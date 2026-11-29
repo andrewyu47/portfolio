@@ -21,8 +21,7 @@
  *   workshop      a crowd of 216 lights facing one lamp on a small stage; the camera
  *                 cranes down over them toward the lamp
  *   more          pages drift past while the cards travel sideways
- *   return        the paper flies back from the middle distance and fills the screen,
- *                 with the dotted path and its dot where they were at the break
+ *   return        the paper flies back from the middle distance and fills the screen
  *
  * The sets sit close enough together that the next one is already in the fog while the
  * last one is still in frame, so each move between acts travels through one world.
@@ -226,7 +225,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
 
   // ---------- Paper ----------
   const paperColor = new THREE.Color(pal.css.paper);
-  function paperCanvas(withPath: boolean, draw?: (g: CanvasRenderingContext2D, k: number) => void) {
+  function paperCanvas(draw?: (g: CanvasRenderingContext2D, k: number) => void) {
     const c = document.createElement('canvas');
     const pr = Math.min(window.devicePixelRatio || 1, 2);
     // Before the page shows the canvas it has no size yet; draw at the window's size then.
@@ -247,25 +246,6 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
         console.warn('paper snapshot skipped:', err);
       }
     }
-    if (withPath) {
-      g.strokeStyle = pal.css.amberInk;
-      g.lineWidth = 1.6 * k;
-      g.lineCap = 'round';
-      g.setLineDash([5 * k, 7 * k]);
-      g.beginPath();
-      g.moveTo(w * 0.72, 0);
-      g.lineTo(w * 0.72, h * 0.5);
-      g.stroke();
-      g.setLineDash([]);
-      g.fillStyle = pal.css.amberInk;
-      g.beginPath();
-      g.arc(w * 0.72, h * 0.5, 10 * k, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = pal.css.amber;
-      g.beginPath();
-      g.arc(w * 0.72, h * 0.5, 8 * k, 0, Math.PI * 2);
-      g.fill();
-    }
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
@@ -273,8 +253,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     renderer.initTexture(t);
     return t;
   }
-  let texPage = paperCanvas(false);
-  let texPath = paperCanvas(true);
+  let texPage = paperCanvas();
+  let texPlain = paperCanvas();
   const sheetGeo = new THREE.PlaneGeometry(1, 1);
   sheetGeo.translate(0, 0.5, 0);
   // Unlit, so it is exactly the CSS paper while flat. Once it lands, its far edge and sides
@@ -682,7 +662,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   // ---------- Return: the sheet that flies back ----------
   const returnSheet = new THREE.Mesh(
     new THREE.PlaneGeometry(1, 1),
-    new THREE.MeshBasicMaterial({ color: '#ffffff', map: texPath, fog: false, side: THREE.DoubleSide, depthTest: false, transparent: true, dithering: true }),
+    new THREE.MeshBasicMaterial({ color: '#ffffff', map: texPlain, fog: false, side: THREE.DoubleSide, depthTest: false, transparent: true, dithering: true }),
   );
   returnSheet.renderOrder = 10;
   returnSheet.visible = false;
@@ -750,11 +730,11 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     sheetH = 2 * D * Math.tan(THREE.MathUtils.degToRad(FOV / 2));
     sheetW = sheetH * camera.aspect;
     sheet.scale.set(sheetW * 1.004, sheetH * 1.004, 1);
-    texPath.dispose();
+    texPlain.dispose();
     texPage.dispose();
-    texPath = paperCanvas(true);
-    texPage = paperCanvas(false, layout.drawPaper);
-    returnSheet.material.map = texPath;
+    texPlain = paperCanvas();
+    texPage = paperCanvas(layout.drawPaper);
+    returnSheet.material.map = texPlain;
     returnSheet.material.needsUpdate = true;
     placeSeats();
     drawPhrase();
@@ -1326,8 +1306,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     // Return: a sheet flies in from the distance and settles flat, filling the screen.
     returnSheet.visible = retP > 0;
     if (retP > 0) {
-      // It starts small in the middle of the frame, already recognisably the same sheet with
-      // its path and dot, turns square to the screen, and grows until it covers it.
+      // It starts small in the middle of the frame, turns square to the screen, and grows
+      // until it covers it.
       const t = easeInOut(retP);
       const near = 1 - Math.pow(1 - t, 2.2);
       returnSheet.position.set(0, lerp(0.9, 0, t), lerp(-64, -D, near));

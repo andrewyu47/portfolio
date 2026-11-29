@@ -10,8 +10,8 @@
  * - The URL's hash follows you (#pinecone), with replaceState so Back still leaves the
  *   page, and it clears on the opening. A shared link lands where you were.
  * - The rail comes in once the opening is half scrolled away.
- * - On a phone, the Timeline button opens the list; Escape, a click outside it, or a
- *   choice closes it.
+ * - On a phone, the Timeline button opens the list; Escape, a click outside it, a
+ *   choice, or scrolling away closes it.
  * The glide to a chosen part is main.ts's, shared with every other #link on the page.
  */
 
@@ -34,6 +34,10 @@ export function initRail(): Rail | null {
   let current = -2;
   let fill = -1;
   let shown = false;
+  // Where the page was when the phone's list opened: scrolling a third of a screen away
+  // from there closes it, so it never rides along over the page.
+  let openedAt = -1;
+  let lastY = 0;
   // The hash is left alone until the page has loaded and landed: before that the browser,
   // or main.ts, is still taking you to the hash the page was opened with.
   let armed = false;
@@ -60,6 +64,8 @@ export function initRail(): Rail | null {
   }
 
   function at(y: number, vh: number) {
+    lastY = y;
+    if (openedAt >= 0 && Math.abs(y - openedAt) > vh / 3) close(false);
     if (!ranges.length) return;
     const probe = y + vh * 0.35;
     let i = -1;
@@ -95,9 +101,11 @@ export function initRail(): Rail | null {
   // ---------- The phone's Timeline button ----------
   function open() {
     nav.classList.add('is-open');
+    openedAt = lastY;
     toggle?.setAttribute('aria-expanded', 'true');
   }
   function close(focusToggle: boolean) {
+    openedAt = -1;
     if (!nav.classList.contains('is-open')) return;
     nav.classList.remove('is-open');
     toggle?.setAttribute('aria-expanded', 'false');

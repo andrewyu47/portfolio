@@ -31,7 +31,7 @@ export function start() {
   const motion = root.classList.contains('motion');
   const reveals = [...document.querySelectorAll<HTMLElement>('.reveal, .act__title')];
   const acts = [...document.querySelectorAll<HTMLElement>('.act')];
-  // The vertical timeline at the left edge (rail.ts): measured with the layout, told the scroll.
+  // The vertical timeline at the right edge (rail.ts): measured with the layout, told the scroll.
   const timeline = initRail();
 
   // ---------- Sound and the playable chart (with or without motion) ----------
@@ -273,8 +273,8 @@ export function start() {
   // ---------- The paper's picture of the opening ----------
   /**
    * Draws the opening as it looks at the first pixel of the break (scrollY = breakTop) onto
-   * the 3D paper sheet: the words where they sit, the portrait in its arch, the dotted path
-   * and its dot. The sheet then tips back carrying the page you were just reading.
+   * the 3D paper sheet: the words where they sit and the portrait in its arch. The sheet
+   * then tips back carrying the page you were just reading.
    */
   function paperPicture(breakTop: number) {
     const opening = document.querySelector<HTMLElement>('.opening');
@@ -340,48 +340,6 @@ export function start() {
           g.fillText(word, left, top + (r.height - (ascent + descent)) / 2 + ascent);
         });
       }
-    }
-
-    const css = getComputedStyle(root);
-    const accentInk = css.getPropertyValue('--amber-ink').trim();
-    const accent = css.getPropertyValue('--amber').trim();
-    const svg = opening.querySelector<SVGSVGElement>('.opening__path');
-    const pathEl = svg?.querySelector('path');
-    if (svg && pathEl && shown(svg)) {
-      const r = svg.getBoundingClientRect();
-      const len = pathEl.getTotalLength();
-      const pts: [number, number][] = [];
-      for (let i = 0; i <= 160; i++) {
-        const p = pathEl.getPointAtLength((len * i) / 160);
-        pts.push([r.left + (p.x / 100) * r.width, r.top + shift + (p.y / 100) * r.height]);
-      }
-      ops.push((g) => {
-        g.save();
-        g.strokeStyle = accentInk;
-        g.lineWidth = 1.6;
-        g.lineCap = 'round';
-        g.setLineDash([5, 7]);
-        g.beginPath();
-        pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
-        g.stroke();
-        g.restore();
-      });
-    }
-    const dot = opening.querySelector<HTMLElement>('.opening__dot');
-    if (dot && shown(dot)) {
-      const r = dot.getBoundingClientRect();
-      const cx = r.left + r.width / 2;
-      const cy = r.top + shift + r.height / 2;
-      ops.push((g) => {
-        g.fillStyle = accentInk;
-        g.beginPath();
-        g.arc(cx, cy, r.width / 2 + 2, 0, Math.PI * 2);
-        g.fill();
-        g.fillStyle = accent;
-        g.beginPath();
-        g.arc(cx, cy, r.width / 2, 0, Math.PI * 2);
-        g.fill();
-      });
     }
 
     return (g: CanvasRenderingContext2D, k: number) => {

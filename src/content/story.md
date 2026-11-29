@@ -111,7 +111,9 @@ My own piece is about why language models make things up. When your words don't 
 
 I turned the talk into an essay. Years later, the Pinecone test felt like the same idea from the other side: give a model the right words, shaped well, and it does a lot better.
 
-Links (essay): Read the essay on LinkedIn
+I still write. My Substack is called making sense of modern mess. Most of it is about AI: what it's doing to our jobs, and what it's doing to our attention.
+
+Links (essay): Read the essay on LinkedIn · Read my Substack
 
 ---
 
@@ -120,7 +122,7 @@ Links (essay): Read the essay on LinkedIn
 Eyebrow: Workshop
 Title: A workshop for 200+ people.
 
-In July 2024 I gave a workshop called Positioning Yourself to Optimize Decision-Making to more than 200 people at the All-Team Training Retreat.
+In July 2024 I gave a workshop called Positioning Yourself to Optimize Decision-Making to more than 200 people at an All-Team Training Retreat.
 
 It's about setting yourself up to make good decisions, so a hard choice doesn't freeze you. It's the same thing I try to do with AI: take something big and confusing and give people a couple of simple ways to get a grip on it.
 
@@ -176,4 +178,4 @@ Thanks for scrolling this far.
 
 If you want the short version, here's my resume. If you want the code, it's on GitHub.
 
-Links (small, at the very end only): LinkedIn
+Links (small, at the very end only): LinkedIn · Substack
