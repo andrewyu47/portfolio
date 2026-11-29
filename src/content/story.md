@@ -90,9 +90,9 @@ Title: Getting 60+ writers onto AI, safely.
 
 I spent more than five years at Splunk. First as a Senior Staff Technical Writer, then as a manager leading a team of six writers.
 
-When generative AI showed up, people were already using it in random ways. So I started the IX AI Council. We picked approved tools, wrote a data policy, built a shared prompt library, and made one rule: a person reviews every AI draft.
+When generative AI showed up, people were already using it in random ways. So I started the IX AI Council, a small group in Splunk's Information Experience team that set the rules for using AI. We picked approved tools, wrote a data policy, built a shared prompt library, and made one rule: a person reviews every AI draft.
 
-Then I taught more than 60 technical writers how to use it. Content got out the door about 25% faster, and in the whole trial we had zero legal or compliance problems.
+Then I taught more than 60 technical writers how to use it. We started shipping docs about 25% faster, and in the whole trial we had zero legal or compliance problems.
 
 Numbers: 60+ writers taught · 25% faster to ship · 0 legal or compliance problems
 

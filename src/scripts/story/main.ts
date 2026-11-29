@@ -32,6 +32,30 @@ export function start() {
     reveals.forEach((el) => el.classList.add('in'));
     acts.forEach((el) => el.classList.add('is-on'));
     root.classList.add('is-ready');
+    // Still page, but the masthead still follows the ground under it and names the section.
+    const nowLabel = document.querySelector<HTMLElement>('.mast__now');
+    const sections = [...document.querySelectorAll<HTMLElement>('section[data-now]')];
+    const papers = [...document.querySelectorAll<HTMLElement>('[data-ground="paper"]')].filter((el) => el !== root);
+    let busy = false;
+    const update = () => {
+      busy = false;
+      const y = window.scrollY;
+      const probe = y + window.innerHeight * 0.35;
+      const now = sections.find((s) => probe >= docTop(s) && probe < docTop(s) + s.offsetHeight)?.dataset.now ?? '';
+      if (nowLabel && nowLabel.textContent !== now) nowLabel.textContent = now;
+      const mastY = y + 30;
+      const ground = papers.some((s) => mastY >= docTop(s) && mastY < docTop(s) + s.offsetHeight) ? 'paper' : 'dusk';
+      if (root.dataset.ground !== ground) root.dataset.ground = ground;
+    };
+    const onScroll = () => {
+      if (!busy) {
+        busy = true;
+        requestAnimationFrame(update);
+      }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    update();
     return;
   }
 
