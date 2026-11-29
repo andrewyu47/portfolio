@@ -796,7 +796,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
         float dash = step(0.42, fract(along / 0.34));
         float behind = (uHead - vU) * uLen;
         float trail = mix(0.28, 1.0, exp(-max(0.0, behind) / 9.0));
-        float a = mix(dash * trail, 0.55, uOv);
+        // From high above the dotted route takes over and the dashes go.
+        float a = dash * trail * (1.0 - uOv);
         if (a < 0.01) discard;
         gl_FragColor = vec4(uColor, a);
         #include <colorspace_fragment>
@@ -810,9 +811,52 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   threadMesh.frustumCulled = false;
   threadMesh.visible = false;
   let threadCurve: THREE.CatmullRomCurve3 | null = null;
-  const BEADS = mobile ? 260 : 420;
-  const beads = glow(BEADS);
-  const beadU = new Float32Array(BEADS);
+  /**
+   * From high above, the route is a dotted line, like the path in the opening and a route
+   * on a map, not a solid stroke (Andrew). Even, crisp dots a fixed distance apart along the
+   * thread, each a few pixels across with a faint halo, shown only where the pen has drawn.
+   */
+  const MAX_DOTS = 1600;
+  const DOT_GAP = mobile ? 1.5 : 1.15;
+  const dotsGeo = new THREE.BufferGeometry();
+  dotsGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAX_DOTS * 3), 3));
+  dotsGeo.setAttribute('aU', new THREE.BufferAttribute(new Float32Array(MAX_DOTS), 1));
+  dotsGeo.setDrawRange(0, 0);
+  const dotsMat = new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: new THREE.Color() }, uHead: { value: 0 }, uAlpha: { value: 0 }, uSize: { value: 4 } },
+    vertexShader: /* glsl */ `
+      attribute float aU;
+      uniform float uHead;
+      uniform float uSize;
+      varying float vOn;
+      void main() {
+        vOn = aU <= uHead ? 1.0 : 0.0;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = uSize * 2.4;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor;
+      uniform float uAlpha;
+      uniform float uSize;
+      varying float vOn;
+      void main() {
+        if (vOn < 0.5) discard;
+        float d = length(gl_PointCoord - 0.5);
+        float r = 0.5 / 2.4;
+        float aa = 0.5 / (uSize * 2.4);
+        float core = 1.0 - smoothstep(r - aa, r + aa, d);
+        float halo = (1.0 - smoothstep(r, 0.5, d)) * 0.22;
+        float a = max(core, halo) * uAlpha;
+        if (a < 0.01) discard;
+        gl_FragColor = vec4(uColor, a);
+        #include <colorspace_fragment>
+      }`,
+    transparent: true,
+    depthWrite: false,
+  });
+  const dots = new THREE.Points(dotsGeo, dotsMat);
+  dots.frustumCulled = false;
+  dots.visible = false;
   const head = glow(1);
   /** The sets the thread passes, in the order it reaches them. */
   const NODE_NAMES = ['start', 'dojo', 'sales', 'pine', 'splunk', 'essay', 'workshop', 'more'] as const;
@@ -953,7 +997,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   let threadLength = 1;
   let headT = -1;
   const headAim = new THREE.Vector3();
-  scene.add(threadMesh, beads, nodes, head, cursor);
+  scene.add(threadMesh, dots, nodes, head, cursor);
 
   // ---------- Carriers: each set becomes the next ----------
   // Between two sets, what the first is made of lifts off, rides the thread as a stream of
@@ -1081,13 +1125,18 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     });
     np.needsUpdate = true;
 
-    const bp = beads.geometry.getAttribute('position') as THREE.BufferAttribute;
-    for (let i = 0; i < BEADS; i++) {
-      beadU[i] = i / (BEADS - 1);
-      const p = curve.getPointAt(beadU[i]);
-      bp.setXYZ(i, p.x, p.y, p.z);
+    const dp = dotsGeo.getAttribute('position') as THREE.BufferAttribute;
+    const du = dotsGeo.getAttribute('aU') as THREE.BufferAttribute;
+    const nDots = Math.min(MAX_DOTS, Math.floor(threadLength / DOT_GAP) + 1);
+    const dot = new THREE.Vector3();
+    for (let i = 0; i < nDots; i++) {
+      const t = i / (nDots - 1);
+      curve.getPointAt(t, dot);
+      dp.setXYZ(i, dot.x, dot.y, dot.z);
+      du.setX(i, t);
     }
-    bp.needsUpdate = true;
+    dp.needsUpdate = du.needsUpdate = true;
+    dotsGeo.setDrawRange(0, nDots);
     return tagged;
   }
 
@@ -1934,23 +1983,16 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       threadMat.uniforms.uOv.value = ov;
       threadMesh.geometry.setDrawRange(0, segs * THREAD_RAD * 6);
       threadMesh.visible = segs > 0;
-      beads.visible = nodes.visible = grown;
+      nodes.visible = grown;
+      dots.visible = grown && ov > 0.001;
+      dotsMat.uniforms.uHead.value = u;
+      dotsMat.uniforms.uAlpha.value = smooth(clamp(ov * 1.4)) * 0.95;
+      dotsMat.uniforms.uSize.value = (mobile ? 3.4 : 3.2) * renderer.getPixelRatio();
       head.visible = false;
-      // The pen stays through the reveal, at the tip of what it drew (Andrew; the pencil
-      // used to fade out as the camera rose).
-      cursor.visible = grown;
+      // The pen is gone as soon as the camera starts to rise, so the reveal is just the tree
+      // (Andrew: no fade, and it should not stay).
+      cursor.visible = grown && ov < 0.02;
       if (grown) {
-        const ba = beads.geometry.getAttribute('aAlpha') as THREE.BufferAttribute;
-        const bs = beads.geometry.getAttribute('aSize') as THREE.BufferAttribute;
-        const bsize = lerp(0.1, mobile ? 3.4 : 2.6, ov);
-        for (let i = 0; i < BEADS; i++) {
-          const behind = beadU[i] <= u ? 1 : 0;
-          const twinkle = 0.75 + 0.25 * Math.sin(time * 1.3 + i * 0.9);
-          // Up close the dashes are the line; from high above the lights make it read at once.
-          ba.setX(i, behind * ov * 0.9 * lerp(twinkle, 1, ov));
-          bs.setX(i, bsize);
-        }
-        ba.needsUpdate = bs.needsUpdate = true;
         const na = nodes.geometry.getAttribute('aAlpha') as THREE.BufferAttribute;
         const ns = nodes.geometry.getAttribute('aSize') as THREE.BufferAttribute;
         const dtF = lastTime < 0 ? 0 : 0.016;
@@ -2144,7 +2186,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     glowOf(lamp).set(w.lamp);
     glowOf(crumbs).set(w.lit);
     (threadMat.uniforms.uColor.value as THREE.Color).set(w.lit);
-    glowOf(beads).set(w.lit);
+    (dotsMat.uniforms.uColor.value as THREE.Color).set(w.lit);
     glowOf(nodes).set(w.lit);
     glowOf(head).set(w.lamp);
     glowOf(carriers).set(w.lit);
