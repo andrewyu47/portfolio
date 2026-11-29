@@ -85,8 +85,12 @@ const STEP_S = 60 / 84 / 2;
 const PRESET_LIST = SCENES.map((s) => PRESETS[s]);
 const LAYERS = ['room', 'shimmer', 'pulse', 'paper', 'hush', 'murmur'] as const;
 // Each layer's full level, balanced by ear against the pad so no one texture leads.
-// Turned down when the melody came in, so the textures sit under it.
-const LAYER_GAIN: Record<(typeof LAYERS)[number], number> = { room: 0.16, shimmer: 0.035, pulse: 0.1, paper: 0.28, hush: 0.12, murmur: 0.3 };
+// Turned down when the melody came in, so the textures sit under it, and down again after
+// Andrew found the humming hard on the ears (Nov 29 2026): the high shimmer is gone (its held
+// sines and its blips), and the low pulse and the essay's held tone are barely there.
+const LAYER_GAIN: Record<(typeof LAYERS)[number], number> = { room: 0.07, shimmer: 0, pulse: 0.025, paper: 0.22, hush: 0.025, murmur: 0.12 };
+/** No pad filter opens past this: above it a held chord starts to whine. */
+const MAX_CUTOFF = 1200;
 
 // Master, at full. Rendered offline for 30 s each, every held scene averages between about
 // -37.5 (the paper) and -33 dBFS (Dojo, Pinecone), so neighbours sit within a few dB of
@@ -192,7 +196,8 @@ export class Engine {
     this.filter.type = 'lowpass';
     this.filter.Q.value = 0.6;
     this.filter.frequency.value = 800;
-    const padBus = gain(0.11, this.master);
+    // Under the melody, not over it: the pads were the hum.
+    const padBus = gain(0.045, this.master);
     this.filter.connect(padBus);
     lfo(0.05, 120, this.filter.frequency);
     this.banks = [0, 1, 2].map(() => {
@@ -367,7 +372,7 @@ export class Engine {
       if (now < bank.ready) this.waiting = true;
       else if (Math.abs(bank.to - level) >= 1e-4) this.bankSend(bank, level, now, tc);
     }
-    send(0, this.filter.frequency, lerp(pa.cutoff, pb.cutoff));
+    send(0, this.filter.frequency, Math.min(MAX_CUTOFF, lerp(pa.cutoff, pb.cutoff)));
     LAYERS.forEach((name, i) => send(1 + i, this.layers[name].gain, lerp(pa[name], pb[name]) * LAYER_GAIN[name]));
   }
 
@@ -394,7 +399,7 @@ export class Engine {
   }
 
   level(name: (typeof LAYERS)[number]) {
-    return this.sent[1 + LAYERS.indexOf(name)] / LAYER_GAIN[name];
+    return LAYER_GAIN[name] ? this.sent[1 + LAYERS.indexOf(name)] / LAYER_GAIN[name] : 0;
   }
 
   /** Rustles, clicks and blips, a few times a second, only while their layer is heard. */
