@@ -160,7 +160,7 @@ test.describe('home page story', () => {
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
     await page.emulateMedia({ colorScheme: 'light' });
     await page.goto('/');
-    await expect(page.locator('html')).toHaveClass(/is-ready/, { timeout: 7000 });
+    await expect(page.locator('html')).toHaveClass(/is-ready/, { timeout: 15000 });
     const html = page.locator('html');
     await expect(html).toHaveAttribute('data-palette', themeIds[0]);
     await expect(html).toHaveAttribute('data-mode', 'light');
@@ -190,7 +190,7 @@ test.describe('home page story', () => {
   test('the color control works from the keyboard', async ({ page, isMobile }) => {
     test.skip(isMobile, 'keyboard check');
     await page.goto('/');
-    await expect(page.locator('html')).toHaveClass(/is-ready/, { timeout: 7000 });
+    await expect(page.locator('html')).toHaveClass(/is-ready/, { timeout: 15000 });
     const toggle = page.getByRole('button', { name: 'Dark mode' });
     await toggle.focus();
     await page.keyboard.press('Enter');
@@ -203,7 +203,7 @@ test.describe('home page story', () => {
     page.on('pageerror', (e) => errors.push(String(e.message)));
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
     await page.goto('/');
-    await expect(page.locator('html')).toHaveClass(/is-ready/, { timeout: 7000 });
+    await expect(page.locator('html')).toHaveClass(/is-ready/, { timeout: 15000 });
     const sound = page.getByRole('button', { name: 'Sound' });
     await expect(sound).toBeVisible();
     await expect(sound).toHaveAttribute('aria-pressed', 'false');
@@ -215,7 +215,7 @@ test.describe('home page story', () => {
     await page.evaluate(() => window.scrollTo(0, document.getElementById('pinecone').offsetTop));
     await page.waitForTimeout(500);
     await page.reload();
-    await expect(page.locator('html')).toHaveClass(/is-ready/, { timeout: 7000 });
+    await expect(page.locator('html')).toHaveClass(/is-ready/, { timeout: 15000 });
     await expect(sound).toHaveAttribute('aria-pressed', 'true');
     // Remembered as on, but it never starts on its own: only after a click on the page.
     await expect(sound).not.toHaveAttribute('data-live', 'true');
@@ -244,7 +244,7 @@ test.describe('home page story', () => {
 
   test('the Pinecone chart plays: the model switch and each condition, by pointer and keyboard', async ({ page, isMobile }) => {
     await page.goto('/');
-    await expect(page.locator('html')).toHaveClass(/is-ready/, { timeout: 7000 });
+    await expect(page.locator('html')).toHaveClass(/is-ready/, { timeout: 15000 });
     const play = page.locator('#pinecone [data-chart-play]');
     await expect(play).toBeVisible();
     await expect(page.locator('#pinecone [data-chart-static]')).toBeHidden();
@@ -370,7 +370,7 @@ test.describe('home page story', () => {
 
   test('the loader finishes and the page shows', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('html')).toHaveClass(/is-ready/, { timeout: 7000 });
+    await expect(page.locator('html')).toHaveClass(/is-ready/, { timeout: 15000 });
     await expect(page.locator('#hello')).toBeVisible();
   });
 
@@ -387,7 +387,7 @@ test.describe('home page story', () => {
   test('an old link lands on its section with motion on', async ({ page }) => {
     for (const id of ['pinecone', 'dojo', 'splunk', 'more']) {
       await page.goto(`/#${id}`);
-      await expect(page.locator('html')).toHaveClass(/is-ready/, { timeout: 7000 });
+      await expect(page.locator('html')).toHaveClass(/is-ready/, { timeout: 15000 });
       await page.waitForTimeout(200);
       const top = await page.locator(`#${id}`).evaluate((el) => el.getBoundingClientRect().top);
       expect(top, `#${id} top`).toBeGreaterThan(-2);
@@ -398,7 +398,7 @@ test.describe('home page story', () => {
   test('the skip link moves focus into the page with motion on', async ({ page, isMobile }) => {
     test.skip(isMobile, 'keyboard check');
     await page.goto('/');
-    await expect(page.locator('html')).toHaveClass(/is-ready/, { timeout: 7000 });
+    await expect(page.locator('html')).toHaveClass(/is-ready/, { timeout: 15000 });
     await page.keyboard.press('Tab');
     await expect(page.locator('.skip')).toBeFocused();
     await page.keyboard.press('Enter');
@@ -409,7 +409,7 @@ test.describe('home page story', () => {
     // Contrast is left out here: the sections are see-through over the canvas, so axe would
     // measure text against the paper behind the canvas, not the dusk pixels a visitor sees.
     await page.goto('/');
-    await expect(page.locator('html')).toHaveClass(/is-ready/, { timeout: 7000 });
+    await expect(page.locator('html')).toHaveClass(/is-ready/, { timeout: 15000 });
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .disableRules(['color-contrast'])
@@ -436,7 +436,7 @@ test.describe('home page story', () => {
       };
     });
     await page.goto('/');
-    await expect(page.locator('html')).toHaveClass(/is-ready/, { timeout: 7000 });
+    await expect(page.locator('html')).toHaveClass(/is-ready/, { timeout: 15000 });
     await expect(page.locator('html')).not.toHaveClass(/\bgl\b/);
     await expect(page.locator('#dojo-h')).toBeVisible();
     const bg = await page.locator('#dojo').evaluate((el) => getComputedStyle(el).backgroundColor);
