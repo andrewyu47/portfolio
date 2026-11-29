@@ -35,7 +35,7 @@ Claude Dojo is a nonprofit. A few of us teach people how to use Claude Code, eve
 
 I co-wrote the course. It has 49 lessons and 46 short videos, set up like belts in a martial art, so you always know what to learn next.
 
-In July 2026 we ran a two-day, in-person intensive. About 70 people came, laptops open the whole time.
+In July 2026 we ran a two-day, in-person intensive. About 70 people came, laptops open the whole time. Some were developers. Others worked in finance, or outside tech altogether.
 
 I led two of the sessions. In the first, I showed how I use a Claude Skill, a small packet of instructions Claude follows, to tailor my own resume, and the people who were job hunting built one for themselves. In the second, I kicked off the final project: build a small tool that proves you can do the job you want.
 
