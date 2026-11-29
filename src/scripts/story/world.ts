@@ -889,6 +889,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   }
   /** The tip's place along the thread, eased toward where the scroll puts it, so it glides. */
   let headU = -1;
+  /** The thread's length, so a distance behind the pencil can be turned into a place on it. */
+  let threadLength = 1;
   let headT = -1;
   const headAim = new THREE.Vector3();
   scene.add(threadMesh, beads, nodes, head, cursor);
@@ -900,13 +902,16 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   // (people) become the pages that stream into the skill, those pages build the Pinecone bars,
   // the bars break into Splunk's scattered pages, the page grid becomes the essay's words, the
   // words fall as the lights round the compass, and the lights rise into the side projects.
-  const CARRY = mobile ? 40 : 64;
+  const CARRY = mobile ? 72 : 90;
+  // A phone's narrow screen shows each light smaller, so they are drawn larger there.
+  const CARRY_SIZE = mobile ? 1.3 : 1.2;
   const carriers = glow(CARRY);
   carriers.visible = false;
   scene.add(carriers);
   const carryLane = Array.from({ length: CARRY }, (_, i) => {
     const r = rng(900 + i);
-    return new THREE.Vector3((r() - 0.5) * 3.2, (r() - 0.5) * 2, (r() - 0.5) * 3.2);
+    const wide = mobile ? 1.5 : 2.6;
+    return new THREE.Vector3((r() - 0.5) * wide, (r() - 0.5) * 2, (r() - 0.5) * wide);
   });
   let carryLegs: { y0: number; y1: number; from: string; to: string }[] = [];
   const kA = new THREE.Vector3();
@@ -999,7 +1004,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     threadCurve = curve;
     threadMesh.geometry.dispose();
     threadMesh.geometry = new THREE.TubeGeometry(curve, THREAD_SEG, mobile ? 0.045 : 0.035, THREAD_RAD, false);
-    threadMat.uniforms.uLen.value = curve.getLength();
+    threadLength = curve.getLength();
+    threadMat.uniforms.uLen.value = threadLength;
     // Where each tagged point falls along the thread's length (0 to 1).
     const N = 4000;
     const lengths = curve.getLengths(N);
@@ -1125,6 +1131,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       m.uniforms.uScale.value = scaleFor();
       m.uniforms.uMax.value = 70 * renderer.getPixelRatio();
     }
+    // The carriers pass close to the camera and would swell into a blur, so they are capped lower.
+    (carriers.material as THREE.ShaderMaterial).uniforms.uMax.value = (mobile ? 14 : 26) * renderer.getPixelRatio();
   }
 
   function placeSeats() {
@@ -1813,7 +1821,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       returnSheet.material.opacity = smooth(clamp(retP / 0.14));
     }
     // Carriers: in a trip between two sets, a stream of light leaves the first set's pieces,
-    // rides the thread (each on its own lane, a little behind the one before), and lands on the
+    // trails just behind the pencil (which is always on screen) like what it is carrying, each
+    // light on its own lane and a little further back than the one before, then lands on the
     // next set's pieces.
     let leg: (typeof carryLegs)[number] | null = null;
     for (const g of carryLegs) if (y > g.y0 && y < g.y1) leg = g;
@@ -1830,13 +1839,18 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
         const gi = easeInOut(clamp(f * 1.25 - (i / CARRY) * 0.25));
         carryAt(leg.from, i, kA);
         carryAt(leg.to, i, kB);
-        threadCurve.getPointAt(lerp(uA, uB, gi), kM);
-        kM.addScaledVector(carryLane[i], Math.sin(Math.PI * gi));
+        const lo = Math.min(uA, uB);
+        const hi = Math.max(uA, uB);
+        const behind = (0.4 + (i / CARRY) * (mobile ? 6 : 8)) / threadLength;
+        threadCurve.getPointAt(clamp(headU - behind, lo, hi), kM);
+        kM.addScaledVector(carryLane[i], 0.35 + 0.65 * Math.sin(Math.PI * gi));
         kA.lerp(kM, smooth(clamp(gi / 0.22)));
         kA.lerp(kB, smooth(clamp((gi - 0.78) / 0.22)));
         cp.setXYZ(i, kA.x, kA.y, kA.z);
-        cA.setX(i, 0.85 * fade * (0.8 + 0.2 * Math.sin(time * 3 + i)));
-        cS.setX(i, 0.34);
+        // Biggest and brightest mid-flight, small as they leave and land.
+        const mid = Math.sin(Math.PI * gi);
+        cA.setX(i, fade * (0.7 + 0.3 * mid) * (0.85 + 0.15 * Math.sin(time * 3 + i)));
+        cS.setX(i, (0.3 + 0.5 * mid) * CARRY_SIZE);
       }
       cp.needsUpdate = cA.needsUpdate = cS.needsUpdate = true;
     }
