@@ -381,14 +381,16 @@ export function start() {
     const vh = window.innerHeight;
     const breakEl = document.querySelector<HTMLElement>('[data-break]')!;
     const returnEl = document.querySelector<HTMLElement>('[data-return]')!;
-    // The paper starts to tip once the opening's last line has climbed to a fifth of the way
-    // down the screen, on any screen: never while it is still being read in the middle, and
-    // never so late that the sheet tips blank. Set before anything else is measured.
+    // The paper stays flat until the opening's last line has scrolled up under the masthead,
+    // on any screen, so no word is squashed while it can still be read. (Andrew, twice: a
+    // tip that starts with the words still on screen reads as the page compressing too early.)
+    // Set before anything else is measured.
     if (world) {
       const opening = document.querySelector<HTMLElement>('.opening');
       const last = document.querySelector<HTMLElement>('.opening__more p:last-child');
+      const mastH = document.querySelector<HTMLElement>('.mast')?.offsetHeight ?? 70;
       if (opening && last) {
-        const want = docTop(last) - vh * 0.2 - (docTop(opening) + opening.offsetHeight);
+        const want = docTop(last) + last.offsetHeight - mastH - (docTop(opening) + opening.offsetHeight);
         const px = `${Math.round(Math.min(0, want))}px`;
         if (breakEl.style.marginTop !== px) breakEl.style.marginTop = px;
       }
