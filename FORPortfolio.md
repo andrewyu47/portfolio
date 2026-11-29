@@ -125,3 +125,8 @@ The Playwright suite also checks these:
 - The unlisted `/for/` page's evidence links still use old URLs. They redirect and land in the right place. Its labs links now point at the public repository (in `private/unlisted.json`), and the Vercel variable `UNLISTED_PAGES_B64` needs setting again from that file before the next deploy shows them.
 - `/for/`'s portfolio answer still says the labs are "on the Teaching page", which is true on the live site (5d712bc) but not here. Change it when this branch ships.
 - The old components, `global.css`, `tokens.css`, `Base.astro`, and the React and motion packages are unused but still installed. The old pages are in `_archive/2026-11-story/`.
+
+### Each set becomes the next (Nov 29 2026)
+
+Andrew pointed back at the reference video: paper becomes a boat, the boat is on water, the water becomes the sea. So between two sets, a stream of light (the "carriers" in world.ts) lifts off what the first set is made of, rides the thread, and lands on what the next set is made of: the Dojo's lit seats pour into the Salesforce skill, the skill's pages build the Pinecone bars, the bars break into Splunk's scattered pages, the page grid becomes the essay's words, the words fall as the lights round the compass, and the lights rise into the side projects. The carriers travel in exactly the camera's trip windows, so they read as the camera following something rather than as decoration.
+

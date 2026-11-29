@@ -893,6 +893,53 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   const headAim = new THREE.Vector3();
   scene.add(threadMesh, beads, nodes, head, cursor);
 
+  // ---------- Carriers: each set becomes the next ----------
+  // Between two sets, what the first is made of lifts off, rides the thread as a stream of
+  // light, and lands as what the next is made of, the way the reference video's paper becomes
+  // a boat and the boat's water becomes the sea (Andrew, Nov 29 2026): the Dojo's lit seats
+  // (people) become the pages that stream into the skill, those pages build the Pinecone bars,
+  // the bars break into Splunk's scattered pages, the page grid becomes the essay's words, the
+  // words fall as the lights round the compass, and the lights rise into the side projects.
+  const CARRY = mobile ? 40 : 64;
+  const carriers = glow(CARRY);
+  carriers.visible = false;
+  scene.add(carriers);
+  const carryLane = Array.from({ length: CARRY }, (_, i) => {
+    const r = rng(900 + i);
+    return new THREE.Vector3((r() - 0.5) * 3.2, (r() - 0.5) * 2, (r() - 0.5) * 3.2);
+  });
+  let carryLegs: { y0: number; y1: number; from: string; to: string }[] = [];
+  const kA = new THREE.Vector3();
+  const kB = new THREE.Vector3();
+  const kM = new THREE.Vector3();
+  /** Where the i-th carrier sits in a set: a piece of what that set is made of. */
+  function carryAt(name: string, i: number, out: THREE.Vector3) {
+    switch (name) {
+      case 'dojo': {
+        const seat = order[i % LIT];
+        return seatBase[seat] ? out.copy(seatBase[seat]).setY(0.6) : out.set(0, 0.6, -3);
+      }
+      case 'sales':
+        return out.copy(salesPagePose[i % PAGES_S].p);
+      case 'pine': {
+        const b = smallBars[i % 4];
+        return out.set(b.position.x, Math.max(0.3, b.scale.y) * ((((i >> 2) % 8) + 1) / 8), b.position.z + 0.47);
+      }
+      case 'splunk':
+        return out.copy(ordered[i % PAGES_Q]);
+      case 'essay': {
+        const f = frags.length ? frags[i % frags.length] : null;
+        return f ? out.set(E.x + f.cx, E.y, E.z) : out.copy(E);
+      }
+      case 'workshop': {
+        const j = (i * 3) % CROWD;
+        return out.set(crowdBase[j * 3], crowdBase[j * 3 + 1], crowdBase[j * 3 + 2]);
+      }
+      default:
+        return out.copy(drift[i % DRIFT].p);
+    }
+  }
+
   /** Where the camera has finished its climb; the way back (the knot) draws over the next screen of scroll. */
   let starFrom = Infinity;
   let starLen = 1;
@@ -1249,6 +1296,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     headKeys = hk.sort((a, b) => a.y - b.y);
     for (const g of legs) g.pts = Array.from({ length: 160 }, (_, i) => threadCurve!.getPointAt(lerp(g.u0, g.u1, i / 159)));
     headLegs = legs;
+    // The carriers travel in the same windows as the camera, set to set.
+    const pairs: [string, string][] = [['dojo', 'sales'], ['sales', 'pine'], ['pine', 'splunk'], ['splunk', 'essay'], ['essay', 'workshop'], ['workshop', 'more']];
+    carryLegs = pairs.filter(([, b]) => approach[b]).map(([a, b]) => ({ y0: approach[b][0], y1: approach[b][1], from: a, to: b }));
     keys = k.sort((a, b) => a.y - b.y);
     for (let i = 1; i < keys.length; i++) keys[i].y = Math.max(keys[i].y, keys[i - 1].y + 1);
     spline();
@@ -1762,6 +1812,35 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       // It comes out of the distance rather than appearing there.
       returnSheet.material.opacity = smooth(clamp(retP / 0.14));
     }
+    // Carriers: in a trip between two sets, a stream of light leaves the first set's pieces,
+    // rides the thread (each on its own lane, a little behind the one before), and lands on the
+    // next set's pieces.
+    let leg: (typeof carryLegs)[number] | null = null;
+    for (const g of carryLegs) if (y > g.y0 && y < g.y1) leg = g;
+    carriers.visible = !!leg && !!threadCurve;
+    if (leg && threadCurve) {
+      const f = (y - leg.y0) / Math.max(1, leg.y1 - leg.y0);
+      const uA = nodeU[NODE_NAMES.indexOf(leg.from as (typeof NODE_NAMES)[number])];
+      const uB = nodeU[NODE_NAMES.indexOf(leg.to as (typeof NODE_NAMES)[number])];
+      const cp = carriers.geometry.getAttribute('position') as THREE.BufferAttribute;
+      const cA = carriers.geometry.getAttribute('aAlpha') as THREE.BufferAttribute;
+      const cS = carriers.geometry.getAttribute('aSize') as THREE.BufferAttribute;
+      const fade = Math.min(1, Math.sin(Math.PI * f) * 3);
+      for (let i = 0; i < CARRY; i++) {
+        const gi = easeInOut(clamp(f * 1.25 - (i / CARRY) * 0.25));
+        carryAt(leg.from, i, kA);
+        carryAt(leg.to, i, kB);
+        threadCurve.getPointAt(lerp(uA, uB, gi), kM);
+        kM.addScaledVector(carryLane[i], Math.sin(Math.PI * gi));
+        kA.lerp(kM, smooth(clamp(gi / 0.22)));
+        kA.lerp(kB, smooth(clamp((gi - 0.78) / 0.22)));
+        cp.setXYZ(i, kA.x, kA.y, kA.z);
+        cA.setX(i, 0.85 * fade * (0.8 + 0.2 * Math.sin(time * 3 + i)));
+        cS.setX(i, 0.34);
+      }
+      cp.needsUpdate = cA.needsUpdate = cS.needsUpdate = true;
+    }
+
     // The thread: drawn up to its head, a string of small lights along what is drawn, and a
     // light at each set it has reached. From high above the lights grow so the whole line
     // reads at once, and a set named in the whole timeline's list glows brighter.
@@ -1970,6 +2049,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     glowOf(beads).set(w.lit);
     glowOf(nodes).set(w.lit);
     glowOf(head).set(w.lamp);
+    glowOf(carriers).set(w.lit);
     drawCursor(w.lit, next.css.onDusk, w.page, next.css.dusk);
 
     paperColor.set(next.css.paper);
@@ -2091,7 +2171,19 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     const p = headPos.clone().project(camera);
     return { x: p.x, y: p.y, front: p.z < 1, shown: cursor.visible };
   };
-  return { frame, setLayout, setPalette, ground, band, warm, invalidate, degrade, renderer, camera, setPine, pickPine, pineTagAt, focus, headScreen };
+  /** Where the carriers are on screen (tests): how many are lit and in view. */
+  const carryScreen = () => {
+    if (!carriers.visible) return { visible: false, inView: 0, legs: carryLegs.length };
+    const cp = carriers.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const v = new THREE.Vector3();
+    let inView = 0;
+    for (let i = 0; i < CARRY; i++) {
+      v.fromBufferAttribute(cp, i).project(camera);
+      if (v.z < 1 && Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1) inView++;
+    }
+    return { visible: true, inView, legs: carryLegs.length };
+  };
+  return { frame, setLayout, setPalette, ground, band, warm, invalidate, degrade, renderer, camera, setPine, pickPine, pineTagAt, focus, headScreen, carryScreen };
 }
 
 export type World = ReturnType<typeof createWorld>;
