@@ -26,8 +26,10 @@
     visibility 0s linear 1s;
 }
 .loader__name {
-  font-style: italic;
-  font-weight: 300;
+  font-family: var(--wide);
+  font-style: normal;
+  font-stretch: 125%;
+  font-weight: 560;
   font-size: clamp(2.25rem, 5vw, 3.75rem);
   letter-spacing: -0.02em;
   line-height: 1;
@@ -148,7 +150,10 @@ html.gl.shade .scrim {
   font-size: 1.1875rem;
 }
 .opening__more p:last-child {
-  font-style: italic;
+  font-family: var(--wide);
+  font-weight: 500;
+  font-style: normal;
+  font-stretch: 125%;
   color: var(--amber-ink);
 }
 .opening__portrait {
@@ -317,7 +322,10 @@ html.gl[data-ground='dusk'] .mast::after {
 
 /* The essay: its link sits in the reading column, right after the words it points to. */
 .essay__link {
-  font-style: italic;
+  font-family: var(--wide);
+  font-weight: 500;
+  font-style: normal;
+  font-stretch: 125%;
 }
 .essay__link a {
   color: var(--amber);
@@ -351,7 +359,10 @@ html.gl[data-ground='dusk'] .mast::after {
 .player figcaption {
   margin-top: 12px;
   font-size: 1rem;
-  font-style: italic;
+  font-family: var(--wide);
+  font-weight: 500;
+  font-style: normal;
+  font-stretch: 125%;
   color: var(--mist);
 }
 
@@ -704,6 +715,9 @@ html.gl[data-ground='dusk'] .mast::after {
 }
 .interlude .prose {
   max-width: 38rem;
+  margin-top: clamp(28px, 4vw, 48px);
+}
+.interlude__photo {
   margin-top: clamp(28px, 4vw, 48px);
 }
 

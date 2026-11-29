@@ -142,7 +142,7 @@ export function start() {
   };
 
   if (document.fonts) {
-    for (const face of ['300 1em "Literata Story"', 'italic 300 1em "Literata Story"', '560 1em "Anybody Story"']) {
+    for (const face of ['300 1em "Literata Story"', '560 1em "Anybody Story"']) {
       track(document.fonts.load(face));
     }
   }

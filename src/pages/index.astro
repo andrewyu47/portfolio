@@ -31,6 +31,7 @@ import portrait from '../assets/portrait-source.jpg';
 import roomSkill from '../assets/room-skill-demo-source.jpg';
 import dojoGroup from '../assets/dojo-group-source.jpg';
 import workshopSpeaking from '../assets/workshop-speaking-source.jpg';
+import livestreamFrame from '../assets/livestream-source.jpg';
 import '../styles/home.css';
 
 const loader = section('Loading screen');
@@ -49,7 +50,7 @@ const stops = wholeTimeline();
 const end = section('8. Ending');
 
 const [hello, ...openingRest] = opening.paragraphs;
-// "Hi, I'm Andrew." The name is set in italic.
+// "Hi, I'm Andrew." The name is set in the wide face (home.css).
 const helloMatch = /^(.*?)(Andrew\.)$/.exec(hello);
 
 const pdf = '/resume/andrew-yu-resume.pdf';
@@ -192,6 +193,11 @@ const jsonLd = {
       <h2 class="display interlude__title reveal" id="livestream-h">{live.title}</h2>
       <div class="prose reveal">
         {live.paragraphs.map((p) => <p>{p}</p>)}
+      </div>
+      <figure class="photo interlude__photo reveal">
+        <Image src={livestreamFrame} alt="Andrew reading Matthew chapter 4 aloud on the livestream, the text on a screen beside him" widths={[600, 1000, 1440]} sizes="(max-width: 760px) 92vw, 52vw" />
+      </figure>
+      <div class="prose reveal">
         {live.links.map((label) => <p class="essay__link"><a href={liveLinks[label]} target="_blank" rel="noopener">{label}<span class="sr-only"> (opens in a new tab)</span></a></p>)}
       </div>
     </div>

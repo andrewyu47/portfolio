@@ -493,7 +493,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
 
   /** Draws the phrase into its mask and cuts it into slips. Run again once the page's font has loaded. */
   function drawPhrase() {
-    const font = `italic 300 150px 'Literata Story', Georgia, serif`;
+    // Set in the site's wide face, like the name on the opening (Andrew, Nov 29 2026).
+    const font = `600 150px 'Anybody Story', ui-sans-serif, system-ui, sans-serif`;
     const real = !!document.fonts?.check(font);
     if (!phrase || (phraseFont && (phraseFont === 'real' || !real))) return;
     phraseFont = real ? 'real' : 'fallback';
@@ -502,10 +503,11 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     g.fillRect(0, 0, phraseCanvas.width, phraseCanvas.height);
     let size = 150;
     g.font = font;
+    (g as CanvasRenderingContext2D & { fontStretch?: string }).fontStretch = 'expanded';
     let tw = g.measureText(phrase).width;
     if (tw > phraseCanvas.width - 160) {
       size = Math.floor((size * (phraseCanvas.width - 160)) / tw);
-      g.font = `italic 300 ${size}px 'Literata Story', Georgia, serif`;
+      g.font = `600 ${size}px 'Anybody Story', ui-sans-serif, system-ui, sans-serif`;
       tw = g.measureText(phrase).width;
     }
     const pad = size * 0.45;
@@ -804,7 +806,48 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   let starLen = 1;
   const fogBase = fog.density;
   /** Lays the thread through the sets. Some points depend on the paper's size, so it runs with setLayout. */
-  function buildThread(narrow: boolean) {
+  /**
+   * How the thread ends, high above: 'knot' (the way back through every stop, woven) or
+   * 'initials' (the arrow lifts off the end and writes "AY" in one stroke in the sky). The
+   * knot is the default; ?end=initials on the address shows the initials, to compare.
+   */
+  const END: 'knot' | 'initials' = new URLSearchParams(location.search).get('end') === 'initials' ? 'initials' : 'knot';
+
+  /** "AY" in one stroke, in letter units (x right, y up; each letter 0.75 wide and 1 tall). */
+  const AY: [number, number][] = [
+    [0, 0], [0.375, 1], [0.6, 0.4], [0.15, 0.4], [0.6, 0.4], [0.75, 0],
+    [1.0, 1], [1.375, 0.5], [1.75, 1], [1.375, 0.5], [1.375, 0],
+  ];
+  /** The initials laid out square to the overview camera, floating above the middle of the route. */
+  function initialsPoints(view: Station): THREE.Vector3[] {
+    const box = new THREE.Box3();
+    for (let i = 0; i <= 60; i++) box.expandByPoint(threadCurve!.getPointAt(i / 60));
+    const size = box.getSize(new THREE.Vector3());
+    const extent = Math.max(size.x, size.z);
+    const fwd = view.look.clone().sub(view.pos).normalize();
+    const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
+    const up = new THREE.Vector3().crossVectors(right, fwd).normalize();
+    // Beside the route, in open sky, so the letters never sit on its loops: to its right on a
+    // wide screen, above it on a narrow one.
+    const narrowView = camera.aspect < 1;
+    const H = extent * (narrowView ? 0.3 : 0.38);
+    const c = box.getCenter(new THREE.Vector3()).addScaledVector(fwd, -extent * 0.3);
+    if (narrowView) c.addScaledVector(up, extent * 0.5 + H * 0.7);
+    else c.addScaledVector(right, extent * 0.45 + H * 0.8);
+    const at = (x: number, y: number) => c.clone().addScaledVector(right, (x - 0.875) * H).addScaledVector(up, (y - 0.5) * H);
+    // Straight strokes, closely sampled, so the curve through them keeps its lines and corners.
+    const out: THREE.Vector3[] = [];
+    for (let k = 0; k < AY.length - 1; k++) {
+      const [x0, y0] = AY[k];
+      const [x1, y1] = AY[k + 1];
+      const n = Math.max(2, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.06));
+      for (let i = k === 0 ? 0 : 1; i <= n; i++) out.push(at(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n));
+    }
+    // A rise from the end of the route to the first stroke.
+    return [c.clone().lerp(at(0, 0), 0.5).addScaledVector(up, -H * 0.4), ...out];
+  }
+
+  function buildThread(narrow: boolean, ending?: THREE.Vector3[]) {
     const V = (x: number, yy: number, z: number) => new THREE.Vector3(x, yy, z);
     const cx = narrow ? 0 : sheetW * 0.1;
     const spanX = sheetW * (narrow ? 0.74 : 0.6);
@@ -846,12 +889,13 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       [V(M.x + 26, M.y - 1.1, M.z + 2)],
       [V(M.x + 46, M.y - 1.1, M.z + 2), 'more'],
     ];
+    if (ending) pts.push(...ending.map((p) => [p] as [THREE.Vector3]));
     // The way back: drawn only from high above, at the end. It runs from the last set back
     // through every stop to the start, bowing out on the other side of the way there, so each
     // pair of stops is joined by a loop, and passing each stop over and under the first strand
     // in turn. From above the whole path closes into one woven chain (Andrew chose the woven
     // knot, Nov 29 2026).
-    {
+    if (END === 'knot') {
       const out = new THREE.CatmullRomCurve3(pts.map((p) => p[0]), false, 'centripetal');
       const N0 = 2000;
       const lens = out.getLengths(N0);
@@ -859,6 +903,10 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       const idxU = (i: number) => lens[Math.round((i / (pts.length - 1)) * N0)] / tot;
       const stops = NODE_NAMES.map((name) => pts.findIndex((p) => p[1] === name));
       const back: [THREE.Vector3, string?][] = [];
+      // Every loop the same width and the same smooth arc (a half sine across the chord), so
+      // the chain reads as one even pattern rather than loops of whatever size the way there
+      // happened to leave.
+      const R = 4.2;
       for (let k = stops.length - 1; k > 0; k--) {
         const a = pts[stops[k]][0];
         const b = pts[stops[k - 1]][0];
@@ -866,18 +914,20 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
         const midU = (idxU(stops[k]) + idxU(stops[k - 1])) / 2;
         const f = out.getPointAt(midU);
         const mid = a.clone().add(b).multiplyScalar(0.5);
-        // The way there bowed this way off the straight line; the way back bows the other.
         const bow = f.clone().sub(mid);
         bow.y = 0;
         const side = new THREE.Vector3(-chord.z, 0, chord.x).normalize();
-        const flat = Math.hypot(chord.x, chord.z);
+        // Bow out on the other side from the way there.
         const sign = bow.dot(side) > 0 ? -1 : 1;
-        const reach = Math.max(bow.length(), flat * 0.22);
-        const lift = (a.y + b.y) / 2 + 0.4;
-        back.push([mid.clone().addScaledVector(side, sign * reach).setY(lift)]);
-        // At the stop: over the first strand, then under it at the next, and so on.
+        for (const t of [0.2, 0.4, 0.6, 0.8]) {
+          const p = a.clone().lerp(b, t).addScaledVector(side, sign * R * Math.sin(Math.PI * t));
+          p.y = lerp(a.y, b.y, t) + 0.8;
+          back.push([p]);
+        }
+        // At the stop: over the first strand, then under it at the next, and so on, at the
+        // same two heights every time.
         const over = (stops.length - k) % 2 === 1;
-        back.push([b.clone().add(new THREE.Vector3(0, over ? 1.6 : 0.12, 0)).addScaledVector(side, 0.25)]);
+        back.push([b.clone().add(new THREE.Vector3(0, over ? 1.4 : 0.1, 0))]);
       }
       pts.push(...back);
     }
@@ -1073,7 +1123,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     drawPhrase();
 
     const narrow = camera.aspect < 1;
-    const tagged = buildThread(narrow);
+    let tagged = buildThread(narrow);
+    if (END === 'initials') tagged = buildThread(narrow, initialsPoints(overviewStation(-0.18, 0.86)));
     const sheetView: Station = { pos: new THREE.Vector3(0, sheetH / 2, D), look: new THREE.Vector3(0, sheetH / 2, 0) };
     const roomC = new THREE.Vector3(0, 0, -sheetH * 0.5);
     const dojoA = station(roomC, new THREE.Vector3(sheetW * 0.06, sheetH * (narrow ? 1.25 : 0.72), sheetH * (narrow ? 1.0 : 0.82)), 0.5);

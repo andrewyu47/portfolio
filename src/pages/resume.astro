@@ -359,8 +359,9 @@ const bare = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/,
   }
   .cv__pdf-note {
     margin-top: 10px;
-    font-size: 0.9375rem;
-    font-style: italic;
+    font-size: 0.8125rem;
+    font-family: var(--wide);
+    font-stretch: 125%;
     color: var(--ink-2);
   }
 
@@ -410,7 +411,9 @@ const bare = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/,
     font-weight: 480;
   }
   .job__role {
-    font-style: italic;
+    font-family: var(--wide);
+    font-stretch: 125%;
+    font-size: 0.86em;
     color: var(--ink-2);
   }
   .job__when,
@@ -425,7 +428,9 @@ const bare = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/,
     gap: 2px 14px;
   }
   .job__what {
-    font-style: italic;
+    font-family: var(--wide);
+    font-stretch: 125%;
+    font-size: 0.86em;
   }
   .bullets {
     list-style: none;
@@ -489,6 +494,12 @@ const bare = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/,
 
   /* ---------- Print: one black-on-white letter sheet ---------- */
   @media print {
+    /* The wide face runs longer than the italic it replaced: a touch smaller on paper. */
+    .job__role,
+    .job__what {
+      font-size: 0.7em;
+      font-stretch: 112%;
+    }
     @page {
       size: letter;
       margin: 0.32in 0.5in 0.26in;
@@ -499,7 +510,7 @@ const bare = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/,
       color: #000 !important;
     }
     :global(body) {
-      font-size: 9.2pt;
+      font-size: 9pt;
     }
     :global(.mast),
     :global(.skip),
@@ -569,7 +580,7 @@ const bare = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/,
     }
     .bullets li {
       font-size: 8.75pt;
-      line-height: 1.35;
+      line-height: 1.3;
       padding-left: 9pt;
     }
     .bullets li::before {

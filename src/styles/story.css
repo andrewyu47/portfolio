@@ -4,8 +4,8 @@
  * Two grounds. Paper is the calm page: warm linen, ink type. Dusk is the world the
  * paper falls away into: deep indigo, paper-colored type, lamplight amber for anything
  * that stands for a person or a result. Type is Literata at every size (light and large
- * for display, an italic for the one name on the page), with Anybody, set wide and small,
- * as the only utility voice.
+ * for display), with Anybody, set wide: small for labels, big for the name and the few
+ * words set apart (the opening's last line, links, numbers, captions). There is no italic.
  *
  * Primitives: .shell (page width and gutter), .eyebrow, .display, .lede, .prose,
  * .figures (big result numbers), .linkline, .ground-paper / .ground-dusk.
@@ -161,7 +161,9 @@ a:hover {
   text-wrap: balance;
 }
 .display em {
-  font-style: italic;
+  font-family: var(--wide);
+  font-style: normal;
+  font-stretch: 125%;
   color: var(--amber-ink);
 }
 
@@ -198,8 +200,10 @@ a:hover {
 }
 .figures__num {
   display: block;
-  font-style: italic;
-  font-weight: 300;
+  font-family: var(--wide);
+  font-style: normal;
+  font-stretch: 125%;
+  font-weight: 520;
   font-size: clamp(3rem, 5vw, 4.5rem);
   line-height: 1;
   letter-spacing: -0.03em;
@@ -210,7 +214,10 @@ a:hover {
   color: var(--amber);
 }
 .figures__pre {
-  font-style: italic;
+  font-family: var(--wide);
+  font-weight: 500;
+  font-style: normal;
+  font-stretch: 125%;
   font-size: 0.42em;
   letter-spacing: 0;
 }
@@ -577,8 +584,10 @@ html.pine-hover main {
 }
 .pine-tag__val {
   display: block;
-  font-style: italic;
-  font-weight: 300;
+  font-family: var(--wide);
+  font-style: normal;
+  font-stretch: 125%;
+  font-weight: 560;
   font-size: 2.5rem;
   line-height: 1;
   letter-spacing: -0.02em;
