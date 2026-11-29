@@ -32,7 +32,7 @@ Three layers sit on top of each other:
    - **Salesforce:** the camera slides sideways. Docs pages fan out and stream sparks into one small amber "skill" cube.
    - **Pinecone:** it pushes forward to bars rising to 11, 89, 18 and 4, with the large model's bars as glass behind them.
    - **Splunk:** it climbs to 64 scattered pages that snap into a neat grid.
-   - **Workshop:** a compass rose drawn in light on the floor, 216 lights in rings around it coming on from the inside out, and a needle that swings, then settles pointing out the next twig. (A lamp, then a crossroads, came first; Andrew chose the compass.)
+   - **Workshop:** a compass rose drawn in light on the floor, 216 lights in rings around it coming on from the inside out, and a needle that points at the pencil: toward it as it climbs the trunk, along its line while it rests on the pivot, after it as it leaves. The rose turns slowly with the scroll. (A lamp, then a crossroads, came first; Andrew chose the compass.)
    - **Side projects:** it slides sideways while paper drifts past.
 2. **The page** (`src/pages/index.astro`). The text sections are see-through over the canvas. Each act has a tall "stage" where the title pins in place while its scene plays. Then the reading column scrolls up over the scene, with a dusk shade down the left so it stays readable.
 3. **The glue** (`src/scripts/story/main.ts`). It runs the loading bar, smooth scrolling (Lenis), the fade-ins, and the sideways card rail. The cards rise and tilt as they travel, like paper in a draft. It measures where every section sits and hands that to the world, which turns scroll position into camera position.

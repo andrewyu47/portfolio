@@ -18,8 +18,8 @@
  *   essay         a line of words ("the limits of language") drifts apart into fragments,
  *                 and some of it is lost in the fog
  *   splunk        60+ scattered pages snap into order
- *   workshop      a compass rose drawn in light on the floor, 216 lights in rings around
- *                 it, and a needle that swings, then settles pointing the way on
+ *   workshop      a compass rose drawn in light on the floor, turning with the scroll, 216
+ *                 lights in rings around it, and a needle that points at the pencil
  *   more          pages drift past while the cards travel sideways
  *   return        the paper flies back from the middle distance and fills the screen
  *
@@ -629,8 +629,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   // ---------- Workshop: a compass, 200+ lights in rings around it ----------
   // A talk about positioning yourself to make good decisions: a compass rose drawn in light on
   // the floor, the crowd's lights in rings around it (they come on ring by ring, from the
-  // inside), and a needle at the pivot that swings, then settles pointing the way the thread
-  // goes next. (A lamp over a crowd came first, then a crossroads; Andrew chose the compass.)
+  // inside), and a needle at the pivot that points at the pencil as it comes, rests on it,
+  // and follows it out. The rose turns slowly with the scroll. (A lamp over a crowd came first, then a crossroads; Andrew chose the compass.)
   // It stands at the top of the trunk.
   const W = at(T_TOP).add(new THREE.Vector3(0, 0, 1));
   const CROWD = 216;
@@ -645,7 +645,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     const pieces: THREE.BufferGeometry[] = [];
     const line = (a: THREE.Vector3, b: THREE.Vector3) => pieces.push(new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 4, 0.035, 5, false));
     const ring = (r: number) => {
-      const pts = Array.from({ length: 72 }, (_, i) => new THREE.Vector3(fork.x + Math.cos((i / 72) * Math.PI * 2) * r, 0.06, fork.z + Math.sin((i / 72) * Math.PI * 2) * r));
+      const pts = Array.from({ length: 72 }, (_, i) => new THREE.Vector3(Math.cos((i / 72) * Math.PI * 2) * r, 0, Math.sin((i / 72) * Math.PI * 2) * r));
       pieces.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 120, 0.035, 5, true));
     };
     ring(ROSE * 1.08);
@@ -656,15 +656,19 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       const len = k % 2 ? ROSE * 0.58 : ROSE;
       const dir = new THREE.Vector3(Math.sin(a), 0, -Math.cos(a));
       const perp = new THREE.Vector3(dir.z, 0, -dir.x);
-      const tip = fork.clone().addScaledVector(dir, len);
-      const l = fork.clone().addScaledVector(dir, len * 0.2).addScaledVector(perp, len * 0.13);
-      const r = fork.clone().addScaledVector(dir, len * 0.2).addScaledVector(perp, -len * 0.13);
-      line(fork, l);
+      const o = new THREE.Vector3();
+      const tip = o.clone().addScaledVector(dir, len);
+      const l = o.clone().addScaledVector(dir, len * 0.2).addScaledVector(perp, len * 0.13);
+      const r = o.clone().addScaledVector(dir, len * 0.2).addScaledVector(perp, -len * 0.13);
+      line(o, l);
       line(l, tip);
       line(tip, r);
-      line(r, fork);
+      line(r, o);
     }
-    return new THREE.Mesh(mergeGeometries(pieces)!, roseMat);
+    // Built round its own middle and set down on the pivot, so it can turn with the scroll.
+    const m = new THREE.Mesh(mergeGeometries(pieces)!, roseMat);
+    m.position.set(fork.x, 0.06, fork.z);
+    return m;
   })();
   // The needle: a flat diamond on the pivot, its north half in the teal, its south half paper.
   const needleN = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
@@ -702,6 +706,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   // Settles pointing out along the twig the side projects travel.
   const toTwig = at(T_TWIG).sub(at(T_TOP)).normalize();
   const NEEDLE_TO = Math.atan2(-toTwig.x, -toTwig.z);
+  /** The needle's heading, eased toward the pencil (see the thread, below). */
+  let needleAngle = NEEDLE_TO;
+  const needleTo = new THREE.Vector3();
   // A light at the pivot (kept off: the pencil arriving there is enough).
   const lamp = glow(1);
   (lamp.geometry.getAttribute('position') as THREE.BufferAttribute).setXYZ(0, fork.x, fork.y + 0.25, fork.z);
@@ -1693,9 +1700,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     const wsLight = Math.max(Math.min(nearFade(dWs, 80), wsIn), ov);
     roseMat.opacity = 0.5 * wsLight;
     needleN.opacity = needleS.opacity = 0.95 * wsLight;
-    // The needle swings, then settles pointing out along the next twig as the act is read.
-    const settle = easeOut(clamp(wsP * 1.4));
-    needle.rotation.y = NEEDLE_TO + (1 - settle) * (2.2 + Math.sin(time * 1.7) * 0.5);
+    // The rose turns slowly with the scroll; the needle follows the pencil (with the thread, below).
+    roseMesh.rotation.y = (y / L.vh) * 0.35;
     if (nearWs) {
       const al = crowd.geometry.getAttribute('aAlpha') as THREE.BufferAttribute;
       for (let i = 0; i < CROWD; i++) {
@@ -1805,6 +1811,24 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
         na.needsUpdate = ns.needsUpdate = true;
         threadCurve.getPointAt(Math.min(1, u), headPos);
         cursor.position.copy(headPos);
+        // The compass needle points at the pencil: toward it as it comes, along the line it
+        // draws while it stands on the pivot, and after it as it leaves along the last branch.
+        if (needle.visible) {
+          needleTo.copy(headPos).sub(fork);
+          needleTo.y = 0;
+          if (needleTo.lengthSq() < 0.8) {
+            threadCurve.getTangentAt(Math.min(0.999, u), needleTo);
+            needleTo.y = 0;
+          }
+          if (needleTo.lengthSq() > 1e-6) {
+            const want = Math.atan2(-needleTo.x, -needleTo.z);
+            let dn = want - needleAngle;
+            dn = Math.atan2(Math.sin(dn), Math.cos(dn));
+            needleAngle += dn * (1 - Math.exp(-dtH * 6));
+            if (Math.abs(dn) > 0.002) dirty = true;
+          }
+          needle.rotation.y = needleAngle;
+        }
         // Turn the arrowhead to the way the line runs on screen just ahead of the tip.
         const step = 0.006;
         const back = u + step > 1;
