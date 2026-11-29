@@ -688,6 +688,25 @@ html.gl[data-ground='dusk'] .mast::after {
   outline: 2px solid var(--amber);
   outline-offset: 2px;
 }
+/* An interlude (the livestream): a short section with no set of its own, read over the world
+   while the camera travels on to the next set. */
+.interlude {
+  padding: clamp(96px, 16vh, 180px) 0;
+}
+.gl .interlude {
+  background: transparent;
+  padding: 45vh 0 55vh;
+}
+.interlude__title {
+  margin-top: 18px;
+  max-width: 14ch;
+  font-size: clamp(2.25rem, 5.2vw, 4.75rem);
+}
+.interlude .prose {
+  max-width: 38rem;
+  margin-top: clamp(28px, 4vw, 48px);
+}
+
 /* On the dusk: the list sits over the world, which by now shows the whole thread from
    high above. With the world on, the section is transparent and starts low, so the camera's
    climb plays before the list arrives; the reading shade on the left keeps it readable. */
@@ -721,11 +740,13 @@ html.gl[data-ground='dusk'] .mast::after {
   .gl .whole {
     padding-top: 70vh;
   }
-  .gl .whole .shell {
+  .gl .whole .shell,
+  .gl .interlude .shell {
     position: relative;
     isolation: isolate;
   }
-  .gl .whole .shell::before {
+  .gl .whole .shell::before,
+  .gl .interlude .shell::before {
     content: '';
     position: absolute;
     inset: -96px 0 -120px 0;

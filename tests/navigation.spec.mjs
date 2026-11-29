@@ -20,6 +20,7 @@ const RAIL = [
   ['splunk', 'Splunk', '2020'],
   ['essay', 'Writing', '2022'],
   ['workshop', 'Workshop', 'July 2024'],
+  ['livestream', 'Livestream', 'June 2023'],
   ['more', 'Side projects', ''],
   ['timeline', 'The whole timeline', ''],
   ['roots', 'Where I come from', '2012'],
@@ -29,6 +30,7 @@ const WHOLE = [
   ['2015', 'Workday', 'roots'],
   ['2020', 'Splunk', 'splunk'],
   ['2022', 'The essay', 'essay'],
+  ['June 2023', 'The livestream', 'livestream'],
   ['July 2024', 'The workshop', 'workshop'],
   ['2026', 'Pinecone', 'pinecone'],
   ['July 2026', 'Claude Dojo', 'dojo'],
@@ -246,7 +248,7 @@ test.describe('the whole timeline', () => {
     await page.goto('/#timeline');
     await ready(page);
     await page.waitForTimeout(600);
-    await rows.nth(5).click();
+    await rows.nth(6).click();
     await lands(page, 'pinecone');
   });
 });
@@ -257,7 +259,6 @@ test.describe('project cards', () => {
     'DocOps Workbench.': 'https://github.com/andrewyu47/docops-workbench',
     'QuickRamp.': 'https://quickramp.vercel.app',
     'Fold.': 'https://fold-public.vercel.app',
-    'A livestream experiment.': 'https://www.youtube.com/watch?v=dRUxdFJ-qkM',
   };
   LINKED['Six hands-on labs'] = 'https://github.com/andrewyu47/launch-day-labs';
   const PLAIN = ['SAGE.', 'A YouTube pipeline'];
@@ -268,7 +269,7 @@ test.describe('project cards', () => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.goto('/');
       const cards = page.locator('[data-card]');
-      await expect(cards).toHaveCount(10);
+      await expect(cards).toHaveCount(9);
       for (const [lead, href] of Object.entries(LINKED)) {
         const card = cards.filter({ hasText: lead });
         const a = card.locator('a');

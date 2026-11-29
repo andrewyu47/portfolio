@@ -15,7 +15,6 @@ const RULES: { starts: string; href: string }[] = [
   { starts: 'DocOps Workbench.', href: 'https://github.com/andrewyu47/docops-workbench' },
   { starts: 'QuickRamp.', href: 'https://quickramp.vercel.app' },
   { starts: 'Fold.', href: 'https://fold-public.vercel.app' },
-  { starts: 'A livestream experiment.', href: 'https://www.youtube.com/watch?v=dRUxdFJ-qkM' },
   { starts: 'Six hands-on labs', href: 'https://github.com/andrewyu47/launch-day-labs' },
 ];
 

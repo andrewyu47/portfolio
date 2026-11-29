@@ -354,7 +354,7 @@ export function start() {
   // Its section is where the camera climbs over the whole thread (world.ts overview). A stop
   // in its list, pointed at or focused, lights that set's light on the thread below.
   const whole = document.getElementById('timeline');
-  const NODE_FOR: Record<string, string> = { roots: 'start', dojo: 'dojo', salesforce: 'sales', pinecone: 'pine', splunk: 'splunk', essay: 'essay', workshop: 'workshop' };
+  const NODE_FOR: Record<string, string> = { roots: 'start', dojo: 'dojo', salesforce: 'sales', pinecone: 'pine', splunk: 'splunk', essay: 'essay', workshop: 'workshop', livestream: 'workshop' };
   whole?.querySelectorAll<HTMLAnchorElement>('.whole__stop a').forEach((a) => {
     const node = NODE_FOR[a.hash.slice(1)];
     if (!node) return;

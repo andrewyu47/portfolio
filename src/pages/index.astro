@@ -31,7 +31,6 @@ import portrait from '../assets/portrait-source.jpg';
 import roomSkill from '../assets/room-skill-demo-source.jpg';
 import dojoGroup from '../assets/dojo-group-source.jpg';
 import workshopSpeaking from '../assets/workshop-speaking-source.jpg';
-import workshopLive from '../assets/workshop-live-source.jpg';
 import '../styles/home.css';
 
 const loader = section('Loading screen');
@@ -42,6 +41,7 @@ const pine = section('3. Pinecone');
 const essay = section('4b.');
 const splunk = section('4. Splunk');
 const workshop = section('5. The decision-making');
+const live = section('5b.');
 const more = section('6. More things');
 const roots = section('7. Where I come from');
 const whole = section('7b. The whole timeline');
@@ -62,6 +62,8 @@ const essayLinks: Record<string, string> = {
   'Read my Substack': profile.links.substack,
 };
 for (const label of essay.links) if (!essayLinks[label]) throw new Error(`story.md essay names a link with no address: ${label}`);
+const liveLinks: Record<string, string> = { 'Watch the livestream': 'https://www.youtube.com/watch?v=dRUxdFJ-qkM' };
+for (const label of live.links) if (!liveLinks[label]) throw new Error(`story.md livestream names a link with no address: ${label}`);
 
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -172,14 +174,28 @@ const jsonLd = {
     <div class="prose reveal">
       {workshop.paragraphs.slice(0, 1).map((p) => <p>{p}</p>)}
     </div>
-    <figure class="photo photo--pair reveal">
-      <Image src={workshopLive} alt="Andrew at a lectern, explaining with both hands, at the decision-making workshop in July 2024" widths={[480, 760, 1100]} sizes="(max-width: 760px) 92vw, 26vw" />
-      <Image src={workshopSpeaking} alt="Andrew speaking to camera about the decision-making workshop" widths={[480, 760, 1100]} sizes="(max-width: 760px) 92vw, 26vw" />
+    <figure class="photo reveal">
+      <Image src={workshopSpeaking} alt="Andrew speaking about the decision-making workshop" widths={[600, 1000, 1440]} sizes="(max-width: 760px) 92vw, 52vw" />
     </figure>
     <div class="prose reveal">
       {workshop.paragraphs.slice(1).map((p) => <p>{p}</p>)}
     </div>
   </Act>
+
+  <!--
+    The livestream: a short interlude between the workshop and the side projects, while the
+    camera travels on between them. No set of its own.
+  -->
+  <section class="interlude ground-dusk" id="livestream" data-scene="more" data-now={live.eyebrow} aria-labelledby="livestream-h">
+    <div class="shell">
+      <p class="eyebrow reveal">{live.eyebrow}</p>
+      <h2 class="display interlude__title reveal" id="livestream-h">{live.title}</h2>
+      <div class="prose reveal">
+        {live.paragraphs.map((p) => <p>{p}</p>)}
+        {live.links.map((label) => <p class="essay__link"><a href={liveLinks[label]} target="_blank" rel="noopener">{label}<span class="sr-only"> (opens in a new tab)</span></a></p>)}
+      </div>
+    </div>
+  </section>
 
   <!-- More things I've built: the cards travel sideways while the page scrolls down. -->
   <section class="more ground-dusk" id="more" data-scene="more" data-now={more.eyebrow} data-more aria-labelledby="more-h">
