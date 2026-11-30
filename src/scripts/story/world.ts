@@ -1648,10 +1648,10 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       last = ovB;
     }
     k.push({ y: layout.returnTop + layout.returnH - vh, st: last });
-    // The line ends at the compass: the last branch led to a glowing end with nothing there
-    // (the side projects are cards, not a set), so the pen fades out at the workshop and the
-    // tree's crown is the compass (Andrew).
-    const lineEnd = nodeOf('workshop');
+    // The line ends at the tip of the last branch, past the side projects: the pen fades at
+    // the compass, launches again from it through the things Andrew made, and fades as the
+    // camera climbs to the tree. It no longer draws the way back (Andrew).
+    const lineEnd = nodeOf('more');
     for (const h of hk) h.u = Math.min(h.u, lineEnd);
     for (const g of legs) {
       g.u0 = Math.min(g.u0, lineEnd);
@@ -2359,12 +2359,17 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       // so it does not lie over the rose, and comes back at the pivot to launch out along
       // the last branch to the side projects.
       const wsU = nodeU[NODE_NAMES.indexOf('workshop')];
-      // It fades out as the workshop's title arrives, so the compass is what you look at, and
-      // does not come back: the line ends there (Andrew).
+      // It fades out as the workshop's title arrives, so the compass is what you look at,
+      // comes back at the pivot to fly out through the side projects, and fades as the camera
+      // climbs to the tree (Andrew).
       const wsGone = smooth(clamp((approachOf('workshop', y) - 0.45) / 0.3));
-      const penIn = Math.min(1 - wsGone, 1 - smooth(clamp((u - (wsU - 0.012)) / 0.008)));
+      const penIn =
+        (u < wsU + 0.0005
+          ? Math.min(1 - wsGone, 1 - smooth(clamp((u - (wsU - 0.012)) / 0.008)))
+          : smooth(clamp((u - wsU - 0.0005) / 0.004))) *
+        (1 - smooth(clamp(ov / 0.3)));
       (cursor.material as THREE.SpriteMaterial).opacity = penIn;
-      cursor.visible = grown && ov < 0.02 && penIn > 0.01;
+      cursor.visible = grown && penIn > 0.01;
       if (grown) {
         const na = nodes.geometry.getAttribute('aAlpha') as THREE.BufferAttribute;
         const ns = nodes.geometry.getAttribute('aSize') as THREE.BufferAttribute;
