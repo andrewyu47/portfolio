@@ -66,19 +66,20 @@ const FOV = 40;
 
 /**
  * Each act has its own light, the way each beat of the reference video has its own world,
- * kept dark enough that the page's light text always reads: a horizon glow, a low sun or a
- * moon, the fog, and how many stars. Dawn at the Dojo, morning at Salesforce, a clear day at
- * Pinecone, overcast at Splunk, dusk in fog for the essay, moonlight at the workshop.
+ * all within the one teal: the horizon glow brightens and dims, the fog thickens and thins,
+ * the stars come out, and at the workshop and after it a moon rises. No orange dawn or rose
+ * dusk (Andrew: a warm sky right after the opening read as a bug). Kept dark enough that the
+ * page's light text always reads.
  */
 type Mood = { glow: string; glowK: number; sun: string; sunK: number; sunEl: number; sunAz: number; sunSize: number; fog: number; stars: number };
 const MOODS: Record<string, Mood> = {
-  dojo: { glow: '#b9824f', glowK: 1.0, sun: '#ffc98a', sunK: 0.9, sunEl: 0.015, sunAz: 0.25, sunSize: 0.05, fog: 1, stars: 0.25 },
-  sales: { glow: '#3e8c90', glowK: 0.95, sun: '#e9fbf7', sunK: 0.55, sunEl: 0.1, sunAz: 0.35, sunSize: 0.035, fog: 0.95, stars: 0.15 },
-  pine: { glow: '#4b9fa2', glowK: 0.9, sun: '#f4fffd', sunK: 0.5, sunEl: 0.18, sunAz: 0.1, sunSize: 0.03, fog: 0.9, stars: 0.1 },
-  splunk: { glow: '#2a4547', glowK: 0.7, sun: '#cfe3e2', sunK: 0, sunEl: 0.2, sunAz: -0.1, sunSize: 0.06, fog: 1.2, stars: 0.05 },
-  essay: { glow: '#a8604f', glowK: 1.0, sun: '#ff9468', sunK: 0.8, sunEl: -0.005, sunAz: -0.3, sunSize: 0.05, fog: 1.3, stars: 0.35 },
-  workshop: { glow: '#1d3d55', glowK: 0.8, sun: '#e4f0ff', sunK: 0.7, sunEl: 0.28, sunAz: 0.3, sunSize: 0.018, fog: 0.95, stars: 1 },
-  more: { glow: '#163436', glowK: 0.7, sun: '#e4f0ff', sunK: 0.5, sunEl: 0.35, sunAz: 0.5, sunSize: 0.016, fog: 0.92, stars: 1 },
+  dojo: { glow: '#1d4547', glowK: 0.85, sun: '#e4f0ff', sunK: 0, sunEl: 0.3, sunAz: 0.3, sunSize: 0.018, fog: 1, stars: 0.3 },
+  sales: { glow: '#245a5d', glowK: 0.95, sun: '#e4f0ff', sunK: 0, sunEl: 0.3, sunAz: 0.3, sunSize: 0.018, fog: 0.95, stars: 0.2 },
+  pine: { glow: '#2b6a6d', glowK: 1.0, sun: '#e4f0ff', sunK: 0, sunEl: 0.3, sunAz: 0.3, sunSize: 0.018, fog: 0.9, stars: 0.15 },
+  splunk: { glow: '#1a3a3c', glowK: 0.75, sun: '#e4f0ff', sunK: 0, sunEl: 0.3, sunAz: 0.3, sunSize: 0.018, fog: 1.12, stars: 0.12 },
+  essay: { glow: '#1f4b50', glowK: 0.8, sun: '#e4f0ff', sunK: 0, sunEl: 0.3, sunAz: 0.3, sunSize: 0.018, fog: 1.25, stars: 0.3 },
+  workshop: { glow: '#183a48', glowK: 0.8, sun: '#e4f0ff', sunK: 0.55, sunEl: 0.28, sunAz: 0.3, sunSize: 0.018, fog: 0.95, stars: 1 },
+  more: { glow: '#143234', glowK: 0.7, sun: '#e4f0ff', sunK: 0.45, sunEl: 0.35, sunAz: 0.5, sunSize: 0.016, fog: 0.92, stars: 1 },
 };
 const D = 10; // camera distance to the paper sheet
 
@@ -701,7 +702,11 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   // The page grid hangs at the tip of the third branch, on the left.
   const Q = at(T_SPLUNK, 8).add(new THREE.Vector3(0, 0, -0.5));
   const PAGES_Q = 64;
-  const splunkPages = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.74, 0.96), pageMat, PAGES_Q);
+  // One cube for each writer taught: they come from the Pinecone bars, fall into order, and
+  // turn teal as they do (trained). Their own material, so the color can be per cube.
+  const splunkMat = new THREE.MeshLambertMaterial({ color: '#ffffff' });
+  const splunkPages = new THREE.InstancedMesh(new RoundedBoxGeometry(0.62, 0.62, 0.62, 2, 0.08), splunkMat, PAGES_Q);
+  splunkPages.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(PAGES_Q * 3).fill(1), 3);
   const scatter: { p: THREE.Vector3; r: THREE.Euler; delay: number }[] = [];
   const ordered: THREE.Vector3[] = [];
   {
@@ -720,8 +725,6 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   // Their pages travel (see flock), so a bounding sphere measured once would cull them.
   splunkPages.frustumCulled = false;
   scene.add(splunkPages);
-  /** How far the grid has folded down into one page (0 open, 1 one page), leaving for the essay. */
-  let splFold = 0;
 
   // ---------- Workshop: a compass, 200+ lights in rings around it ----------
   // A talk about positioning yourself to make good decisions: a compass rose drawn in light on
@@ -869,131 +872,6 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   returnSheet.renderOrder = 10;
   returnSheet.visible = false;
   camera.add(returnSheet);
-  // The finale: the paper that flies back carries the tree in ink, drawn from exactly what
-  // the screen showed from high above, so the whole world turns out to have been ink on the
-  // opening's paper (Andrew: the video's paper, boat and water). The ink sinks into the
-  // paper as it lands, and the page ends flat as before.
-  const inkCanvas = document.createElement('canvas');
-  const inkTex = new THREE.CanvasTexture(inkCanvas);
-  inkTex.colorSpace = THREE.SRGBColorSpace;
-  inkTex.anisotropy = 4;
-  const inkSheet = new THREE.Mesh(
-    new THREE.PlaneGeometry(1, 1),
-    new THREE.MeshBasicMaterial({ map: inkTex, transparent: true, opacity: 0, fog: false, depthTest: false, depthWrite: false }),
-  );
-  inkSheet.position.z = 0.001;
-  inkSheet.renderOrder = 11;
-  returnSheet.add(inkSheet);
-  let inkDrawn = false;
-  let inkRoute = '#0b5f69';
-  let inkMark = '#0d1314';
-  const inkP = new THREE.Vector3();
-  /** Draws the route as the camera sees it now, in ink: a dotted line and a ring at each set. */
-  function drawInk() {
-    if (!threadCurve) return;
-    const W = camera.aspect >= 1 ? 1600 : Math.round(1600 * camera.aspect);
-    const H = camera.aspect >= 1 ? Math.round(1600 / camera.aspect) : 1600;
-    // A texture keeps the size it was first uploaded at, so a new size needs a fresh one.
-    if (inkCanvas.width !== W || inkCanvas.height !== H) {
-      inkCanvas.width = W;
-      inkCanvas.height = H;
-      inkTex.dispose();
-    }
-    const g = inkCanvas.getContext('2d')!;
-    g.clearRect(0, 0, W, H);
-    const toPx = (p: THREE.Vector3) => {
-      inkP.copy(p).project(camera);
-      return [((inkP.x + 1) / 2) * W, ((1 - inkP.y) / 2) * H, inkP.z] as const;
-    };
-    const gap = W / 95;
-    const r = W / 430;
-    g.fillStyle = inkRoute;
-    let last: readonly [number, number, number] | null = null;
-    let run = 0;
-    const N = 2400;
-    for (let i = 0; i <= N; i++) {
-      threadCurve.getPointAt(i / N, inkP);
-      const q = toPx(inkP);
-      if (q[2] >= 1) {
-        last = null;
-        continue;
-      }
-      if (last) run += Math.hypot(q[0] - last[0], q[1] - last[1]);
-      if (!last || run >= gap) {
-        run = 0;
-        g.globalAlpha = 0.78 + 0.22 * Math.sin(i * 12.9898) ** 2;
-        g.beginPath();
-        g.arc(q[0], q[1], r * (0.85 + 0.3 * Math.sin(i * 78.233) ** 2), 0, Math.PI * 2);
-        g.fill();
-      }
-      last = q;
-    }
-    g.globalAlpha = 0.9;
-    g.strokeStyle = inkMark;
-    g.lineWidth = W / 600;
-    for (let i = 1; i < NODE_NAMES.length; i++) {
-      threadCurve.getPointAt(nodeU[i], inkP);
-      const q = toPx(inkP);
-      if (q[2] >= 1) continue;
-      g.beginPath();
-      g.arc(q[0], q[1], W / 170, 0, Math.PI * 2);
-      g.stroke();
-    }
-    g.globalAlpha = 1;
-    inkTex.needsUpdate = true;
-  }
-
-  // ---------- Scale: one room among thousands, one crowd among many ----------
-  // Leaving the Dojo, the camera finds the room was one of a whole plain of seats, lights in
-  // rows to the horizon; leaving the workshop, its rings of lights keep going outward, ring
-  // after ring (Andrew: the video's one slide that becomes a million).
-  const PLAIN = mobile ? 1100 : 2600;
-  const plain = glow(PLAIN);
-  const plainBase = new Float32Array(PLAIN * 3);
-  {
-    const pos = plain.geometry.getAttribute('position') as THREE.BufferAttribute;
-    const size = plain.geometry.getAttribute('aSize') as THREE.BufferAttribute;
-    const r = rng(1300);
-    const dx = mobile ? 3.2 : 2.2;
-    const dz = mobile ? 3.6 : 2.6;
-    let n = 0;
-    for (let z = 24; z > -130 && n < PLAIN; z -= dz) {
-      for (let x = -64; x <= 64 && n < PLAIN; x += dx) {
-        // Not inside the Dojo's own room.
-        if (Math.abs(x - 0.6) < 9 && z > -14 && z < 4) continue;
-        if (r() < 0.12) continue;
-        const px = x + (r() - 0.5) * 0.3;
-        const pz = z + (r() - 0.5) * 0.3;
-        pos.setXYZ(n, px, 0.35, pz);
-        plainBase.set([px, 0.35, pz], n * 3);
-        size.setX(n, 0.5 + r() * 0.15);
-        n++;
-      }
-    }
-    plain.geometry.setDrawRange(0, n);
-  }
-  plain.visible = false;
-  scene.add(plain);
-  const OUTER = mobile ? 700 : 1500;
-  const outer = glow(OUTER);
-  /** How far out each outer light's ring is (0 inner to 1 outer), for the ripple that lights it. */
-  const outerRing = new Float32Array(OUTER);
-  {
-    const pos = outer.geometry.getAttribute('position') as THREE.BufferAttribute;
-    const size = outer.geometry.getAttribute('aSize') as THREE.BufferAttribute;
-    const r = rng(1400);
-    const RINGS = 9;
-    for (let i = 0; i < OUTER; i++) {
-      const ring = Math.floor((i / OUTER) * RINGS);
-      const rad = (3.4 + ring * 0.75) * ROSE * (1 + (r() - 0.5) * 0.01);
-      const a = r() * Math.PI * 2;
-      pos.setXYZ(i, fork.x + Math.cos(a) * rad, 0.32, fork.z + Math.sin(a) * rad);
-      size.setX(i, 0.55 + r() * 0.2);
-      outerRing[i] = ring / (RINGS - 1);
-    }
-  }
-  outer.visible = false;
-  scene.add(outer);
 
   // ---------- The thread: one teal line through every set ----------
   // It starts on the landed paper and runs down the Dojo aisle, into the skill, along the
@@ -1267,7 +1145,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
         return out.set(b.position.x, Math.max(0.3, b.scale.y) * ((((i >> 2) % 8) + 1) / 8), b.position.z + 0.47);
       }
       case 'splunk':
-        return out.copy(ordered[i % PAGES_Q]).lerp(Q, splFold);
+        return out.copy(ordered[i % PAGES_Q]);
       case 'essay': {
         const f = frags.length ? frags[i % frags.length] : null;
         return f ? out.set(E.x + f.cx, E.y, E.z) : out.copy(E);
@@ -1889,7 +1767,6 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     const ov = overviewAt(y);
     applyMood(y, ov);
     cueAt('climb', ov, 0.12, 'swell');
-    cueAt('ink', retP, 0.04, 'whoosh');
 
     // Camera
     cameraAt(y);
@@ -1956,91 +1833,83 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     const dSales = camera.position.distanceTo(S);
     const nearSales = dSales < Math.max(60, fogFar) || ov > 0;
     const salesLight = Math.max(nearFade(dSales, 60), ov);
-    salesPages.visible = sparks.visible = skillHalo.visible = nearSales;
-    if (nearSales) {
-      for (let i = 0; i < PAGES_S; i++) {
-        const pose = salesPagePose[i];
-        const fan = easeOut(clamp(salesP * 2.2 - i * 0.04));
-        v.copy(pose.p).lerp(salesStack, 1 - fan);
-        v.y += Math.sin(time * 0.6 + i) * (0.06 + 0.3 * salesAway);
-        if (salesAway > 0) v.addScaledVector(flock.sales!, salesAway).addScaledVector(jit[i], salesAway);
-        q.setFromEuler(eu.set(pose.r.x * fan + salesAway * (jit[i].x + time * 0.2), pose.r.y + salesAway * jit[i].y, pose.r.z * fan));
-        m4.compose(v, q, sc.setScalar(Math.max(0.001, salesGrow)));
-        salesPages.setMatrixAt(i, m4);
-      }
-      salesPages.instanceMatrix.needsUpdate = true;
-      const flow = clamp((salesP - 0.15) / 0.35);
-      const pos = sparks.geometry.getAttribute('position') as THREE.BufferAttribute;
-      const al = sparks.geometry.getAttribute('aAlpha') as THREE.BufferAttribute;
-      const sz = sparks.geometry.getAttribute('aSize') as THREE.BufferAttribute;
-      for (let i = 0; i < SPARKS; i++) {
-        const s = sparkSeed[i];
-        const from = salesPagePose[s.page].p;
-        const t = (time * s.speed + s.off) % 1;
-        const mid = (from.y + skillPos.y) / 2 + s.lift;
-        const x = lerp(from.x, skillPos.x, t);
-        const yy = (1 - t) * (1 - t) * from.y + 2 * (1 - t) * t * mid + t * t * skillPos.y;
-        const z = lerp(from.z, skillPos.z, t) + Math.sin(t * Math.PI) * s.lift * 0.5;
-        pos.setXYZ(i, x, yy, z);
-        al.setX(i, flow * salesLight * (1 - salesAway) * Math.sin(t * Math.PI) * 0.9);
-        sz.setX(i, 0.22);
-      }
-      pos.needsUpdate = al.needsUpdate = sz.needsUpdate = true;
-    }
+    salesPages.visible = skillHalo.visible = nearSales;
+    sparks.visible = false;
 
-    // The skill: a flat sheet that folds shut and lights up. Leaving for Pinecone it opens
-    // flat again, rides along behind the pen, and lands as the paper the bars rise out of.
+    // The skill. The pen writes pages out of its nib into an open box (a cube's net, in
+    // paper): docs and trusted knowledge going into the AI. Then the box folds shut around
+    // them and lights up as a skill. Leaving for Pinecone the lit box rides just behind the
+    // pen and lands as the 89% bar (one carefully written file), stretching up into it, and
+    // the bar takes over (Andrew: make it clear what each part does and how it flows).
     // From high above it is the cube again, at its branch's tip.
     {
       const pineA = approachOf('pine', y);
       const pineS = stageProgress('pine', y);
       const solo = 1 - clamp(ov);
-      const unfold = smooth(clamp(pineA / 0.3)) * solo;
-      const carry = smooth(clamp((pineA - 0.22) / 0.25)) * solo;
-      const land = smooth(clamp((pineA - 0.72) / 0.28)) * solo;
+      const carry = smooth(clamp(pineA / 0.6)) * solo;
+      const land = smooth(clamp((pineA - 0.6) / 0.4)) * solo;
       const dPine = camera.position.distanceTo(P);
-      skill.visible = nearSales || (carry > 0 && dPine < Math.max(80, fogFar));
+      const bar = smallBars[1];
+      const intoBar = smooth(clamp((pineS - 0.38) / 0.2)) * land;
+      skill.visible = (nearSales || (carry > 0 && dPine < Math.max(80, fogFar))) && intoBar < 0.999;
+      salesPages.visible = salesPages.visible && carry < 0.5;
       if (skill.visible) {
-        const sheetIn = smooth(clamp((salesP - 0.05) / 0.2));
-        const foldK = lerp(easeInOut(clamp((salesP - 0.2) / 0.52)) * (1 - unfold), 1, clamp(ov));
+        const sheetIn = smooth(clamp((salesP - 0.02) / 0.15));
+        const foldK = lerp(easeInOut(clamp((salesP - 0.56) / 0.28)), 1, clamp(ov));
         for (const h of hinges) h.g.rotation[h.axis] = h.sign * foldK * (Math.PI / 2);
         cueAt('skillFold', foldK, 0.5, 'fold');
-        cueAt('skillOpen', unfold, 0.5, 'fold');
         const build = smooth(clamp((foldK - 0.9) / 0.1));
-        const light = Math.max(salesLight, carry * Math.max(nearFade(dPine, 80), 0.3));
-        // Landed, it stays as a faint sheet under the bars.
-        const under = lerp(1, 0.16, smooth(clamp((pineS - 0.05) / 0.25)) * land);
-        netMat.opacity = sheetIn * light * (1 - build * 0.88) * under;
-        creaseMat.opacity = sheetIn * light * (1 - build * 0.6) * under;
-        skillCore.material.opacity = 0.85 * build;
-        skillEdges.material.opacity = build;
-        const sz = lerp(lerp(1.25, 1.6, carry), 2.2, land);
-        skill.scale.setScalar(0.001 + sheetIn * sz);
-        // Where it is: at its set, then just behind the pen, then on the ground at the bars.
+        const light = Math.max(salesLight, carry * Math.max(nearFade(dPine, 80), 0.3)) * (1 - intoBar);
+        netMat.opacity = sheetIn * light * (1 - build * 0.88);
+        creaseMat.opacity = sheetIn * light * (1 - build * 0.6);
+        skillCore.material.opacity = 0.85 * build * (1 - intoBar);
+        skillEdges.material.opacity = build * (1 - intoBar);
+        // Landed, it has the bar's footprint and grows with the bar.
+        const s0 = 0.001 + sheetIn * 1.25;
+        const sx = lerp(s0, 0.9, land);
+        const sy = lerp(s0, Math.max(0.9, bar.scale.y), land);
+        skill.scale.set(sx, sy, sx);
         v.copy(skillPos);
         if (threadCurve && carry > 0) {
           threadCurve.getPointAt(clamp(headU - 2.5 / threadLength, 0, 1), kM);
           kM.y += 1.2;
           v.lerp(kM, carry);
         }
-        kA.set(P.x, P.y + 0.5 * skill.scale.y + 0.02, P.z + 0.5 * skill.scale.z);
+        kA.set(bar.position.x, bar.position.y + sy / 2, bar.position.z);
         v.lerp(kA, land);
         skill.position.copy(v);
-        // Open, it tips toward the camera; closed, it turns; carried, it lies flat.
+        // Open, it tips toward the camera; closed, it turns; landed, it stands square.
         const dtS = skillT < 0 ? 0 : clamp(time - skillT, 0, 0.1);
         skillT = time;
-        skillSpin += dtS * foldK;
+        skillSpin += dtS * foldK * (1 - land);
         const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
-        skill.rotation.set(
-          lerp(lerp(0.55, 0, foldK) + wrap(skillSpin * 0.25), 0, unfold),
-          lerp(wrap(skillSpin * 0.4), 0, unfold),
-          0,
-        );
+        skill.rotation.set(lerp(lerp(0.55, 0, foldK) + wrap(skillSpin * 0.25), 0, land), lerp(wrap(skillSpin * 0.4), 0, land), 0);
+        skill.updateMatrixWorld();
         const ha = skillHalo.geometry.getAttribute('aAlpha') as THREE.BufferAttribute;
         const hs = skillHalo.geometry.getAttribute('aSize') as THREE.BufferAttribute;
-        ha.setX(0, build * salesLight * (0.8 + 0.2 * Math.sin(time * 2)));
+        ha.setX(0, build * salesLight * (1 - carry) * (0.8 + 0.2 * Math.sin(time * 2)));
         hs.setX(0, 3.2);
         ha.needsUpdate = hs.needsUpdate = true;
+        // The pages: each comes out of the pen's nib in turn, lifts in a small arc and
+        // settles flat in the open box; once the box closes they are inside it.
+        if (salesPages.visible) {
+          const inside = 1 - smooth(clamp((build - 0.5) / 0.5));
+          for (let i = 0; i < PAGES_S; i++) {
+            const t = clamp((salesP - (0.08 + i * 0.028)) / 0.16);
+            const e = easeInOut(t);
+            skill.localToWorld(kB.set((jit[i].x / 7) * 0.12, -0.5 + 0.02 + i * 0.012, (jit[i].z / 5) * 0.12));
+            kM.copy(headPos).lerp(kB, 0.5);
+            kM.y += 1.8 + jit[i].y * 0.08;
+            // A quadratic arc from the nib, over the top, down into the box.
+            v.copy(headPos).multiplyScalar((1 - e) * (1 - e)).addScaledVector(kM, 2 * (1 - e) * e).addScaledVector(kB, e * e);
+            q.setFromEuler(eu.set(lerp(0.3, -Math.PI / 2, e), lerp(jit[i].x * 0.1, 0, e), 0));
+            if (e > 0.5) q.premultiply(skill.quaternion);
+            const ps = t > 0 ? lerp(0.35, 0.72 * sx, e) * inside * (1 - carry) : 0;
+            m4.compose(v, q, sc.set(ps, ps, ps));
+            salesPages.setMatrixAt(i, m4);
+          }
+          salesPages.instanceMatrix.needsUpdate = true;
+        }
       }
     }
 
@@ -2055,23 +1924,33 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     for (let i = 0; i < 4; i++) {
       solidNow[i] += (solidTo[i] - solidNow[i]) * follow;
       ghostNow[i] += (ghostTo[i] - ghostNow[i]) * follow;
-      const ts = easeOut(clamp((pineP - 0.08 - i * 0.1) / 0.45));
+      // The 89% bar grows out of the skill once it has landed; the others in turn.
+      const ts = i === 1 ? easeOut(clamp((pineP - 0.2) / 0.4)) * smooth(clamp((approachOf('pine', y) - 0.85) / 0.15)) : easeOut(clamp((pineP - 0.08 - i * 0.1) / 0.45));
       smallBars[i].scale.y = Math.max(0.001, solidNow[i] * BAR_H * ts);
+      // The chosen condition (from the chart above, under the pointer) eases to the accent,
+      // swells a little and glows; the others dim, so the change is plain to see.
+      pineHi[i] += ((i === pineCond ? 1 : 0) - pineHi[i]) * Math.min(1, dt * 9);
+      if (Math.abs(pineHi[i] - (i === pineCond ? 1 : 0)) > 0.002) dirty = true;
+      const bm = smallBars[i].material as THREE.MeshLambertMaterial;
+      bm.color.copy(barDim).lerp(barLit, pineHi[i]);
+      bm.emissive.copy(litGlowC).multiplyScalar(pineHi[i] * (1 + 0.6 * Math.max(0, 1 - (time - pinePulse) * 2.5)));
+      smallBars[i].scale.x = smallBars[i].scale.z = 1 + 0.12 * pineHi[i];
       const tg = easeOut(clamp((pineP - 0.4 - i * 0.06) / 0.4));
       largeBars[i].scale.set(1, Math.max(0.001, ghostNow[i] * BAR_H * tg), 1);
     }
-    // Leaving for Splunk the bars topple flat one after another and thin to sheets of paper,
-    // the pages Splunk's mess is made of (the light stream then carries them there). From
-    // high above they stand again.
+    // Leaving for Splunk the bars break apart into small cubes, one for each of the 60+
+    // writers Andrew taught there (they become Splunk's grid). From high above the bars
+    // stand again.
     {
-      const splA = approachOf('splunk', y) * (1 - clamp(ov));
+      const brk = smooth(clamp(approachOf('splunk', y) / 0.18)) * (1 - clamp(ov));
+      cueAt('break', brk, 0.5, 'whoosh');
       for (let i = 0; i < 4; i++) {
-        // It starts at the end of the act, in view, and finishes as the camera leaves.
-        const late = clamp((pineP - 0.82 - i * 0.03) / 0.18) * (1 - clamp(ov));
-        const tp = easeInOut(Math.max(late, clamp((splA - i * 0.06) / 0.32)));
-        smallBars[i].rotation.x = largeBars[i].rotation.x = tp * (Math.PI / 2);
-        cueAt('topple' + i, tp, 0.6, 'fold');
-        smallBars[i].scale.z = largeBars[i].scale.z = lerp(1, 0.05, smooth(clamp((tp - 0.6) / 0.4)));
+        smallBars[i].visible = brk < 0.999;
+        largeBars[i].visible = brk < 0.999;
+        if (brk > 0) {
+          smallBars[i].scale.y *= 1 - brk;
+          largeBars[i].scale.y *= 1 - brk;
+        }
       }
     }
 
@@ -2128,44 +2007,47 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       cp.needsUpdate = ca.needsUpdate = cs.needsUpdate = true;
     }
 
-    // Splunk: scattered pages fall into a grid.
+    // Splunk: the cubes from the Pinecone bars fly in behind the pen, scatter, then fall into
+    // a grid, turning teal as they settle: 60+ writers, each one trained.
     const splP = stageProgress('splunk', y);
-    const [splAway, splGrow] = flockAt('splunk', y);
-    const nearSplunk = camera.position.distanceTo(Q) < Math.max(70, fogFar) || ov > 0;
-    // It starts as the act's last words go by, in view, and finishes on the way out.
-    cueAt('splFold', splFold, 0.3, 'whoosh');
-    splFold = Math.max(clamp((splP - 0.93) / 0.07) * 0.4, clamp(approachOf('essay', y) / 0.45)) * (1 - clamp(ov));
+    const splRaw = approachOf('splunk', y);
+    const splA = splRaw * (1 - clamp(ov));
+    // Not there until the bars break (before that they are inside the bars); then on the way,
+    // and while near Splunk; and from high above, in their grid.
+    const nearSplunk = ov > 0 || (splRaw > 0.02 && (splRaw < 1 || camera.position.distanceTo(Q) < Math.max(70, fogFar)));
     splunkPages.visible = nearSplunk;
     if (nearSplunk) {
+      const fly = smooth(clamp((splA - 0.1) / 0.5));
+      const arrive = smooth(clamp((splA - 0.55) / 0.45));
       for (let i = 0; i < PAGES_Q; i++) {
         const s = scatter[i];
         const t = easeInOut(clamp((splP * 1.5 - s.delay * 0.5) / 0.8));
         v.lerpVectors(s.p, ordered[i], t);
-        const wob = (1 - t) * 0.3;
-        v.y += Math.sin(time * 0.7 + i) * wob;
-        // On the way in, the scatter is pulled into the camera's path and drawn closer together.
-        if (splAway > 0) v.lerp(Q, splAway * 0.55).addScaledVector(flock.splunk!, splAway).addScaledVector(jit[i], splAway * 0.6);
-        // Leaving for the essay, the ordered grid folds down like a big sheet: the columns
-        // concertina into the middle one, then the rows, each panel flipping over as it
-        // folds, until it is one page (Andrew: paper folding, as in the video).
-        const col = i % 8;
-        const row = Math.floor(i / 8);
-        const fx = easeInOut(clamp(splFold * 1.6));
-        const fy = easeInOut(clamp(splFold * 1.6 - 0.6));
-        v.x = lerp(v.x, Q.x, fx);
-        v.y = lerp(v.y, Q.y, fy);
-        v.z += splFold * (i - PAGES_Q / 2) * 0.006;
-        q.setFromEuler(
-          eu.set(
-            s.r.x * (1 - t) + time * 0.1 * (1 - t) + fy * Math.PI * (row % 2 ? 1 : -1),
-            s.r.y * (1 - t) + fx * Math.PI * (col % 2 ? 1 : -1),
-            s.r.z * (1 - t),
-          ),
-        );
-        m4.compose(v, q, sc.setScalar(Math.max(0.001, splGrow)));
+        v.y += Math.sin(time * 0.7 + i) * (1 - t) * 0.3;
+        if (splRaw < 1 && ov <= 0) {
+          // Where it starts: inside one of the four bars, stacked up its height.
+          const b = smallBars[i % 4];
+          const h = Math.max(0.6, solidNow[i % 4] * BAR_H);
+          kA.set(b.position.x + (jit[i].x / 7) * 0.3, b.position.y + ((Math.floor(i / 4) + 0.5) / Math.ceil(PAGES_Q / 4)) * h, b.position.z + (jit[i].z / 5) * 0.3);
+          // On the way: just behind the pen, each on its own lane.
+          if (threadCurve) {
+            threadCurve.getPointAt(clamp(headU - (2 + (i / PAGES_Q) * 6) / threadLength, 0, 1), kM);
+            kM.addScaledVector(jit[i], 0.25);
+            kA.lerp(kM, fly);
+          }
+          v.lerpVectors(kA, v, arrive);
+        }
+        const k = splA < 1 ? 1 - (1 - smooth(clamp(splA / 0.12))) * 0.5 : 1;
+        q.setFromEuler(eu.set(s.r.x * (1 - t) + time * 0.1 * (1 - t), s.r.y * (1 - t), s.r.z * (1 - t)));
+        m4.compose(v, q, sc.setScalar(lerp(0.55, 1, k)));
         splunkPages.setMatrixAt(i, m4);
+        // White while scattered, teal once in place.
+        const lit = smooth(clamp((t - 0.85) / 0.15));
+        ca.copy(cubeWhite).lerp(cubeTeal, lit);
+        splunkPages.setColorAt(i, ca);
       }
       splunkPages.instanceMatrix.needsUpdate = true;
+      if (splunkPages.instanceColor) splunkPages.instanceColor.needsUpdate = true;
     }
 
     // Workshop: the crowd comes on row by row from the front.
@@ -2237,64 +2119,6 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       la.needsUpdate = true;
     }
 
-    // Scale: the plain of seats around the Dojo while the camera leaves it, and the rings of
-    // lights going on outward from the compass at the end of the workshop.
-    {
-      const sa = approachOf('sales', y);
-      const plainK = smooth(clamp(sa / 0.25)) * (1 - smooth(clamp((sa - 0.6) / 0.4))) * (1 - clamp(ov));
-      plain.visible = plainK > 0.001;
-      if (plain.visible) {
-        const pa = plain.geometry.getAttribute('aAlpha') as THREE.BufferAttribute;
-        const n = plain.geometry.drawRange.count;
-        for (let i = 0; i < n; i++) {
-          const dx = plainBase[i * 3] - camera.position.x;
-          const dz = plainBase[i * 3 + 2] - camera.position.z;
-          // Rows come on from the room outward, and fade far off.
-          const d = Math.hypot(plainBase[i * 3] - 0.6, plainBase[i * 3 + 2] + 5);
-          const on = smooth(clamp((plainK * 90 - d) / 12));
-          pa.setX(i, on * 0.85 * Math.exp(-Math.hypot(dx, dz) / 90));
-        }
-        pa.needsUpdate = true;
-      }
-      const outerK = smooth(clamp((wsP - 0.6) / 0.25)) * (1 - smooth(clamp((approachOf('more', y) - 0.4) / 0.4)));
-      outer.visible = nearWs && (outerK > 0.001 || ov > 0);
-      if (outer.visible) {
-        const oa = outer.geometry.getAttribute('aAlpha') as THREE.BufferAttribute;
-        const k = Math.max(outerK, ov * 0.8);
-        for (let i = 0; i < OUTER; i++) {
-          oa.setX(i, smooth(clamp((k * 1.3 - outerRing[i]) / 0.3)) * wsLight * (0.65 + 0.2 * Math.sin(time * 1.3 + i)));
-        }
-        oa.needsUpdate = true;
-      }
-    }
-
-    // Leaving the workshop, the compass becomes the direction: the rose turns to face the
-    // last branch, draws in to one long needle of light, and slides off along it behind the
-    // pen (Andrew: not literally a boat; an abstract change, like the video's).
-    {
-      const mA = approachOf('more', y) * (1 - clamp(ov));
-      const turn = easeInOut(clamp(mA / 0.3));
-      const narrow = easeInOut(clamp((mA - 0.1) / 0.3));
-      cueAt('rose', narrow, 0.5, 'whoosh');
-      const go = smooth(clamp((mA - 0.3) / 0.5));
-      if (mA > 0) {
-        let d = ROSE_TO - roseMesh.rotation.y;
-        d = Math.atan2(Math.sin(d), Math.cos(d));
-        roseMesh.rotation.y += d * turn;
-        roseMesh.scale.set(lerp(1, 0.06, narrow), 1, lerp(1, 1.5, narrow) * (1 - 0.7 * go));
-        roseMesh.position.set(fork.x, 0.06, fork.z);
-        if (threadCurve && go > 0) {
-          threadCurve.getPointAt(clamp(headU - 4 / threadLength, 0, 1), kM);
-          roseMesh.position.lerp(kM, go);
-          roseMesh.position.y += 0.15 * go;
-        }
-        roseMat.opacity = Math.max(roseMat.opacity, 0.5 * wsLight * narrow) * (1 - smooth(clamp((mA - 0.75) / 0.25)));
-      } else {
-        roseMesh.scale.set(1, 1, 1);
-        roseMesh.position.set(fork.x, 0.06, fork.z);
-      }
-    }
-
     // More: pages drift and turn.
     const nearMore = camera.position.distanceTo(M) < Math.max(90, fogFar) || ov > 0;
     driftPages.visible = nearMore;
@@ -2323,47 +2147,10 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       returnSheet.material.color.setScalar(lerp(0.8, 1, smooth(clamp(retP / 0.6))));
       // It comes out of the distance rather than appearing there.
       returnSheet.material.opacity = smooth(clamp(retP / 0.14));
-      // The tree in ink, drawn once from the view it replaces, sinks in as the sheet lands.
-      if (!inkDrawn) {
-        drawInk();
-        inkDrawn = true;
-      }
-      inkSheet.material.opacity = returnSheet.material.opacity * (1 - smooth(clamp((retP - 0.72) / 0.26)));
-    } else inkDrawn = false;
-    // Carriers: in a trip between two sets, a stream of light leaves the first set's pieces,
-    // trails just behind the pencil (which is always on screen) like what it is carrying, each
-    // light on its own lane and a little further back than the one before, then lands on the
-    // next set's pieces.
-    let leg: (typeof carryLegs)[number] | null = null;
-    for (const g of carryLegs) if (y > g.y0 && y < g.y1) leg = g;
-    carriers.visible = !!leg && !!threadCurve;
-    if (leg && threadCurve) {
-      const f = (y - leg.y0) / Math.max(1, leg.y1 - leg.y0);
-      const uA = nodeU[NODE_NAMES.indexOf(leg.from as (typeof NODE_NAMES)[number])];
-      const uB = nodeU[NODE_NAMES.indexOf(leg.to as (typeof NODE_NAMES)[number])];
-      const cp = carriers.geometry.getAttribute('position') as THREE.BufferAttribute;
-      const cA = carriers.geometry.getAttribute('aAlpha') as THREE.BufferAttribute;
-      const cS = carriers.geometry.getAttribute('aSize') as THREE.BufferAttribute;
-      const fade = Math.min(1, Math.sin(Math.PI * f) * 3);
-      for (let i = 0; i < CARRY; i++) {
-        const gi = easeInOut(clamp(f * 1.25 - (i / CARRY) * 0.25));
-        carryAt(leg.from, i, kA);
-        carryAt(leg.to, i, kB);
-        const lo = Math.min(uA, uB);
-        const hi = Math.max(uA, uB);
-        const behind = (0.4 + (i / CARRY) * (mobile ? 6 : 8)) / threadLength;
-        threadCurve.getPointAt(clamp(headU - behind, lo, hi), kM);
-        kM.addScaledVector(carryLane[i], 0.35 + 0.65 * Math.sin(Math.PI * gi));
-        kA.lerp(kM, smooth(clamp(gi / 0.22)));
-        kA.lerp(kB, smooth(clamp((gi - 0.78) / 0.22)));
-        cp.setXYZ(i, kA.x, kA.y, kA.z);
-        // Biggest and brightest mid-flight, small as they leave and land.
-        const mid = Math.sin(Math.PI * gi);
-        cA.setX(i, fade * (0.7 + 0.3 * mid) * (0.85 + 0.15 * Math.sin(time * 3 + i)));
-        cS.setX(i, (0.3 + 0.5 * mid) * CARRY_SIZE);
-      }
-      cp.needsUpdate = cA.needsUpdate = cS.needsUpdate = true;
     }
+    // (The light streams between sets are gone: each set now turns into the next itself, and
+    // the streams made the world busy, Andrew said.)
+    carriers.visible = false;
 
     // The thread: drawn up to its head, a string of small lights along what is drawn, and a
     // light at each set it has reached. From high above the lights grow so the whole line
@@ -2391,8 +2178,13 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       dotsMat.uniforms.uSize.value = (mobile ? 3.4 : 3.2) * renderer.getPixelRatio();
       head.visible = false;
       // The pen is gone as soon as the camera starts to rise, so the reveal is just the tree
-      // (Andrew: no fade, and it should not stay).
-      cursor.visible = grown && ov < 0.02;
+      // (Andrew: no fade, and it should not stay). It also fades out as it nears the compass,
+      // so it does not lie over the rose, and comes back at the pivot to launch out along
+      // the last branch to the side projects.
+      const wsU = nodeU[NODE_NAMES.indexOf('workshop')];
+      const penIn = u < wsU ? 1 - smooth(clamp((u - (wsU - 0.012)) / 0.008)) : smooth(clamp((u - wsU - 0.0005) / 0.004));
+      (cursor.material as THREE.SpriteMaterial).opacity = penIn;
+      cursor.visible = grown && ov < 0.02 && penIn > 0.01;
       if (grown) {
         const na = nodes.geometry.getAttribute('aAlpha') as THREE.BufferAttribute;
         const ns = nodes.geometry.getAttribute('aSize') as THREE.BufferAttribute;
@@ -2433,49 +2225,19 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
           dx /= inLen;
           dy /= inLen;
         }
-        // On the compass the pen is the needle: its middle on the pivot, as long as the rose,
-        // pointing out along the last branch. It comes in on its nib and grows into place.
-        const wsU = nodeU[NODE_NAMES.indexOf('workshop')];
-        const onRose = smooth(clamp(1 - Math.abs(u - wsU) / 0.01));
-        let needleLen = 0;
-        if (onRose > 0) {
-          needleA.copy(fork).addScaledVector(toTwig, -NL).project(camera);
-          needleB.copy(fork).addScaledVector(toTwig, NL).project(camera);
-          const nx = (needleB.x - needleA.x) * camera.aspect;
-          const ny = needleB.y - needleA.y;
-          needleLen = Math.hypot(nx, ny);
-          if (needleA.z < 1 && needleB.z < 1 && needleLen > 1e-6) {
-            dx = lerp(dx, nx / needleLen, onRose);
-            dy = lerp(dy, ny / needleLen, onRose);
-          } else needleLen = 0;
-        }
         if (dx * dx + dy * dy > 1e-10) {
           const want = Math.atan2(dy, dx);
           let d = want - arrowAngle;
           d = Math.atan2(Math.sin(d), Math.cos(d));
-          if (onRose > 0.5) {
-            // A needle finding north: a spring, so it swings past and settles.
-            penSpin += (d * 40 - penSpin * 9) * dtH;
-            arrowAngle += penSpin * dtH;
-            if (Math.abs(penSpin) > 0.01) dirty = true;
-          } else {
-            penSpin = 0;
-            // Eased, and never faster than a calm turn (Andrew: too much rotation).
-            const turnBy = d * (1 - Math.exp(-dtH * 7));
-            const maxTurn = 2.6 * dtH;
-            arrowAngle += clamp(turnBy, -maxTurn, maxTurn);
-          }
+          // Eased, and never faster than a calm turn (Andrew: too much rotation).
+          const turnBy = d * (1 - Math.exp(-dtH * 7));
+          const maxTurn = 2.6 * dtH;
+          arrowAngle += clamp(turnBy, -maxTurn, maxTurn);
           if (Math.abs(d) > 0.002) dirty = true;
         }
         (cursor.material as THREE.SpriteMaterial).rotation = arrowAngle;
         const cs = (mobile ? 0.068 : 0.05) * lerp(1, 1.2, ov);
-        // A non-attenuated sprite's width w covers w * P11 of the screen (in height units);
-        // the drawn pen spans 0.965 of its image.
-        const needleW = needleLen / (camera.projectionMatrix.elements[5] * 0.965);
-        const sw = needleLen > 0 ? lerp(cs * 2.6, needleW, onRose) : cs * 2.6;
-        cursor.scale.set(sw, sw / 4, 1);
-        // Its nib on the thread, or its middle on the pivot.
-        cursor.center.set(lerp(0.985, 0.502, needleLen > 0 ? onRose : 0), 0.5);
+        cursor.scale.set(cs * 2.6, cs * 0.65, 1);
       }
     }
 
@@ -2484,7 +2246,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     stars.rotation.y = time * 0.004;
     // The glow comes up once the paper has landed and goes as it flies back.
     const filmK = smooth(clamp((fold - 0.85) / 0.15)) * (1 - smooth(clamp(retP / 0.15)));
-    bloom.strength = 0.55 * filmK;
+    bloom.strength = 0.3 * filmK;
     bloom.enabled = bloomOn && filmK > 0.01;
     if (bokeh.enabled) {
       // In focus: the pen's place, or the middle of the view from high above.
@@ -2503,19 +2265,16 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
    * of the chart, in every theme); the rest are plain. Its glow is the accent, darkened.
    */
   const litGlowC = new THREE.Color();
+  const barLit = new THREE.Color();
+  const barDim = new THREE.Color();
+  /** How lit each solid bar is (eased in the frame), and when the choice last changed. */
+  const pineHi = new Float32Array([0, 1, 0, 0]);
+  let pinePulse = -10;
   function colorBars() {
-    const w = pal.world;
-    litGlowC.set(pal.css.amber).multiplyScalar(0.35);
-    for (let i = 0; i < 4; i++) {
-      const m = smallBars[i].material as THREE.MeshLambertMaterial;
-      if (i === pineCond) {
-        m.color.set(pal.css.amber);
-        m.emissive.copy(litGlowC);
-      } else {
-        m.color.set(w.bar);
-        m.emissive.set('#000000');
-      }
-    }
+    litGlowC.set(pal.css.amber).multiplyScalar(0.45);
+    barLit.set(pal.css.amber);
+    barDim.set(pal.world.bar).multiplyScalar(0.55);
+    pinePulse = lastTime;
   }
 
   /** Show this model (0 small, 1 large) in the solid bars and light this condition. */
@@ -2615,6 +2374,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   const gridCols = grid.geometry.getAttribute('color') as THREE.BufferAttribute;
   const ca = new THREE.Color();
   const cb = new THREE.Color();
+  const cubeWhite = new THREE.Color();
+  const cubeTeal = new THREE.Color();
 
   /** Recolors the whole world for a theme and mode: colors, uniforms and blending only. */
   function setPalette(next: Variant) {
@@ -2646,8 +2407,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     glowOf(sparks).set(w.spark);
     glowOf(skillHalo).set(w.lit);
     glowOf(crowd).set(w.lit);
-    glowOf(plain).set(w.lit);
-    glowOf(outer).set(w.lit);
+    cubeWhite.set(w.page);
+    cubeTeal.set(w.lit);
     glowOf(drops).set(w.lit);
     for (const m of rippleMat) m.color.set(w.lit);
     glowOf(lamp).set(w.lamp);
@@ -2660,9 +2421,6 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     drawCursor(next.css.onDusk, w.lit);
 
     paperColor.set(next.css.paper);
-    inkRoute = next.css.amberInk;
-    inkMark = next.css.ink;
-    inkDrawn = false;
     (sheetMat.uniforms.uPaper.value as THREE.Color).copy(paperColor);
     backMat.color.copy(paperColor);
     dim.set(w.seat);
