@@ -835,6 +835,79 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   returnSheet.renderOrder = 10;
   returnSheet.visible = false;
   camera.add(returnSheet);
+  // The finale: the paper that flies back carries the tree in ink, drawn from exactly what
+  // the screen showed from high above, so the whole world turns out to have been ink on the
+  // opening's paper (Andrew: the video's paper, boat and water). The ink sinks into the
+  // paper as it lands, and the page ends flat as before.
+  const inkCanvas = document.createElement('canvas');
+  const inkTex = new THREE.CanvasTexture(inkCanvas);
+  inkTex.colorSpace = THREE.SRGBColorSpace;
+  inkTex.anisotropy = 4;
+  const inkSheet = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({ map: inkTex, transparent: true, opacity: 0, fog: false, depthTest: false, depthWrite: false }),
+  );
+  inkSheet.position.z = 0.001;
+  inkSheet.renderOrder = 11;
+  returnSheet.add(inkSheet);
+  let inkDrawn = false;
+  let inkRoute = '#0b5f69';
+  let inkMark = '#0d1314';
+  const inkP = new THREE.Vector3();
+  /** Draws the route as the camera sees it now, in ink: a dotted line and a ring at each set. */
+  function drawInk() {
+    if (!threadCurve) return;
+    const W = camera.aspect >= 1 ? 1600 : Math.round(1600 * camera.aspect);
+    const H = camera.aspect >= 1 ? Math.round(1600 / camera.aspect) : 1600;
+    // A texture keeps the size it was first uploaded at, so a new size needs a fresh one.
+    if (inkCanvas.width !== W || inkCanvas.height !== H) {
+      inkCanvas.width = W;
+      inkCanvas.height = H;
+      inkTex.dispose();
+    }
+    const g = inkCanvas.getContext('2d')!;
+    g.clearRect(0, 0, W, H);
+    const toPx = (p: THREE.Vector3) => {
+      inkP.copy(p).project(camera);
+      return [((inkP.x + 1) / 2) * W, ((1 - inkP.y) / 2) * H, inkP.z] as const;
+    };
+    const gap = W / 95;
+    const r = W / 430;
+    g.fillStyle = inkRoute;
+    let last: readonly [number, number, number] | null = null;
+    let run = 0;
+    const N = 2400;
+    for (let i = 0; i <= N; i++) {
+      threadCurve.getPointAt(i / N, inkP);
+      const q = toPx(inkP);
+      if (q[2] >= 1) {
+        last = null;
+        continue;
+      }
+      if (last) run += Math.hypot(q[0] - last[0], q[1] - last[1]);
+      if (!last || run >= gap) {
+        run = 0;
+        g.globalAlpha = 0.78 + 0.22 * Math.sin(i * 12.9898) ** 2;
+        g.beginPath();
+        g.arc(q[0], q[1], r * (0.85 + 0.3 * Math.sin(i * 78.233) ** 2), 0, Math.PI * 2);
+        g.fill();
+      }
+      last = q;
+    }
+    g.globalAlpha = 0.9;
+    g.strokeStyle = inkMark;
+    g.lineWidth = W / 600;
+    for (let i = 1; i < NODE_NAMES.length; i++) {
+      threadCurve.getPointAt(nodeU[i], inkP);
+      const q = toPx(inkP);
+      if (q[2] >= 1) continue;
+      g.beginPath();
+      g.arc(q[0], q[1], W / 170, 0, Math.PI * 2);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+    inkTex.needsUpdate = true;
+  }
 
   // ---------- The thread: one teal line through every set ----------
   // It starts on the landed paper and runs down the Dojo aisle, into the skill, along the
@@ -2130,7 +2203,13 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       returnSheet.material.color.setScalar(lerp(0.8, 1, smooth(clamp(retP / 0.6))));
       // It comes out of the distance rather than appearing there.
       returnSheet.material.opacity = smooth(clamp(retP / 0.14));
-    }
+      // The tree in ink, drawn once from the view it replaces, sinks in as the sheet lands.
+      if (!inkDrawn) {
+        drawInk();
+        inkDrawn = true;
+      }
+      inkSheet.material.opacity = returnSheet.material.opacity * (1 - smooth(clamp((retP - 0.72) / 0.26)));
+    } else inkDrawn = false;
     // Carriers: in a trip between two sets, a stream of light leaves the first set's pieces,
     // trails just behind the pencil (which is always on screen) like what it is carrying, each
     // light on its own lane and a little further back than the one before, then lands on the
@@ -2395,6 +2474,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     drawCursor(next.css.onDusk, w.lit);
 
     paperColor.set(next.css.paper);
+    inkRoute = next.css.amberInk;
+    inkMark = next.css.ink;
+    inkDrawn = false;
     (sheetMat.uniforms.uPaper.value as THREE.Color).copy(paperColor);
     backMat.color.copy(paperColor);
     dim.set(w.seat);
