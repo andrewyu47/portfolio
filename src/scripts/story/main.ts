@@ -462,11 +462,15 @@ export function start() {
         // bars, once the chart's middle is a little past the middle of the screen, so the set
         // stays behind the words and pictures that belong to it. Never earlier than 1.7 screens
         // before the act ends, never later than one.
+        // Where the act has the chart that plays the 3D bars, the bars stand while the chart is
+        // on screen (a hover lights them), peel apart once it has scrolled up out of view, and
+        // the camera leaves after that (Andrew).
         const chartEl = a.querySelector<HTMLElement>('[data-chart]');
-        const hold = chartEl ?? (a.querySelector<HTMLElement>('.act__body')?.lastElementChild as HTMLElement | null);
-        const at = !hold ? bottom : chartEl ? docTop(hold) + hold.offsetHeight / 2 - vh * 0.45 : docTop(hold) + hold.offsetHeight - vh * 0.6;
-        const leave = Math.min(bottom - vh, Math.max(bottom - vh * 1.7, at));
-        return { scene: a.dataset.scene!, top, bottom, stageTop: docTop(stage), stageH: stage.offsetHeight, leave };
+        const hold = a.querySelector<HTMLElement>('.act__body')?.lastElementChild as HTMLElement | null;
+        const peel = chartEl ? docTop(chartEl) + chartEl.offsetHeight - vh * 0.3 : undefined;
+        const at = Math.max(!hold ? bottom : docTop(hold) + hold.offsetHeight - vh * 0.6, peel !== undefined ? peel + vh * 0.6 : -Infinity);
+        const leave = Math.min(bottom - vh * (chartEl ? 0.3 : 1), Math.max(bottom - vh * 1.7, at));
+        return { scene: a.dataset.scene!, top, bottom, stageTop: docTop(stage), stageH: stage.offsetHeight, leave, peel };
       }),
       more: more ? { top: moreTop, trip, bottom: moreTop + more.offsetHeight } : undefined,
       overview: whole ? { top: docTop(whole), bottom: docTop(whole) + whole.offsetHeight } : undefined,

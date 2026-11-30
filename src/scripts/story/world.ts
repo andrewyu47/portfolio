@@ -44,7 +44,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { currentVariant, type Variant } from '../../lib/palettes';
 
 /** leave: the scroll offset where the camera starts for the next scene (main.ts holds it while the act's last block, or its chart, is still being read). */
-export type ActLayout = { scene: string; top: number; bottom: number; stageTop: number; stageH: number; leave?: number };
+export type ActLayout = { scene: string; top: number; bottom: number; stageTop: number; stageH: number; leave?: number; peel?: number };
 export type Layout = {
   vh: number;
   breakTop: number;
@@ -1613,7 +1613,11 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       }
       prevScene = a.scene;
       prevLook = st[1].look;
-      const leave = Math.max(arrive + 1, Math.min(a.bottom - vh, a.leave ?? a.bottom - vh));
+      const lastLeave = a.bottom - vh * (a.peel !== undefined ? 0.3 : 1);
+      const leave = Math.max(arrive + 1, Math.min(lastLeave, a.leave ?? a.bottom - vh));
+      // Where the bars peel after the chart, the camera keeps them framed until most of the
+      // peel has played, so it is seen (Andrew).
+      if (a.peel !== undefined && a.peel > arrive) k.push({ y: Math.min(leave - 1, a.peel + (leave - a.peel) * 0.7), st: st[0] });
       k.push({ y: leave, st: st[1] });
       if (a.scene === 'dojo') hk.push({ y: a.stageTop + (a.stageH - vh) * 0.82, u: nodeOf('dojo') });
       else hk.push({ y: arrive - vh * 0.1, u: nodeOf(a.scene) });
@@ -2101,9 +2105,13 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     {
       // The peel runs in the screen of scroll just before the camera leaves the bars, so it
       // is seen (Andrew: they came apart off screen); the trip after it carries the pages.
+      // Where the page says (the chart has scrolled up off the screen, so its rows lit the
+      // bars first), running until the camera leaves.
       const w = approach.splunk;
       splTrip = approachOf('splunk', y);
-      barMove = (w ? clamp((y - (w[0] - L.vh * 1.0)) / (L.vh * 0.85)) : splTrip) * (1 - clamp(ov));
+      const peelAt = L.acts.find((a) => a.scene === 'pine')?.peel;
+      const peelRun = w ? (peelAt !== undefined ? clamp((y - peelAt) / Math.max(L.vh * 0.3, w[0] - peelAt)) : clamp((y - (w[0] - L.vh * 1.0)) / (L.vh * 0.85))) : splTrip;
+      barMove = peelRun * (1 - clamp(ov));
       barPeel = clamp(barMove / 0.9);
       cueAt('peel', barPeel, 0.1, 'whoosh');
       for (let i = 0; i < 4; i++) {

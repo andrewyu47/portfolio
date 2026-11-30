@@ -150,10 +150,11 @@ const jsonLd = {
     <div class="prose reveal">
       {pine.paragraphs.slice(0, 4).map((p) => <p>{p}</p>)}
     </div>
+    {/* The chart comes right after the numbers, while the bars still stand, so a hover lights them. */}
+    {pine.chart && <Chart chart={pine.chart} />}
     <div class="prose reveal">
       {pine.paragraphs.slice(4).map((p) => <p>{p}</p>)}
     </div>
-    {pine.chart && <Chart chart={pine.chart} />}
   </Act>
 
   <Act id="splunk" eyebrow={splunk.eyebrow!} title={splunk.title!} scene="splunk">
