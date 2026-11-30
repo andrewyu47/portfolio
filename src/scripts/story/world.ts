@@ -960,7 +960,13 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   );
   returnSheet.renderOrder = 10;
   returnSheet.visible = false;
-  camera.add(returnSheet);
+  // In its own group, ordered last: a group's order sorts before an object's own, so the
+  // compass, its needle and the skill cube (groups ordered 1 and 2) were drawn over the sheet
+  // as it came back (Andrew saw them flash on the clean slate).
+  const returnLayer = new THREE.Group();
+  returnLayer.renderOrder = 10;
+  returnLayer.add(returnSheet);
+  camera.add(returnLayer);
 
   // ---------- The thread: one teal line through every set ----------
   // It starts on the landed paper and runs down the Dojo aisle, into the skill, along the
