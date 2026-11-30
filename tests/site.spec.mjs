@@ -269,25 +269,38 @@ test.describe('home page story', () => {
 
     // Keyboard: arrows move along the rows and across the switch, and the page stays put.
     if (!isMobile) {
+      // Each key is checked on its own: focusing a control may bring it into view, but an
+      // arrow or Home must not move the page.
+      const still = async (key) => {
+        // Let any glide from the last focus finish first.
+        let y = await page.evaluate(() => window.scrollY);
+        for (let k = 0; k < 20; k++) {
+          await page.waitForTimeout(100);
+          const now = await page.evaluate(() => window.scrollY);
+          if (Math.abs(now - y) < 1) break;
+          y = now;
+        }
+        await page.keyboard.press(key);
+        await page.waitForTimeout(150);
+        expect(Math.abs((await page.evaluate(() => window.scrollY)) - y), `${key} did not scroll the page`).toBeLessThan(40);
+      };
       await row(3).focus();
-      const y = await page.evaluate(() => window.scrollY);
-      await page.keyboard.press('ArrowUp');
+      await still('ArrowUp');
       await expect(row(2)).toBeFocused();
       await expect(row(2)).toHaveAttribute('aria-checked', 'true');
       await expect(say).toHaveText('Large model, browsing the live docs: 84%');
       await play.getByRole('radio', { name: 'Large model' }).focus();
-      await page.keyboard.press('ArrowLeft');
+      await still('ArrowLeft');
       await expect(play.getByRole('radio', { name: 'Small model' })).toBeFocused();
       await expect(vals).toHaveText(['11%', '89%', '18%', '4%']);
       await expect(say).toHaveText('Small model, browsing the live docs: 18%');
       // One tab stop per group: Tab goes from the chosen model straight to the chosen row.
       await page.keyboard.press('Tab');
       await expect(row(2)).toBeFocused();
-      await page.keyboard.press('Home');
+      await still('Home');
       await expect(row(0)).toBeFocused();
       await expect(say).toHaveText('Small model, no docs: 11%');
       expect(await play.locator('[tabindex="0"]').count(), 'one tab stop per group').toBe(2);
-      expect(Math.abs((await page.evaluate(() => window.scrollY)) - y), 'page did not scroll').toBeLessThan(400);
       await page.keyboard.press('Tab');
       expect(await page.evaluate(() => !!document.activeElement?.closest('[data-chart-play]')), 'Tab leaves the chart').toBe(false);
     }

@@ -116,7 +116,8 @@ export function initPineChart(onChange: (s: PineState, value: number, hover: boo
   });
 
   // Arrow keys: along the rows, and across the switch. They stay inside the chart, so
-  // the page (or the timeline's track) does not move under them.
+  // the page (or the timeline's track) does not move under them. The next control is right
+  // beside the last one, so focusing it must not scroll either (it jumped the page 469px).
   play.addEventListener('keydown', (e) => {
     const t = e.target as HTMLElement;
     const inRows = rows.includes(t as HTMLButtonElement);
@@ -131,13 +132,13 @@ export function initPineChart(onChange: (s: PineState, value: number, hover: boo
       else if (e.key === 'Home') cond = 0;
       else if (e.key === 'End') cond = rows.length - 1;
       else return;
-      rows[cond].focus();
+      rows[cond].focus({ preventScroll: true });
     } else {
       const m = modelButtons.indexOf(t as HTMLButtonElement);
       if (e.key === 'ArrowRight' || e.key === 'ArrowDown') model = Math.min(models.length - 1, m + 1);
       else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') model = Math.max(0, m - 1);
       else return;
-      modelButtons[model].focus();
+      modelButtons[model].focus({ preventScroll: true });
     }
     e.preventDefault();
     e.stopPropagation();
