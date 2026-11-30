@@ -36,6 +36,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { BokehPass } from 'three/examples/jsm/postprocessing/BokehPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { currentVariant, type Variant } from '../../lib/palettes';
 
 /** leave: the scroll offset where the camera starts for the next scene (main.ts holds it while the act's last block, or its chart, is still being read). */
@@ -58,6 +63,23 @@ type Station = { pos: THREE.Vector3; look: THREE.Vector3 };
 type Key = { y: number; st: Station };
 
 const FOV = 40;
+
+/**
+ * Each act has its own light, the way each beat of the reference video has its own world,
+ * kept dark enough that the page's light text always reads: a horizon glow, a low sun or a
+ * moon, the fog, and how many stars. Dawn at the Dojo, morning at Salesforce, a clear day at
+ * Pinecone, overcast at Splunk, dusk in fog for the essay, moonlight at the workshop.
+ */
+type Mood = { glow: string; glowK: number; sun: string; sunK: number; sunEl: number; sunAz: number; sunSize: number; fog: number; stars: number };
+const MOODS: Record<string, Mood> = {
+  dojo: { glow: '#b9824f', glowK: 1.0, sun: '#ffc98a', sunK: 0.9, sunEl: 0.015, sunAz: 0.25, sunSize: 0.05, fog: 1, stars: 0.25 },
+  sales: { glow: '#3e8c90', glowK: 0.95, sun: '#e9fbf7', sunK: 0.55, sunEl: 0.1, sunAz: 0.35, sunSize: 0.035, fog: 0.95, stars: 0.15 },
+  pine: { glow: '#4b9fa2', glowK: 0.9, sun: '#f4fffd', sunK: 0.5, sunEl: 0.18, sunAz: 0.1, sunSize: 0.03, fog: 0.9, stars: 0.1 },
+  splunk: { glow: '#2a4547', glowK: 0.7, sun: '#cfe3e2', sunK: 0, sunEl: 0.2, sunAz: -0.1, sunSize: 0.06, fog: 1.2, stars: 0.05 },
+  essay: { glow: '#a8604f', glowK: 1.0, sun: '#ff9468', sunK: 0.8, sunEl: -0.005, sunAz: -0.3, sunSize: 0.05, fog: 1.3, stars: 0.35 },
+  workshop: { glow: '#1d3d55', glowK: 0.8, sun: '#e4f0ff', sunK: 0.7, sunEl: 0.28, sunAz: 0.3, sunSize: 0.018, fog: 0.95, stars: 1 },
+  more: { glow: '#163436', glowK: 0.7, sun: '#e4f0ff', sunK: 0.5, sunEl: 0.35, sunAz: 0.5, sunSize: 0.016, fog: 0.92, stars: 1 },
+};
 const D = 10; // camera distance to the paper sheet
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -151,6 +173,30 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 700);
   scene.add(camera);
 
+  // ---------- Film: a glow around bright lights and, on a wide screen, soft focus ----------
+  // The video's look: lights bloom, and what is far from the set in focus goes soft. The glow
+  // is off while the screen is the page's paper (it must match the CSS exactly), and both
+  // step down when frames run slow (degrade). A phone gets the glow only.
+  const composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.45, 0.62);
+  composer.addPass(bloom);
+  const bokeh = new BokehPass(scene, camera, { focus: 20, aperture: 0.00035, maxblur: 0.005 });
+  bokeh.enabled = !mobile;
+  composer.addPass(bokeh);
+  composer.addPass(new OutputPass());
+  let bloomOn = true;
+  const focusTo = new THREE.Vector3();
+  let cueFn: ((kind: 'fold' | 'drip' | 'whoosh' | 'swell') => void) | null = null;
+  const cuePrev: Record<string, number> = {};
+  /** Asks for a sound when a value crosses a threshold going forward (not on a jump). */
+  const cueAt = (key: string, v: number, at: number, kind: 'fold' | 'drip' | 'whoosh' | 'swell') => {
+    const p = cuePrev[key];
+    cuePrev[key] = v;
+    if (p === undefined || !cueFn) return;
+    if (p < at && v >= at && v - p < 0.35) cueFn(kind);
+  };
+
   // ---------- Sky: indigo overhead, a warm glow low in the distance ----------
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(500, 64, 32),
@@ -162,6 +208,11 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
         uTop: { value: new THREE.Color() },
         uMid: { value: new THREE.Color() },
         uGlow: { value: new THREE.Color() },
+        uGlowK: { value: 0.85 },
+        uSunDir: { value: new THREE.Vector3(0.3, 0.05, -1).normalize() },
+        uSunCol: { value: new THREE.Color() },
+        uSunK: { value: 0 },
+        uSunSize: { value: 0.04 },
       },
       vertexShader: /* glsl */ `
         varying vec3 vDir;
@@ -170,14 +221,20 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         }`,
       fragmentShader: /* glsl */ `
-        uniform vec3 uTop; uniform vec3 uMid; uniform vec3 uGlow;
+        uniform vec3 uTop; uniform vec3 uMid; uniform vec3 uGlow; uniform float uGlowK;
+        uniform vec3 uSunDir; uniform vec3 uSunCol; uniform float uSunK; uniform float uSunSize;
         varying vec3 vDir;
         void main() {
           vec3 dir = normalize(vDir);
           float h = dir.y;
           vec3 c = mix(uMid, uTop, smoothstep(0.0, 0.55, h));
-          float glow = exp(-abs(h + 0.02) * 9.0) * smoothstep(0.2, -1.0, dir.z) * 0.85;
+          float glow = exp(-abs(h + 0.02) * 9.0) * smoothstep(0.2, -1.0, dir.z) * uGlowK;
           c = mix(c, uGlow, glow);
+          // A low sun or a moon: a disc with a soft halo around it.
+          float sd = max(dot(dir, uSunDir), 0.0);
+          float disc = smoothstep(cos(uSunSize), cos(uSunSize * 0.7), sd);
+          float halo = pow(sd, 160.0) * 0.45 + pow(sd, 16.0) * 0.16;
+          c += uSunCol * (disc + halo) * uSunK;
           c = mix(c, uMid * 0.7, smoothstep(0.0, -0.4, h));
           gl_FragColor = vec4(c, 1.0);
           #include <colorspace_fragment>
@@ -886,6 +943,58 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     inkTex.needsUpdate = true;
   }
 
+  // ---------- Scale: one room among thousands, one crowd among many ----------
+  // Leaving the Dojo, the camera finds the room was one of a whole plain of seats, lights in
+  // rows to the horizon; leaving the workshop, its rings of lights keep going outward, ring
+  // after ring (Andrew: the video's one slide that becomes a million).
+  const PLAIN = mobile ? 1100 : 2600;
+  const plain = glow(PLAIN);
+  const plainBase = new Float32Array(PLAIN * 3);
+  {
+    const pos = plain.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const size = plain.geometry.getAttribute('aSize') as THREE.BufferAttribute;
+    const r = rng(1300);
+    const dx = mobile ? 3.2 : 2.2;
+    const dz = mobile ? 3.6 : 2.6;
+    let n = 0;
+    for (let z = 24; z > -130 && n < PLAIN; z -= dz) {
+      for (let x = -64; x <= 64 && n < PLAIN; x += dx) {
+        // Not inside the Dojo's own room.
+        if (Math.abs(x - 0.6) < 9 && z > -14 && z < 4) continue;
+        if (r() < 0.12) continue;
+        const px = x + (r() - 0.5) * 0.3;
+        const pz = z + (r() - 0.5) * 0.3;
+        pos.setXYZ(n, px, 0.35, pz);
+        plainBase.set([px, 0.35, pz], n * 3);
+        size.setX(n, 0.5 + r() * 0.15);
+        n++;
+      }
+    }
+    plain.geometry.setDrawRange(0, n);
+  }
+  plain.visible = false;
+  scene.add(plain);
+  const OUTER = mobile ? 700 : 1500;
+  const outer = glow(OUTER);
+  /** How far out each outer light's ring is (0 inner to 1 outer), for the ripple that lights it. */
+  const outerRing = new Float32Array(OUTER);
+  {
+    const pos = outer.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const size = outer.geometry.getAttribute('aSize') as THREE.BufferAttribute;
+    const r = rng(1400);
+    const RINGS = 9;
+    for (let i = 0; i < OUTER; i++) {
+      const ring = Math.floor((i / OUTER) * RINGS);
+      const rad = (3.4 + ring * 0.75) * ROSE * (1 + (r() - 0.5) * 0.01);
+      const a = r() * Math.PI * 2;
+      pos.setXYZ(i, fork.x + Math.cos(a) * rad, 0.32, fork.z + Math.sin(a) * rad);
+      size.setX(i, 0.55 + r() * 0.2);
+      outerRing[i] = ring / (RINGS - 1);
+    }
+  }
+  outer.visible = false;
+  scene.add(outer);
+
   // ---------- The thread: one teal line through every set ----------
   // It starts on the landed paper and runs down the Dojo aisle, into the skill, along the
   // front of the Pinecone bars, under the Splunk grid, under the essay's words, to the fork
@@ -1405,6 +1514,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     renderer.setSize(w, h, false);
+    composer.setPixelRatio(renderer.getPixelRatio());
+    composer.setSize(w, h);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     sizeGlows();
@@ -1776,7 +1887,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     dirty = false;
     // From high above, the fog thins so every set along the thread shows at once.
     const ov = overviewAt(y);
-    fog.density = fogBase * lerp(1, 0.07, ov);
+    applyMood(y, ov);
+    cueAt('climb', ov, 0.12, 'swell');
+    cueAt('ink', retP, 0.04, 'whoosh');
 
     // Camera
     cameraAt(y);
@@ -1891,6 +2004,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
         const sheetIn = smooth(clamp((salesP - 0.05) / 0.2));
         const foldK = lerp(easeInOut(clamp((salesP - 0.2) / 0.52)) * (1 - unfold), 1, clamp(ov));
         for (const h of hinges) h.g.rotation[h.axis] = h.sign * foldK * (Math.PI / 2);
+        cueAt('skillFold', foldK, 0.5, 'fold');
+        cueAt('skillOpen', unfold, 0.5, 'fold');
         const build = smooth(clamp((foldK - 0.9) / 0.1));
         const light = Math.max(salesLight, carry * Math.max(nearFade(dPine, 80), 0.3));
         // Landed, it stays as a faint sheet under the bars.
@@ -1955,6 +2070,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
         const late = clamp((pineP - 0.82 - i * 0.03) / 0.18) * (1 - clamp(ov));
         const tp = easeInOut(Math.max(late, clamp((splA - i * 0.06) / 0.32)));
         smallBars[i].rotation.x = largeBars[i].rotation.x = tp * (Math.PI / 2);
+        cueAt('topple' + i, tp, 0.6, 'fold');
         smallBars[i].scale.z = largeBars[i].scale.z = lerp(1, 0.05, smooth(clamp((tp - 0.6) / 0.4)));
       }
     }
@@ -2017,6 +2133,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     const [splAway, splGrow] = flockAt('splunk', y);
     const nearSplunk = camera.position.distanceTo(Q) < Math.max(70, fogFar) || ov > 0;
     // It starts as the act's last words go by, in view, and finishes on the way out.
+    cueAt('splFold', splFold, 0.3, 'whoosh');
     splFold = Math.max(clamp((splP - 0.93) / 0.07) * 0.4, clamp(approachOf('essay', y) / 0.45)) * (1 - clamp(ov));
     splunkPages.visible = nearSplunk;
     if (nearSplunk) {
@@ -2101,6 +2218,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
         const f = (wsP - RIPPLE_AT(j)) / RIPPLE_LEN;
         // The drop falls just before its ripple starts.
         const fall = clamp((f + 0.3) / 0.3);
+        cueAt('drop' + j, f, 0, 'drip');
         dp.setXYZ(j, fork.x, 0.15 + 4.5 * (1 - fall * fall), fork.z);
         da.setX(j, fall > 0 && fall < 1 ? wsLight * 0.9 : 0);
         ds.setX(j, 0.5);
@@ -2119,6 +2237,37 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       la.needsUpdate = true;
     }
 
+    // Scale: the plain of seats around the Dojo while the camera leaves it, and the rings of
+    // lights going on outward from the compass at the end of the workshop.
+    {
+      const sa = approachOf('sales', y);
+      const plainK = smooth(clamp(sa / 0.25)) * (1 - smooth(clamp((sa - 0.6) / 0.4))) * (1 - clamp(ov));
+      plain.visible = plainK > 0.001;
+      if (plain.visible) {
+        const pa = plain.geometry.getAttribute('aAlpha') as THREE.BufferAttribute;
+        const n = plain.geometry.drawRange.count;
+        for (let i = 0; i < n; i++) {
+          const dx = plainBase[i * 3] - camera.position.x;
+          const dz = plainBase[i * 3 + 2] - camera.position.z;
+          // Rows come on from the room outward, and fade far off.
+          const d = Math.hypot(plainBase[i * 3] - 0.6, plainBase[i * 3 + 2] + 5);
+          const on = smooth(clamp((plainK * 90 - d) / 12));
+          pa.setX(i, on * 0.85 * Math.exp(-Math.hypot(dx, dz) / 90));
+        }
+        pa.needsUpdate = true;
+      }
+      const outerK = smooth(clamp((wsP - 0.6) / 0.25)) * (1 - smooth(clamp((approachOf('more', y) - 0.4) / 0.4)));
+      outer.visible = nearWs && (outerK > 0.001 || ov > 0);
+      if (outer.visible) {
+        const oa = outer.geometry.getAttribute('aAlpha') as THREE.BufferAttribute;
+        const k = Math.max(outerK, ov * 0.8);
+        for (let i = 0; i < OUTER; i++) {
+          oa.setX(i, smooth(clamp((k * 1.3 - outerRing[i]) / 0.3)) * wsLight * (0.65 + 0.2 * Math.sin(time * 1.3 + i)));
+        }
+        oa.needsUpdate = true;
+      }
+    }
+
     // Leaving the workshop, the compass becomes the direction: the rose turns to face the
     // last branch, draws in to one long needle of light, and slides off along it behind the
     // pen (Andrew: not literally a boat; an abstract change, like the video's).
@@ -2126,6 +2275,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       const mA = approachOf('more', y) * (1 - clamp(ov));
       const turn = easeInOut(clamp(mA / 0.3));
       const narrow = easeInOut(clamp((mA - 0.1) / 0.3));
+      cueAt('rose', narrow, 0.5, 'whoosh');
       const go = smooth(clamp((mA - 0.3) / 0.5));
       if (mA > 0) {
         let d = ROSE_TO - roseMesh.rotation.y;
@@ -2332,7 +2482,18 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     measureGround(fold, retP);
 
     stars.rotation.y = time * 0.004;
-    renderer.render(scene, camera);
+    // The glow comes up once the paper has landed and goes as it flies back.
+    const filmK = smooth(clamp((fold - 0.85) / 0.15)) * (1 - smooth(clamp(retP / 0.15)));
+    bloom.strength = 0.55 * filmK;
+    bloom.enabled = bloomOn && filmK > 0.01;
+    if (bokeh.enabled) {
+      // In focus: the pen's place, or the middle of the view from high above.
+      focusTo.copy(headPos);
+      const fd = lerp(camera.position.distanceTo(focusTo), camera.position.distanceTo(camLook), clamp(ov));
+      (bokeh.uniforms as Record<string, { value: number }>).focus.value = Math.max(2, fd);
+      (bokeh.uniforms as Record<string, { value: number }>).aperture.value = 0.00035 * filmK * (1 - 0.6 * clamp(ov));
+    }
+    composer.render();
     return true;
   }
 
@@ -2405,6 +2566,52 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   // ---------- Colors ----------
   const glowOf =(p: THREE.Points) => (p.material as THREE.ShaderMaterial).uniforms.uColor.value as THREE.Color;
   const skyU = (sky.material as THREE.ShaderMaterial).uniforms;
+  const baseGlow = new THREE.Color();
+  const baseStar = new THREE.Color();
+  let darkMode = false;
+  const moodGlow = new THREE.Color();
+  const moodSun = new THREE.Color();
+  const moodTmp = new THREE.Color();
+  const moodAnchors: { y: number; m: Mood }[] = [];
+  /** Blends the two acts' lights the camera is between and sets the sky, fog and stars. */
+  function applyMood(y: number, ov: number) {
+    if (!L) return;
+    moodAnchors.length = 0;
+    for (const a of L.acts) if (MOODS[a.scene]) moodAnchors.push({ y: a.stageTop + a.stageH * 0.35, m: MOODS[a.scene] });
+    if (L.more) moodAnchors.push({ y: L.more.top + L.vh * 0.5, m: MOODS.more });
+    if (!moodAnchors.length) return;
+    moodAnchors.sort((p, q) => p.y - q.y);
+    let A = moodAnchors[0];
+    let B = A;
+    let t = 0;
+    if (y >= moodAnchors[moodAnchors.length - 1].y) A = B = moodAnchors[moodAnchors.length - 1];
+    else if (y > A.y) {
+      for (let i = 0; i < moodAnchors.length - 1; i++) {
+        if (y >= moodAnchors[i].y && y < moodAnchors[i + 1].y) {
+          A = moodAnchors[i];
+          B = moodAnchors[i + 1];
+          t = smooth((y - A.y) / Math.max(1, B.y - A.y));
+          break;
+        }
+      }
+    }
+    const a = A.m;
+    const b = B.m;
+    const dk = darkMode ? 0.8 : 1;
+    moodGlow.set(a.glow).lerp(moodTmp.set(b.glow), t);
+    skyU.uGlow.value.copy(baseGlow).lerp(moodGlow, 0.75 * dk);
+    skyU.uGlowK.value = lerp(a.glowK, b.glowK, t) * (1 - 0.5 * ov);
+    moodSun.set(a.sun).lerp(moodTmp.set(b.sun), t);
+    skyU.uSunCol.value.copy(moodSun);
+    skyU.uSunK.value = lerp(a.sunK, b.sunK, t) * dk;
+    skyU.uSunSize.value = lerp(a.sunSize, b.sunSize, t);
+    const el = lerp(a.sunEl, b.sunEl, t);
+    const az = lerp(a.sunAz, b.sunAz, t);
+    (skyU.uSunDir.value as THREE.Vector3).set(Math.sin(az), el, -Math.cos(az)).normalize();
+    // From high above, a clear night: the fog thins and every star is out.
+    fog.density = fogBase * lerp(lerp(a.fog, b.fog, t), 0.07, ov);
+    glowOf(stars).copy(baseStar).multiplyScalar(lerp(lerp(a.stars, b.stars, t), 1, ov));
+  }
   const gridCols = grid.geometry.getAttribute('color') as THREE.BufferAttribute;
   const ca = new THREE.Color();
   const cb = new THREE.Color();
@@ -2418,6 +2625,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     skyU.uTop.value.set(w.skyTop);
     skyU.uMid.value.set(w.skyMid);
     skyU.uGlow.value.set(w.skyGlow);
+    baseGlow.set(w.skyGlow);
+    baseStar.set(w.star);
+    darkMode = next.css.paper.toLowerCase() === '#0e1617';
     hemi.color.set(w.hemiSky);
     hemi.groundColor.set(w.hemiGround);
     hemi.intensity = w.hemi;
@@ -2436,6 +2646,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     glowOf(sparks).set(w.spark);
     glowOf(skillHalo).set(w.lit);
     glowOf(crowd).set(w.lit);
+    glowOf(plain).set(w.lit);
+    glowOf(outer).set(w.lit);
     glowOf(drops).set(w.lit);
     for (const m of rippleMat) m.color.set(w.lit);
     glowOf(lamp).set(w.lamp);
@@ -2553,10 +2765,24 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
 
   /** One quality step down (a lower pixel ratio). Returns false when already at the lowest. */
   function degrade() {
-    if (level >= ratios.length - 1) return false;
+    // Soft focus goes first, then sharpness, then the glow.
+    if (bokeh.enabled) {
+      bokeh.enabled = false;
+      dirty = true;
+      return true;
+    }
+    if (level >= ratios.length - 1) {
+      if (!bloomOn) return false;
+      bloomOn = false;
+      bloom.enabled = false;
+      dirty = true;
+      return true;
+    }
     level++;
     renderer.setPixelRatio(ratios[level]);
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+    composer.setPixelRatio(ratios[level]);
+    composer.setSize(canvas.clientWidth, canvas.clientHeight);
     sizeGlows();
     canvas.dataset.ratio = String(ratios[level]);
     dirty = true;
@@ -2581,7 +2807,11 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     }
     return { visible: true, inView, legs: carryLegs.length };
   };
-  return { frame, setLayout, setPalette, ground, band, warm, invalidate, degrade, renderer, camera, setPine, pickPine, pineTagAt, focus, headScreen, carryScreen };
+  /** Hands the world a way to ask for sounds (main.ts passes sound.cue). */
+  const onCue = (fn: (kind: 'fold' | 'drip' | 'whoosh' | 'swell') => void) => {
+    cueFn = fn;
+  };
+  return { frame, setLayout, setPalette, ground, band, warm, invalidate, degrade, renderer, camera, setPine, pickPine, pineTagAt, focus, headScreen, carryScreen, onCue };
 }
 
 export type World = ReturnType<typeof createWorld>;

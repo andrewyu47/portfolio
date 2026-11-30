@@ -19,6 +19,11 @@
  *             that scene's chord, a little busier at each stop, all of it at the overview
  *             (whole), and a three-note chime each time the thread reaches a new stop. It
  *             leads; the pads and textures sit under it (Andrew chose it Nov 29 2026)
+ *   cues      one-shot sounds the world asks for as one thing turns into the next: a paper
+ *             fold (a crisp crease and a soft thump), a drip (a falling sine into the echo),
+ *             a whoosh (noise through a sweeping filter) and a swell (a low fifth that
+ *             rises and fades, for the camera's climb to the whole tree). Each is a handful
+ *             of nodes made for that one sound
  *
  * The page tells the engine which two scenes it is between and how far (mix), from its own
  * scroll loop. Changes go out as setTargetAtTime, so nothing ever jumps, and a mix that has
@@ -127,6 +132,7 @@ export class Engine {
   bellOsc: OscillatorNode;
   tapEnv: GainNode;
   melodyBus: GainNode;
+  noiseBuf: AudioBuffer;
   /** The sequencer: the next step's number and when it plays (audio clock), and the scene last heard. */
   nextStep = 0;
   stepTime = 0;
@@ -176,6 +182,7 @@ export class Engine {
     const len = ctx.sampleRate * 2;
     const buf = ctx.createBuffer(1, len, ctx.sampleRate);
     const data = buf.getChannelData(0);
+    this.noiseBuf = buf;
     let brown = 0;
     for (let i = 0; i < len; i++) {
       const white = Math.random() * 2 - 1;
@@ -497,6 +504,77 @@ export class Engine {
     g.setTargetAtTime(0, now + 0.05, this.calm ? 0.5 : 0.32);
   }
 
+  /** A one-shot sound for a change in the world (see "cues" above). */
+  cue(kind: Cue) {
+    const ctx = this.ctx;
+    const now = ctx.currentTime + 0.02;
+    const k = this.calm ? 0.6 : 1;
+    const env = (to: AudioNode, peak: number, attack: number, decay: number, end: number) => {
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0, now);
+      g.gain.linearRampToValueAtTime(peak * k, now + attack);
+      g.gain.setTargetAtTime(0, now + attack, decay);
+      g.connect(to);
+      setTimeout(() => g.disconnect(), (end + 0.5) * 1000);
+      return g;
+    };
+    const noise = (end: number) => {
+      const s = ctx.createBufferSource();
+      s.buffer = this.noiseBuf;
+      s.start(now, Math.random() * 1.5);
+      s.stop(now + end);
+      return s;
+    };
+    if (kind === 'fold') {
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 2600;
+      bp.Q.value = 1.4;
+      noise(0.3).connect(bp);
+      bp.connect(env(this.master, 0.32, 0.004, 0.035, 0.3));
+      const o = ctx.createOscillator();
+      o.frequency.setValueAtTime(140, now);
+      o.frequency.exponentialRampToValueAtTime(70, now + 0.12);
+      o.connect(env(this.master, 0.22, 0.006, 0.05, 0.3));
+      o.start(now);
+      o.stop(now + 0.3);
+    } else if (kind === 'drip') {
+      const o = ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(1500, now);
+      o.frequency.exponentialRampToValueAtTime(420, now + 0.09);
+      o.connect(env(this.melodyBus, 0.16, 0.003, 0.07, 0.6));
+      o.start(now);
+      o.stop(now + 0.6);
+    } else if (kind === 'whoosh') {
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'bandpass';
+      lp.Q.value = 0.8;
+      lp.frequency.setValueAtTime(300, now);
+      lp.frequency.exponentialRampToValueAtTime(2400, now + 0.45);
+      lp.frequency.exponentialRampToValueAtTime(500, now + 1.1);
+      noise(1.4).connect(lp);
+      const g = env(this.master, 0.2, 0.35, 0.3, 1.4);
+      lp.connect(g);
+    } else {
+      // swell: a low fifth that rises over a second and a half and fades slowly.
+      for (const f of [65.4, 98]) {
+        const o = ctx.createOscillator();
+        o.type = 'sine';
+        o.frequency.value = f;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0, now);
+        g.gain.linearRampToValueAtTime(0.16 * k, now + 1.5);
+        g.gain.setTargetAtTime(0, now + 1.6, 1.1);
+        o.connect(g);
+        g.connect(this.master);
+        o.start(now);
+        o.stop(now + 7);
+        setTimeout(() => g.disconnect(), 7500);
+      }
+    }
+  }
+
   /** A tiny paper tap, for a control changing. */
   tap() {
     const now = this.ctx.currentTime + 0.01;
@@ -507,6 +585,8 @@ export class Engine {
   }
 }
 
+export type Cue = 'fold' | 'drip' | 'whoosh' | 'swell';
+
 export type SoundApi = {
   /** True while sound is on and running, so a page can skip its scene math otherwise. */
   readonly live: boolean;
@@ -515,6 +595,8 @@ export type SoundApi = {
   /** A soft note for a value (0 to 100). With `rest`, only once the pointer has rested ~120 ms. */
   tone(value: number, rest?: boolean): void;
   tap(): void;
+  /** A one-shot sound for a change in the world; nothing when sound is off. */
+  cue(kind: Cue): void;
 };
 
 let api: SoundApi | null = null;
@@ -647,6 +729,9 @@ export function initSound(): SoundApi {
     },
     tap() {
       if (audible()) engine?.tap();
+    },
+    cue(kind) {
+      if (audible()) engine?.cue(kind);
     },
   };
   return api;

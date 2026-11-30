@@ -161,6 +161,8 @@ export function start() {
           import('./world')
             .then((m) => {
               const w = m.createWorld(canvas, { mobile });
+              // The world's changes (a fold, a drop, the climb) get their sounds.
+              w.onCue((kind) => sound.cue(kind));
               return w;
             })
             .catch((err) => {
