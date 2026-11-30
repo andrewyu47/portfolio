@@ -170,7 +170,7 @@ test.describe('home page story', () => {
     await page.waitForTimeout(400);
     await expect(page.locator('input[name="palette"]')).toHaveCount(0);
     // The teal accent on paper.
-    expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--amber-ink').trim())).toBe('#0b5f69');
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--amber-ink').trim())).toBe('#1f5a69');
     const toggle = page.getByRole('button', { name: 'Dark mode' });
     await expect(toggle).toHaveAttribute('aria-pressed', 'false');
     await toggle.click();
@@ -181,9 +181,9 @@ test.describe('home page story', () => {
     await expect(html).toHaveAttribute('data-palette', 'teal');
     await expect(html).toHaveAttribute('data-mode', 'dark');
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--paper').trim())).not.toBe('');
-    expect(paper).not.toBe('rgb(243, 245, 245)');
+    expect(paper).not.toBe('rgb(245, 247, 246)');
     // The dark paper of the one palette.
-    expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--paper').trim())).toBe('#0e1617');
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--paper').trim())).toBe('#0d171b');
     expect(errors, 'console errors').toEqual([]);
   });
 

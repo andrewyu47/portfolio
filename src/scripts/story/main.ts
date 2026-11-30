@@ -374,6 +374,44 @@ export function start() {
     a.addEventListener('pointerleave', off);
     a.addEventListener('blur', off);
   });
+  // The other way: pointing at a set on the tree lights it and marks its stop in the list,
+  // and a click goes to that part (Andrew). Only while the whole tree is in view, and never
+  // over the list's own links, which do their own pointing.
+  const HASH_FOR: Record<string, string> = { start: 'roots', dojo: 'dojo', sales: 'salesforce', pine: 'pinecone', splunk: 'splunk', essay: 'essay', workshop: 'workshop', more: 'more' };
+  let pointed: string | null = null;
+  const stopLinks = (node: string) =>
+    [...(whole?.querySelectorAll<HTMLAnchorElement>('.whole__stop a') ?? [])].filter((a) => NODE_FOR[a.hash.slice(1)] === node && !(node === 'workshop' && a.hash === '#livestream'));
+  const point = (node: string | null) => {
+    if (node === pointed) return;
+    pointed = node;
+    whole?.querySelectorAll('.whole__stop a.is-pointed').forEach((a) => a.classList.remove('is-pointed'));
+    if (node) stopLinks(node).forEach((a) => a.classList.add('is-pointed'));
+    root.classList.toggle('is-pointing-stop', !!node);
+    world?.focus(node);
+  };
+  const overList = (t: EventTarget | null) => t instanceof Element && !!t.closest('.whole__stop a, a, button, input, select, textarea, video');
+  window.addEventListener(
+    'pointermove',
+    (e) => {
+      if (!world || e.pointerType === 'touch') return;
+      if (overList(e.target)) {
+        if (pointed) point(null);
+        return;
+      }
+      point(world.pickStop(e.clientX, e.clientY));
+    },
+    { passive: true },
+  );
+  window.addEventListener('click', (e) => {
+    if (!world || overList(e.target)) return;
+    const node = world.pickStop(e.clientX, e.clientY);
+    if (!node) return;
+    const link = stopLinks(node)[0] ?? document.querySelector<HTMLAnchorElement>(`a[href="#${HASH_FOR[node]}"]`);
+    if (!link) return;
+    e.preventDefault();
+    point(null);
+    link.click();
+  });
 
   // ---------- Layout ----------
   let layout: Layout | null = null;

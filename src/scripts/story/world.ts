@@ -73,13 +73,13 @@ const FOV = 40;
  */
 type Mood = { glow: string; glowK: number; sun: string; sunK: number; sunEl: number; sunAz: number; sunSize: number; fog: number; stars: number };
 const MOODS: Record<string, Mood> = {
-  dojo: { glow: '#1d4547', glowK: 0.85, sun: '#e4f0ff', sunK: 0, sunEl: 0.3, sunAz: 0.3, sunSize: 0.018, fog: 1, stars: 0.3 },
-  sales: { glow: '#245a5d', glowK: 0.95, sun: '#e4f0ff', sunK: 0, sunEl: 0.3, sunAz: 0.3, sunSize: 0.018, fog: 0.95, stars: 0.2 },
-  pine: { glow: '#2b6a6d', glowK: 1.0, sun: '#e4f0ff', sunK: 0, sunEl: 0.3, sunAz: 0.3, sunSize: 0.018, fog: 0.9, stars: 0.15 },
-  splunk: { glow: '#1a3a3c', glowK: 0.75, sun: '#e4f0ff', sunK: 0, sunEl: 0.3, sunAz: 0.3, sunSize: 0.018, fog: 1.12, stars: 0.12 },
-  essay: { glow: '#1f4b50', glowK: 0.8, sun: '#e4f0ff', sunK: 0, sunEl: 0.3, sunAz: 0.3, sunSize: 0.018, fog: 1.25, stars: 0.3 },
+  dojo: { glow: '#1f4f5c', glowK: 0.85, sun: '#e4f0ff', sunK: 0, sunEl: 0.3, sunAz: 0.3, sunSize: 0.018, fog: 1, stars: 0.3 },
+  sales: { glow: '#265f6c', glowK: 0.95, sun: '#e4f0ff', sunK: 0, sunEl: 0.3, sunAz: 0.3, sunSize: 0.018, fog: 0.95, stars: 0.2 },
+  pine: { glow: '#2f6f7b', glowK: 1.0, sun: '#e4f0ff', sunK: 0, sunEl: 0.3, sunAz: 0.3, sunSize: 0.018, fog: 0.9, stars: 0.15 },
+  splunk: { glow: '#1a3d48', glowK: 0.75, sun: '#e4f0ff', sunK: 0, sunEl: 0.3, sunAz: 0.3, sunSize: 0.018, fog: 1.12, stars: 0.12 },
+  essay: { glow: '#204c58', glowK: 0.8, sun: '#e4f0ff', sunK: 0, sunEl: 0.3, sunAz: 0.3, sunSize: 0.018, fog: 1.25, stars: 0.3 },
   workshop: { glow: '#183a48', glowK: 0.8, sun: '#e4f0ff', sunK: 0.55, sunEl: 0.28, sunAz: 0.3, sunSize: 0.018, fog: 0.95, stars: 1 },
-  more: { glow: '#143234', glowK: 0.7, sun: '#e4f0ff', sunK: 0.45, sunEl: 0.35, sunAz: 0.5, sunSize: 0.016, fog: 0.92, stars: 1 },
+  more: { glow: '#14343c', glowK: 0.7, sun: '#e4f0ff', sunK: 0.45, sunEl: 0.35, sunAz: 0.5, sunSize: 0.016, fog: 0.92, stars: 1 },
 };
 const D = 10; // camera distance to the paper sheet
 
@@ -702,11 +702,33 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   // The page grid hangs at the tip of the third branch, on the left.
   const Q = at(T_SPLUNK, 8).add(new THREE.Vector3(0, 0, -0.5));
   const PAGES_Q = 64;
-  // One cube for each writer taught: they come from the Pinecone bars, fall into order, and
-  // turn teal as they do (trained). Their own material, so the color can be per cube.
-  const splunkMat = new THREE.MeshLambertMaterial({ color: '#ffffff' });
-  const splunkPages = new THREE.InstancedMesh(new RoundedBoxGeometry(0.62, 0.62, 0.62, 2, 0.08), splunkMat, PAGES_Q);
-  splunkPages.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(PAGES_Q * 3).fill(1), 3);
+  // One page for each writer taught. They peel off the Pinecone bars (see the bars), fly
+  // in behind the pen, scatter, then fall into order. (Cubes were tried; Andrew preferred
+  // these plain grey pages.)
+  const splunkPages = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.74, 0.96), pageMat, PAGES_Q);
+  /** Which bar each page peels from, and how high up it, top pages first (set once). */
+  const pageBar = new Uint8Array(PAGES_Q);
+  const pageAt = new Float32Array(PAGES_Q);
+  {
+    // As many from each bar as its height share (11, 89, 18, 4), at least two each.
+    const shares = [11, 89, 18, 4];
+    const total = shares.reduce((a, b) => a + b, 0);
+    const counts = shares.map((v) => Math.max(2, Math.round((v / total) * PAGES_Q)));
+    while (counts.reduce((a, b) => a + b, 0) > PAGES_Q) counts[1]--;
+    while (counts.reduce((a, b) => a + b, 0) < PAGES_Q) counts[1]++;
+    let k = 0;
+    counts.forEach((n, b) => {
+      for (let j = 0; j < n; j++, k++) {
+        pageBar[k] = b;
+        pageAt[k] = (j + 0.5) / n;
+      }
+    });
+  }
+  /** How far the bars have peeled into pages (0 whole, 1 gone), and the whole move (0 to 1). */
+  let barPeel = 0;
+  let barMove = 0;
+  /** The trip from the end of the Pinecone act to the arrival at Splunk (0 to 1). */
+  let splTrip = 0;
   const scatter: { p: THREE.Vector3; r: THREE.Euler; delay: number }[] = [];
   const ordered: THREE.Vector3[] = [];
   {
@@ -1292,6 +1314,32 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   const overviewAt = (y: number) => smooth(clamp((y - ovFrom) / Math.max(1, ovTo - ovFrom)));
 
   /** Lights one set's node on the thread (the whole timeline's list does this on hover), or none. */
+  /**
+   * The stop on the tree under a point on the screen (CSS px), while the whole tree is in
+   * view from high above: the nearest set's light within reach, or null.
+   */
+  let lastOv = 0;
+  const pickP = new THREE.Vector3();
+  function pickStop(x: number, y: number): string | null {
+    if (lastOv < 0.6 || !threadCurve) return null;
+    const reach = mobile ? 34 : 40;
+    let best: string | null = null;
+    let bestD = reach;
+    const np = nodes.geometry.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < NODE_NAMES.length; i++) {
+      pickP.set(np.getX(i), np.getY(i), np.getZ(i)).project(camera);
+      if (pickP.z > 1) continue;
+      const sx = (pickP.x * 0.5 + 0.5) * canvas.clientWidth;
+      const sy = (-pickP.y * 0.5 + 0.5) * canvas.clientHeight;
+      const d = Math.hypot(sx - x, sy - y);
+      if (d < bestD) {
+        bestD = d;
+        best = NODE_NAMES[i];
+      }
+    }
+    return best;
+  }
+
   function focus(name: string | null) {
     focusNode = name ? NODE_NAMES.indexOf(name as (typeof NODE_NAMES)[number]) : -1;
     dirty = true;
@@ -1416,8 +1464,12 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     const roomC = new THREE.Vector3(0, 0, -sheetH * 0.5);
     const dojoA = station(roomC, new THREE.Vector3(sheetW * 0.06, sheetH * (narrow ? 1.25 : 0.72), sheetH * (narrow ? 1.0 : 0.82)), 0.5);
     const dojoB = station(roomC.clone().add(new THREE.Vector3(0, 0, -sheetH * 0.12)), new THREE.Vector3(sheetW * 0.2, sheetH * (narrow ? 1.0 : 0.5), sheetH * (narrow ? 0.85 : 0.6)), 0.5);
-    const salesA = station(S.clone().add(new THREE.Vector3(-0.4, 0, 0)), new THREE.Vector3(-1.2, 0.8, narrow ? 24 : 10.5));
-    const salesB = station(S.clone().add(new THREE.Vector3(0.2, 0, 0)), new THREE.Vector3(1.4, 0.4, narrow ? 23 : 9.5));
+    // Framed on the skill box itself (the pages used to fan out to its left, so the set's
+    // middle sat left of it and the box ended at the screen's edge; Andrew: bring the box
+    // and pen in toward the middle), a little closer than before.
+    // (While the box lies open it is wider, so on a wide screen it starts a little further right, clear of the title.)
+    const salesA = station(skillPos.clone().add(new THREE.Vector3(mobile || camera.aspect < 1 ? -0.5 : -0.9, 0.2, 0)), new THREE.Vector3(-1.0, 0.9, narrow ? 17 : 8.6));
+    const salesB = station(skillPos.clone().add(new THREE.Vector3(-0.2, 0.1, 0)), new THREE.Vector3(1.2, 0.5, narrow ? 16 : 7.8));
     const pineC = P.clone().add(new THREE.Vector3(0, 2.4, -0.7));
     // On a narrow screen the camera stands square and further back, so all eight bars fit.
     // (aimed a little right of the solid bars, at the middle of solid and ghost bars together).
@@ -1567,6 +1619,18 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   });
   /** Where each act's set comes into view: the scroll span from the last act's leaving to this one's arrival. */
   let approach: Record<string, [number, number]> = {};
+  /**
+   * The last stretch into an act (0 to 1): from `lead` screens before its section starts to
+   * the camera's arrival there. By then the act before it, chart and all, has scrolled away.
+   */
+  const tripInto = (to: string, y: number, lead: number) => {
+    const a = actOf(to);
+    const w = approach[to];
+    if (!a || !L) return approachOf(to, y);
+    const start = a.stageTop - lead * L.vh;
+    const end = w && w[1] > start + L.vh * 0.4 ? w[1] : start + L.vh * 0.9;
+    return clamp((y - start) / Math.max(1, end - start));
+  };
   const approachOf = (name: string, y: number) => {
     const w = approach[name];
     return w ? clamp((y - w[0]) / Math.max(1, w[1] - w[0])) : 1;
@@ -1766,6 +1830,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     // From high above, the fog thins so every set along the thread shows at once.
     const ov = overviewAt(y);
     applyMood(y, ov);
+    lastOv = ov;
     cueAt('climb', ov, 0.12, 'swell');
 
     // Camera
@@ -1865,7 +1930,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
         skillCore.material.opacity = 0.85 * build * (1 - intoBar);
         skillEdges.material.opacity = build * (1 - intoBar);
         // Landed, it has the bar's footprint and grows with the bar.
-        const s0 = 0.001 + sheetIn * 1.25;
+        // Open it is a little smaller, so the wide sheet stays clear of the title.
+        const s0 = 0.001 + sheetIn * lerp(0.95, 1.2, foldK);
         const sx = lerp(s0, 0.9, land);
         const sy = lerp(s0, Math.max(0.9, bar.scale.y), land);
         skill.scale.set(sx, sy, sx);
@@ -1938,19 +2004,19 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       const tg = easeOut(clamp((pineP - 0.4 - i * 0.06) / 0.4));
       largeBars[i].scale.set(1, Math.max(0.001, ghostNow[i] * BAR_H * tg), 1);
     }
-    // Leaving for Splunk the bars break apart into small cubes, one for each of the 60+
-    // writers Andrew taught there (they become Splunk's grid). From high above the bars
-    // stand again.
+    // At the end of the Pinecone act the bars peel apart from the top into pages, one for
+    // each of the 60+ writers Andrew taught at Splunk: the bars shorten as their pages lift
+    // off, and the pages fly on behind the pen. It starts in view, before the camera leaves.
+    // From high above the bars stand again.
     {
-      const brk = smooth(clamp(approachOf('splunk', y) / 0.18)) * (1 - clamp(ov));
-      cueAt('break', brk, 0.5, 'whoosh');
+      splTrip = tripInto('splunk', y, 1.45);
+      barMove = splTrip * (1 - clamp(ov));
+      barPeel = clamp(barMove / 0.55);
+      cueAt('peel', barPeel, 0.1, 'whoosh');
       for (let i = 0; i < 4; i++) {
-        smallBars[i].visible = brk < 0.999;
-        largeBars[i].visible = brk < 0.999;
-        if (brk > 0) {
-          smallBars[i].scale.y *= 1 - brk;
-          largeBars[i].scale.y *= 1 - brk;
-        }
+        smallBars[i].visible = largeBars[i].visible = barPeel < 0.999;
+        smallBars[i].scale.y = Math.max(0.001, smallBars[i].scale.y * (1 - barPeel));
+        largeBars[i].scale.y = Math.max(0.001, largeBars[i].scale.y * (1 - smooth(clamp(barPeel * 1.5))));
       }
     }
 
@@ -2007,47 +2073,50 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       cp.needsUpdate = ca.needsUpdate = cs.needsUpdate = true;
     }
 
-    // Splunk: the cubes from the Pinecone bars fly in behind the pen, scatter, then fall into
-    // a grid, turning teal as they settle: 60+ writers, each one trained.
+    // Splunk: the pages from the Pinecone bars fly in behind the pen, scatter, then fall into
+    // a grid: 60+ writers.
     const splP = stageProgress('splunk', y);
-    const splRaw = approachOf('splunk', y);
+    const splRaw = splTrip;
     const splA = splRaw * (1 - clamp(ov));
-    // Not there until the bars break (before that they are inside the bars); then on the way,
-    // and while near Splunk; and from high above, in their grid.
-    const nearSplunk = ov > 0 || (splRaw > 0.02 && (splRaw < 1 || camera.position.distanceTo(Q) < Math.max(70, fogFar)));
+    // Not there until they peel off the bars; then on the way, and while near Splunk; and
+    // from high above, in their grid.
+    const nearSplunk = ov > 0 || (barMove > 0 && (splRaw < 1 || camera.position.distanceTo(Q) < Math.max(70, fogFar)));
     splunkPages.visible = nearSplunk;
     if (nearSplunk) {
-      const fly = smooth(clamp((splA - 0.1) / 0.5));
-      const arrive = smooth(clamp((splA - 0.55) / 0.45));
+      const fly = smooth(clamp((splA - 0.3) / 0.4));
+      const arrive = smooth(clamp((splA - 0.62) / 0.38));
       for (let i = 0; i < PAGES_Q; i++) {
         const s = scatter[i];
         const t = easeInOut(clamp((splP * 1.5 - s.delay * 0.5) / 0.8));
         v.lerpVectors(s.p, ordered[i], t);
         v.y += Math.sin(time * 0.7 + i) * (1 - t) * 0.3;
+        let flat = 0;
+        let sz = 1;
         if (splRaw < 1 && ov <= 0) {
-          // Where it starts: inside one of the four bars, stacked up its height.
-          const b = smallBars[i % 4];
-          const h = Math.max(0.6, solidNow[i % 4] * BAR_H);
-          kA.set(b.position.x + (jit[i].x / 7) * 0.3, b.position.y + ((Math.floor(i / 4) + 0.5) / Math.ceil(PAGES_Q / 4)) * h, b.position.z + (jit[i].z / 5) * 0.3);
-          // On the way: just behind the pen, each on its own lane.
+          // Its place in the bar, lying flat, top pages first; it lifts off as the bar's top
+          // passes it.
+          const b = smallBars[pageBar[i]];
+          const h = solidNow[pageBar[i]] * BAR_H;
+          const thr = (1 - pageAt[i]) * 0.55;
+          const lift = smooth(clamp((barMove - thr) / 0.1));
+          kA.set(b.position.x + (jit[i].x / 7) * 0.08, b.position.y + pageAt[i] * h, b.position.z + (jit[i].z / 5) * 0.08);
+          kA.y += lift * (1.1 + (jit[i].y / 4.5) * 0.4);
+          kA.x += lift * (jit[i].x / 7) * 0.9;
           if (threadCurve) {
             threadCurve.getPointAt(clamp(headU - (2 + (i / PAGES_Q) * 6) / threadLength, 0, 1), kM);
             kM.addScaledVector(jit[i], 0.25);
             kA.lerp(kM, fly);
           }
           v.lerpVectors(kA, v, arrive);
+          flat = 1 - arrive;
+          // Hidden while still inside its bar.
+          sz = barMove > thr ? 1 : 0;
         }
-        const k = splA < 1 ? 1 - (1 - smooth(clamp(splA / 0.12))) * 0.5 : 1;
-        q.setFromEuler(eu.set(s.r.x * (1 - t) + time * 0.1 * (1 - t), s.r.y * (1 - t), s.r.z * (1 - t)));
-        m4.compose(v, q, sc.setScalar(lerp(0.55, 1, k)));
+        q.setFromEuler(eu.set(lerp(s.r.x * (1 - t) + time * 0.1 * (1 - t), -Math.PI / 2, flat * (1 - smooth(clamp((barMove - 0.2) / 0.6)) * 0.4)), s.r.y * (1 - t) * (1 - flat), s.r.z * (1 - t) * (1 - flat)));
+        m4.compose(v, q, sc.setScalar(Math.max(0.001, sz * lerp(0.95, 1, arrive))));
         splunkPages.setMatrixAt(i, m4);
-        // White while scattered, teal once in place.
-        const lit = smooth(clamp((t - 0.85) / 0.15));
-        ca.copy(cubeWhite).lerp(cubeTeal, lit);
-        splunkPages.setColorAt(i, ca);
       }
       splunkPages.instanceMatrix.needsUpdate = true;
-      if (splunkPages.instanceColor) splunkPages.instanceColor.needsUpdate = true;
     }
 
     // Workshop: the crowd comes on row by row from the front.
@@ -2374,8 +2443,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   const gridCols = grid.geometry.getAttribute('color') as THREE.BufferAttribute;
   const ca = new THREE.Color();
   const cb = new THREE.Color();
-  const cubeWhite = new THREE.Color();
-  const cubeTeal = new THREE.Color();
+
 
   /** Recolors the whole world for a theme and mode: colors, uniforms and blending only. */
   function setPalette(next: Variant) {
@@ -2388,7 +2456,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     skyU.uGlow.value.set(w.skyGlow);
     baseGlow.set(w.skyGlow);
     baseStar.set(w.star);
-    darkMode = next.css.paper.toLowerCase() === '#0e1617';
+    darkMode = document.documentElement.dataset.mode === 'dark';
     hemi.color.set(w.hemiSky);
     hemi.groundColor.set(w.hemiGround);
     hemi.intensity = w.hemi;
@@ -2407,8 +2475,6 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     glowOf(sparks).set(w.spark);
     glowOf(skillHalo).set(w.lit);
     glowOf(crowd).set(w.lit);
-    cubeWhite.set(w.page);
-    cubeTeal.set(w.lit);
     glowOf(drops).set(w.lit);
     for (const m of rippleMat) m.color.set(w.lit);
     glowOf(lamp).set(w.lamp);
@@ -2569,7 +2635,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   const onCue = (fn: (kind: 'fold' | 'drip' | 'whoosh' | 'swell') => void) => {
     cueFn = fn;
   };
-  return { frame, setLayout, setPalette, ground, band, warm, invalidate, degrade, renderer, camera, setPine, pickPine, pineTagAt, focus, headScreen, carryScreen, onCue };
+  return { frame, setLayout, setPalette, ground, band, warm, invalidate, degrade, renderer, camera, setPine, pickPine, pineTagAt, focus, headScreen, carryScreen, onCue, pickStop };
 }
 
 export type World = ReturnType<typeof createWorld>;

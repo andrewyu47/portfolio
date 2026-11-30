@@ -8,7 +8,8 @@
  * The teal is the one from the earlier lab-manual site (#0b5f69 on paper), with its bright
  * form made deeper and less milky on Nov 29 2026 at Andrew's request (#2cb8bd in the world,
  * #3fc6ca at night; a greener try was rolled back). The page's one idea stays: a white-grey paper page that tips back into a
- * black-teal world, where teal stands for a person or a result (lit seats, the key bar).
+ * blue-teal and black world (Andrew's reference, Nov 30 2026: a deep blue-teal, the mint of
+ * a wave, black, white and grey), where teal stands for a person or a result (lit seats, the key bar).
  * Light mode keeps the paper light; dark mode turns the paper near-black too.
  *
  * There used to be five themes with a picker (dusk, blue hour, morning, ink, vesper). Andrew
@@ -78,30 +79,30 @@ export const palettes: Palette[] = [
     name: 'Teal',
     light: {
       css: {
-        paper: '#f3f5f5', paper2: '#e4e9e9', ink: '#0d1314', ink2: '#525d5e', amberInk: '#0b5f69',
-        dusk: '#0a1112', dusk2: '#132021', onDusk: '#eef2f2', mist: '#b6c3c3', amber: '#2cb8bd',
+        paper: '#f5f7f6', paper2: '#e6ecea', ink: '#0b0d0e', ink2: '#555d5f', amberInk: '#1f5a69',
+        dusk: '#081419', dusk2: '#112630', onDusk: '#f2f6f5', mist: '#b5c6c6', amber: '#9fdcc3',
       },
       world: {
-        day: false, skyTop: '#04080a', skyMid: '#0f1e1f', skyGlow: '#1d4547',
-        hemiSky: '#b4cccc', hemiGround: '#0b1415', hemi: 1.6, sun: '#dff4f2', sunI: 1.4,
-        seat: '#4b5a5c', lit: '#2cb8bd', litGlow: '#0b5f69', bar: '#8b9b9c', ghost: '#7fb0b4',
-        gridA: '#2a3a3b', gridB: '#1c2829', stage: '#2a3a3c', floor: '#172829', post: '#060b0c',
-        star: '#eef6f5', spark: '#7fd6d8', lamp: '#8fe4e6', beam: '#4fc6c9',
-        page: '#f3f5f5', pageInk: '#0d1314', floorShade: 0.5,
+        day: false, skyTop: '#040c11', skyMid: '#0c2430', skyGlow: '#2c6c78',
+        hemiSky: '#b8d6d3', hemiGround: '#0a161b', hemi: 1.6, sun: '#e6f6f1', sunI: 1.4,
+        seat: '#4a585c', lit: '#7cc9b3', litGlow: '#1f5a69', bar: '#8c9a9c', ghost: '#8fc4bb',
+        gridA: '#24383f', gridB: '#18282e', stage: '#263a40', floor: '#14272e', post: '#05090b',
+        star: '#eef6f4', spark: '#9fdcc3', lamp: '#b5e6d3', beam: '#7cc9b3',
+        page: '#f5f7f6', pageInk: '#0b0d0e', floorShade: 0.5,
       },
     },
     dark: {
       css: {
-        paper: '#0e1617', paper2: '#172122', ink: '#e6eded', ink2: '#a2b0b0', amberInk: '#3fc6ca',
-        dusk: '#060a0b', dusk2: '#0f1819', onDusk: '#e6eded', mist: '#a4b2b2', amber: '#3fc6ca',
+        paper: '#0d171b', paper2: '#162329', ink: '#e8efed', ink2: '#a3b1b0', amberInk: '#8fd3ba',
+        dusk: '#050b0e', dusk2: '#0d1b21', onDusk: '#e8efed', mist: '#a3b3b3', amber: '#8fd3ba',
       },
       world: {
-        day: false, skyTop: '#020405', skyMid: '#0a1516', skyGlow: '#163536',
-        hemiSky: '#8aa3a3', hemiGround: '#070d0e', hemi: 1.3, sun: '#c4e6e3', sunI: 1.1,
-        seat: '#3a4849', lit: '#3fc6ca', litGlow: '#0b4f57', bar: '#6b7b7c', ghost: '#6f9ea2',
-        gridA: '#1f2d2e', gridB: '#152021', stage: '#1e2c2e', floor: '#102021', post: '#040808',
-        star: '#eef6f5', spark: '#7fd4d6', lamp: '#8fe2e4', beam: '#4cc2c6',
-        page: '#dde4e4', pageInk: '#0e1617', floorShade: 0.62,
+        day: false, skyTop: '#02070a', skyMid: '#081a22', skyGlow: '#1f525c',
+        hemiSky: '#8fa9a8', hemiGround: '#060d10', hemi: 1.3, sun: '#c9e8e1', sunI: 1.1,
+        seat: '#39474a', lit: '#6fbfa9', litGlow: '#1a4c58', bar: '#6c7a7c', ghost: '#78aaa3',
+        gridA: '#1c2d33', gridB: '#132126', stage: '#1c2c31', floor: '#0e1d23', post: '#030607',
+        star: '#eef6f4', spark: '#8fd3ba', lamp: '#aee0cc', beam: '#6fbfa9',
+        page: '#dfe6e5', pageInk: '#0d171b', floorShade: 0.62,
       },
     },
   },

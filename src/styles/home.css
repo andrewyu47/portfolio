@@ -699,6 +699,24 @@ html.gl[data-ground='dusk'] .mast::after {
   outline: 2px solid var(--amber);
   outline-offset: 2px;
 }
+/* Pointing at a set on the tree marks its stop here (main.ts), the way hovering the stop does. */
+.whole__stop a.is-pointed {
+  background: color-mix(in srgb, var(--amber) 14%, transparent);
+}
+.whole__stop a.is-pointed::before {
+  background: var(--amber);
+  border-color: var(--amber);
+  transform: scale(1.25);
+}
+.whole__stop a.is-pointed .whole__name {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+.is-pointing-stop,
+.is-pointing-stop body {
+  cursor: pointer;
+}
 /* An interlude (the livestream): a short section with no set of its own, read over the world
    while the camera travels on to the next set. */
 .interlude {

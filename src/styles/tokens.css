@@ -14,7 +14,7 @@
   /* Stock and inks */
   --stock: #edefea; /* cool grey-white paper, deliberately not cream */
   --stock-2: #e2e6e0; /* the same stock in shadow: insets, code blocks */
-  --ink: #0b5f69; /* teal plate: apparatus, never long reading text */
+  --ink: #1f5a69; /* teal plate: apparatus, never long reading text */
   --pink: #ff4fa3; /* fluorescent pink plate: never used for small text */
   --text: #0b1d43; /* teal over pink: all reading text and headlines */
   --over: #0b1d43; /* the same navy, named for use as text set on a pink ground */
@@ -93,7 +93,7 @@
     --over-edge: transparent;
     --over-blend: normal;
     /* The running head keeps the day teal with pale type. A full bar of the light night ink outshouts the headline. */
-    --band: #0b5f69;
+    --band: #1f5a69;
     --band-text: #edefea;
   }
 }
@@ -112,7 +112,7 @@
   --over-fill: var(--text);
   --over-edge: transparent;
   --over-blend: normal;
-  --band: #0b5f69;
+  --band: #1f5a69;
   --band-text: #edefea;
 }
 
