@@ -397,6 +397,44 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     new THREE.LineBasicMaterial({ color: '#f6e7c8' }),
   );
   skill.add(skillCore, skillEdges);
+  skillEdges.material.transparent = true;
+  // The skill starts as a flat sheet, a cube's net in paper with teal creases, and folds
+  // itself shut (Andrew: transitions like paper folding into a boat). Six faces on hinges;
+  // at a quarter turn each the box is closed, and then it lights up as the skill.
+  const netMat = new THREE.MeshLambertMaterial({ color: '#ffffff', side: THREE.DoubleSide, transparent: true, opacity: 0, depthWrite: false });
+  const creaseMat = new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0 });
+  const faceGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  const faceEdge = new THREE.EdgesGeometry(faceGeo);
+  const netFace = (dx: number, dz: number) => {
+    const g = new THREE.Group();
+    const m = new THREE.Mesh(faceGeo, netMat);
+    const e = new THREE.LineSegments(faceEdge, creaseMat);
+    m.position.set(dx, 0, dz);
+    e.position.set(dx, 0, dz);
+    g.add(m, e);
+    return g;
+  };
+  const net = new THREE.Group();
+  net.position.y = -0.5;
+  net.add(netFace(0, 0));
+  const hinges: { g: THREE.Group; axis: 'x' | 'z'; sign: number }[] = [];
+  const hinge = (parent: THREE.Object3D, hx: number, hz: number, fx: number, fz: number, axis: 'x' | 'z', sign: number) => {
+    const h = new THREE.Group();
+    h.position.set(hx, 0, hz);
+    h.add(netFace(fx, fz));
+    parent.add(h);
+    hinges.push({ g: h, axis, sign });
+    return h;
+  };
+  hinge(net, 0.5, 0, 0.5, 0, 'z', 1);
+  hinge(net, -0.5, 0, -0.5, 0, 'z', -1);
+  hinge(net, 0, 0.5, 0, 0.5, 'x', -1);
+  // The lid hangs off the back face's far edge and folds over last.
+  const netBack = hinge(net, 0, -0.5, 0, -0.5, 'x', 1);
+  hinge(netBack, 0, -1, 0, -0.5, 'x', 1);
+  skill.add(net);
+  let skillSpin = 0;
+  let skillT = -1;
   const SPARKS = mobile ? 160 : 260;
   const sparks = glow(SPARKS);
   const sparkSeed = Array.from({ length: SPARKS }, (_, i) => ({ page: i % PAGES_S, off: rand(), lift: (rand() - 0.5) * 2.2, speed: 0.18 + rand() * 0.16 }));
@@ -1739,9 +1777,21 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
         sz.setX(i, 0.22);
       }
       pos.needsUpdate = al.needsUpdate = sz.needsUpdate = true;
-      const build = easeOut(clamp((salesP - 0.35) / 0.5));
-      skill.scale.setScalar(0.001 + build * 1.15);
-      skill.rotation.set(time * 0.25, time * 0.4, 0);
+      // The sheet lies open as the pages pour light onto it, folds shut, then lights up.
+      const sheetIn = smooth(clamp((salesP - 0.05) / 0.2));
+      const foldK = lerp(easeInOut(clamp((salesP - 0.2) / 0.52)), 1, clamp(ov));
+      for (const h of hinges) h.g.rotation[h.axis] = h.sign * foldK * (Math.PI / 2);
+      const build = smooth(clamp((foldK - 0.9) / 0.1));
+      netMat.opacity = sheetIn * salesLight * (1 - build * 0.88);
+      creaseMat.opacity = sheetIn * salesLight * (1 - build * 0.6);
+      skillCore.material.opacity = 0.85 * build;
+      skillEdges.material.opacity = build;
+      skill.scale.setScalar(0.001 + sheetIn * 1.25);
+      // Open, it tips toward the camera; as it closes it starts to turn.
+      const dtS = skillT < 0 ? 0 : clamp(time - skillT, 0, 0.1);
+      skillT = time;
+      skillSpin += dtS * foldK;
+      skill.rotation.set(lerp(0.55, 0, foldK) + skillSpin * 0.25, skillSpin * 0.4, 0);
       const ha = skillHalo.geometry.getAttribute('aAlpha') as THREE.BufferAttribute;
       const hs = skillHalo.geometry.getAttribute('aSize') as THREE.BufferAttribute;
       ha.setX(0, build * salesLight * (0.8 + 0.2 * Math.sin(time * 2)));
@@ -2198,6 +2248,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     lit.set(w.lit);
     pageMat.color.set(w.page);
     skillCore.material.color.set(w.lit);
+    netMat.color.set(w.page);
+    creaseMat.color.set(w.lit);
     skillEdges.material.color.set(w.page);
     colorBars();
     ghostMat.color.set(w.ghost);
