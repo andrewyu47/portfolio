@@ -1192,6 +1192,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   }
   /** The tip's place along the thread, eased toward where the scroll puts it, so it glides. */
   let headU = -1;
+  let headVel = 0;
   /** The thread's length, so a distance behind the pencil can be turned into a place on it. */
   let threadLength = 1;
   let headT = -1;
@@ -1357,10 +1358,17 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
         if (seen(want)) return lerp(g.u0, g.u1, wantF / (n - 1));
         let pick = want;
         {
+          // Only nearby: a point far along the stretch made the pen leap ahead and back as
+          // the camera climbed to the compass (Andrew: a skip there). If nothing near is in
+          // view, it goes where the scroll puts it for that moment.
           pick = -1;
-          for (let d = 1; d < n && pick < 0; d++) {
+          // A phone's frame is narrow, so there it may wait further back along the stretch to
+          // stay on screen, but never leap far ahead.
+          const ahead = Math.max(2, Math.ceil(n * 0.08));
+          const back = mobile || camera.aspect < 1 ? n : ahead;
+          for (let d = 1; d <= back && pick < 0; d++) {
             if (want - d >= 0 && seen(want - d)) pick = want - d;
-            else if (want + d < n && seen(want + d)) pick = want + d;
+            else if (d <= ahead && want + d < n && seen(want + d)) pick = want + d;
           }
           if (pick < 0) pick = want;
         }
@@ -1640,6 +1648,15 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       last = ovB;
     }
     k.push({ y: layout.returnTop + layout.returnH - vh, st: last });
+    // The line ends at the compass: the last branch led to a glowing end with nothing there
+    // (the side projects are cards, not a set), so the pen fades out at the workshop and the
+    // tree's crown is the compass (Andrew).
+    const lineEnd = nodeOf('workshop');
+    for (const h of hk) h.u = Math.min(h.u, lineEnd);
+    for (const g of legs) {
+      g.u0 = Math.min(g.u0, lineEnd);
+      g.u1 = Math.min(g.u1, lineEnd);
+    }
     headKeys = hk.sort((a, b) => a.y - b.y);
     for (const g of legs) g.pts = Array.from({ length: 160 }, (_, i) => threadCurve!.getPointAt(lerp(g.u0, g.u1, i / 159)));
     headLegs = legs;
@@ -2076,9 +2093,12 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     // off, and the pages fly on behind the pen. It starts in view, before the camera leaves.
     // From high above the bars stand again.
     {
-      splTrip = tripInto('splunk', y, 1.45);
-      barMove = splTrip * (1 - clamp(ov));
-      barPeel = clamp(barMove / 0.55);
+      // The peel runs in the screen of scroll just before the camera leaves the bars, so it
+      // is seen (Andrew: they came apart off screen); the trip after it carries the pages.
+      const w = approach.splunk;
+      splTrip = approachOf('splunk', y);
+      barMove = (w ? clamp((y - (w[0] - L.vh * 1.0)) / (L.vh * 0.85)) : splTrip) * (1 - clamp(ov));
+      barPeel = clamp(barMove / 0.9);
       cueAt('peel', barPeel, 0.1, 'whoosh');
       for (let i = 0; i < 4; i++) {
         smallBars[i].visible = largeBars[i].visible = barPeel < 0.999;
@@ -2147,11 +2167,11 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     const splA = splRaw * (1 - clamp(ov));
     // Not there until they peel off the bars; then on the way, and while near Splunk; and
     // from high above, in their grid.
-    const nearSplunk = ov > 0 || (barMove > 0 && (splRaw < 1 || camera.position.distanceTo(Q) < Math.max(70, fogFar)));
+    const nearSplunk = ov > 0 || ((barMove > 0 || splRaw > 0) && (splRaw < 1 || camera.position.distanceTo(Q) < Math.max(70, fogFar)));
     splunkPages.visible = nearSplunk;
     if (nearSplunk) {
-      const fly = smooth(clamp((splA - 0.3) / 0.4));
-      const arrive = smooth(clamp((splA - 0.62) / 0.38));
+      const fly = smooth(clamp((splA - 0.04) / 0.5));
+      const arrive = smooth(clamp((splA - 0.6) / 0.4));
       for (let i = 0; i < PAGES_Q; i++) {
         const s = scatter[i];
         const t = easeInOut(clamp((splP * 1.5 - s.delay * 0.5) / 0.8));
@@ -2164,7 +2184,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
           // passes it.
           const b = smallBars[pageBar[i]];
           const h = solidNow[pageBar[i]] * BAR_H;
-          const thr = (1 - pageAt[i]) * 0.55;
+          const thr = (1 - pageAt[i]) * 0.85;
           const lift = smooth(clamp((barMove - thr) / 0.1));
           kA.set(b.position.x + (jit[i].x / 7) * 0.08, b.position.y + pageAt[i] * h, b.position.z + (jit[i].z / 5) * 0.08);
           kA.y += lift * (1.1 + (jit[i].y / 4.5) * 0.4);
@@ -2307,7 +2327,20 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       const dtH = headT < 0 ? 1 : clamp(time - headT, 0, 0.1);
       headT = time;
       if (headU < 0 || !grown || Math.abs(target - headU) > 0.15) headU = target;
-      else headU += (target - headU) * (1 - Math.exp(-dtH * 9));
+      // A spring rather than a plain ease: it gathers speed and settles, so a sudden change
+      // of where the scroll puts it is a glide, never a skip (Andrew saw one at the workshop).
+      else {
+        // Solved exactly (critically damped), so a slow frame cannot make it overshoot and
+        // swing back and forth, which a plain step of the spring did.
+        const w = Math.sqrt(70);
+        const x = headU - target;
+        const e = Math.exp(-w * dtH);
+        const m = (headVel + w * x) * dtH;
+        headVel = (headVel - w * m) * e;
+        headU = target + (x + m) * e;
+      }
+      if (headU < 0 || !grown || Math.abs(target - headU) > 0.15) headVel = 0;
+      if (Math.abs(headVel) > 1e-5) dirty = true;
       if (Math.abs(target - headU) > 1e-4) dirty = true;
       const u = headU;
       const segs = Math.floor(u * THREAD_SEG);
@@ -2326,7 +2359,10 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       // so it does not lie over the rose, and comes back at the pivot to launch out along
       // the last branch to the side projects.
       const wsU = nodeU[NODE_NAMES.indexOf('workshop')];
-      const penIn = u < wsU ? 1 - smooth(clamp((u - (wsU - 0.012)) / 0.008)) : smooth(clamp((u - wsU - 0.0005) / 0.004));
+      // It fades out as the workshop's title arrives, so the compass is what you look at, and
+      // does not come back: the line ends there (Andrew).
+      const wsGone = smooth(clamp((approachOf('workshop', y) - 0.45) / 0.3));
+      const penIn = Math.min(1 - wsGone, 1 - smooth(clamp((u - (wsU - 0.012)) / 0.008)));
       (cursor.material as THREE.SpriteMaterial).opacity = penIn;
       cursor.visible = grown && ov < 0.02 && penIn > 0.01;
       if (grown) {
@@ -2714,7 +2750,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   /** Where the thread's head is on screen (x and y from -1 to 1), and whether it is drawn: for tests. */
   const headScreen = () => {
     const p = headPos.clone().project(camera);
-    return { x: p.x, y: p.y, front: p.z < 1, shown: cursor.visible, angle: arrowAngle };
+    return { x: p.x, y: p.y, front: p.z < 1, shown: cursor.visible, angle: arrowAngle, u: headU };
   };
   /** Where the carriers are on screen (tests): how many are lit and in view. */
   const carryScreen = () => {

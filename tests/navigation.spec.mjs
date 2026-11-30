@@ -221,9 +221,13 @@ test.describe('the thread', () => {
       // The cursor glides to its place over a few frames; measure it once it has arrived.
       await page.waitForTimeout(450);
       const h = await page.evaluate(() => window.__story.world.headScreen());
+      // The pen fades out at the workshop and the line ends at the compass, so past there
+      // it is not drawn and not checked.
+      if (!h.shown) continue;
       checked++;
       if (!h.front || Math.abs(h.x) > 1 || Math.abs(h.y) > 1) off.push(Math.round(y));
     }
+    expect(checked).toBeGreaterThan(20);
     // A moment at a set's light, while the last of its words is read, may sit just past an edge.
     expect(off.length, `off screen at ${off.join(', ')}`).toBeLessThanOrEqual(Math.ceil(checked * 0.04));
   });
