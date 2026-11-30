@@ -1768,7 +1768,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     const dSales = camera.position.distanceTo(S);
     const nearSales = dSales < Math.max(60, fogFar) || ov > 0;
     const salesLight = Math.max(nearFade(dSales, 60), ov);
-    salesPages.visible = skill.visible = sparks.visible = skillHalo.visible = nearSales;
+    salesPages.visible = sparks.visible = skillHalo.visible = nearSales;
     if (nearSales) {
       for (let i = 0; i < PAGES_S; i++) {
         const pose = salesPagePose[i];
@@ -1798,26 +1798,60 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
         sz.setX(i, 0.22);
       }
       pos.needsUpdate = al.needsUpdate = sz.needsUpdate = true;
-      // The sheet lies open as the pages pour light onto it, folds shut, then lights up.
-      const sheetIn = smooth(clamp((salesP - 0.05) / 0.2));
-      const foldK = lerp(easeInOut(clamp((salesP - 0.2) / 0.52)), 1, clamp(ov));
-      for (const h of hinges) h.g.rotation[h.axis] = h.sign * foldK * (Math.PI / 2);
-      const build = smooth(clamp((foldK - 0.9) / 0.1));
-      netMat.opacity = sheetIn * salesLight * (1 - build * 0.88);
-      creaseMat.opacity = sheetIn * salesLight * (1 - build * 0.6);
-      skillCore.material.opacity = 0.85 * build;
-      skillEdges.material.opacity = build;
-      skill.scale.setScalar(0.001 + sheetIn * 1.25);
-      // Open, it tips toward the camera; as it closes it starts to turn.
-      const dtS = skillT < 0 ? 0 : clamp(time - skillT, 0, 0.1);
-      skillT = time;
-      skillSpin += dtS * foldK;
-      skill.rotation.set(lerp(0.55, 0, foldK) + skillSpin * 0.25, skillSpin * 0.4, 0);
-      const ha = skillHalo.geometry.getAttribute('aAlpha') as THREE.BufferAttribute;
-      const hs = skillHalo.geometry.getAttribute('aSize') as THREE.BufferAttribute;
-      ha.setX(0, build * salesLight * (0.8 + 0.2 * Math.sin(time * 2)));
-      hs.setX(0, 3.2);
-      ha.needsUpdate = hs.needsUpdate = true;
+    }
+
+    // The skill: a flat sheet that folds shut and lights up. Leaving for Pinecone it opens
+    // flat again, rides along behind the pen, and lands as the paper the bars rise out of.
+    // From high above it is the cube again, at its branch's tip.
+    {
+      const pineA = approachOf('pine', y);
+      const pineS = stageProgress('pine', y);
+      const solo = 1 - clamp(ov);
+      const unfold = smooth(clamp(pineA / 0.3)) * solo;
+      const carry = smooth(clamp((pineA - 0.22) / 0.25)) * solo;
+      const land = smooth(clamp((pineA - 0.72) / 0.28)) * solo;
+      const dPine = camera.position.distanceTo(P);
+      skill.visible = nearSales || (carry > 0 && dPine < Math.max(80, fogFar));
+      if (skill.visible) {
+        const sheetIn = smooth(clamp((salesP - 0.05) / 0.2));
+        const foldK = lerp(easeInOut(clamp((salesP - 0.2) / 0.52)) * (1 - unfold), 1, clamp(ov));
+        for (const h of hinges) h.g.rotation[h.axis] = h.sign * foldK * (Math.PI / 2);
+        const build = smooth(clamp((foldK - 0.9) / 0.1));
+        const light = Math.max(salesLight, carry * Math.max(nearFade(dPine, 80), 0.3));
+        // Landed, it stays as a faint sheet under the bars.
+        const under = lerp(1, 0.16, smooth(clamp((pineS - 0.05) / 0.25)) * land);
+        netMat.opacity = sheetIn * light * (1 - build * 0.88) * under;
+        creaseMat.opacity = sheetIn * light * (1 - build * 0.6) * under;
+        skillCore.material.opacity = 0.85 * build;
+        skillEdges.material.opacity = build;
+        const sz = lerp(lerp(1.25, 1.6, carry), 2.2, land);
+        skill.scale.setScalar(0.001 + sheetIn * sz);
+        // Where it is: at its set, then just behind the pen, then on the ground at the bars.
+        v.copy(skillPos);
+        if (threadCurve && carry > 0) {
+          threadCurve.getPointAt(clamp(headU - 2.5 / threadLength, 0, 1), kM);
+          kM.y += 1.2;
+          v.lerp(kM, carry);
+        }
+        kA.set(P.x, P.y + 0.5 * skill.scale.y + 0.02, P.z + 0.5 * skill.scale.z);
+        v.lerp(kA, land);
+        skill.position.copy(v);
+        // Open, it tips toward the camera; closed, it turns; carried, it lies flat.
+        const dtS = skillT < 0 ? 0 : clamp(time - skillT, 0, 0.1);
+        skillT = time;
+        skillSpin += dtS * foldK;
+        const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+        skill.rotation.set(
+          lerp(lerp(0.55, 0, foldK) + wrap(skillSpin * 0.25), 0, unfold),
+          lerp(wrap(skillSpin * 0.4), 0, unfold),
+          0,
+        );
+        const ha = skillHalo.geometry.getAttribute('aAlpha') as THREE.BufferAttribute;
+        const hs = skillHalo.geometry.getAttribute('aSize') as THREE.BufferAttribute;
+        ha.setX(0, build * salesLight * (0.8 + 0.2 * Math.sin(time * 2)));
+        hs.setX(0, 3.2);
+        ha.needsUpdate = hs.needsUpdate = true;
+      }
     }
 
     // Pinecone: bars rise to their values, and ease to new ones when the visitor switches.
