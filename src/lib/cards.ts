@@ -13,7 +13,7 @@ const RULES: { starts: string; href: string }[] = [
   { starts: 'agent-docs-eval.', href: 'https://github.com/andrewyu47/agent-docs-eval' },
   { starts: 'An interactive lesson on how an AI agent works', href: '/lesson/agent-loop' },
   { starts: 'A launch-day demo of MCP', href: '/demo/mcp-skills-tasks' },
-  { starts: 'DocOps Workbench.', href: 'https://github.com/andrewyu47/docops-workbench' },
+  { starts: 'DocOps Workbench.', href: 'https://github.com/andrewyu47/pineapple' },
   { starts: 'QuickRamp.', href: 'https://quickramp.vercel.app' },
   { starts: 'Fold.', href: 'https://fold-public.vercel.app' },
   { starts: 'Six hands-on labs', href: 'https://github.com/andrewyu47/launch-day-labs' },

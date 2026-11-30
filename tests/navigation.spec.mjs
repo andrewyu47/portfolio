@@ -260,7 +260,7 @@ test.describe('the whole timeline', () => {
 test.describe('project cards', () => {
   const LINKED = {
     'agent-docs-eval.': 'https://github.com/andrewyu47/agent-docs-eval',
-    'DocOps Workbench.': 'https://github.com/andrewyu47/docops-workbench',
+    'DocOps Workbench.': 'https://github.com/andrewyu47/pineapple',
     'QuickRamp.': 'https://quickramp.vercel.app',
     'Fold.': 'https://fold-public.vercel.app',
   };
