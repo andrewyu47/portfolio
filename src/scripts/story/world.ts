@@ -663,6 +663,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   // Their pages travel (see flock), so a bounding sphere measured once would cull them.
   splunkPages.frustumCulled = false;
   scene.add(splunkPages);
+  /** How far the grid has folded down into one page (0 open, 1 one page), leaving for the essay. */
+  let splFold = 0;
 
   // ---------- Workshop: a compass, 200+ lights in rings around it ----------
   // A talk about positioning yourself to make good decisions: a compass rose drawn in light on
@@ -1081,7 +1083,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
         return out.set(b.position.x, Math.max(0.3, b.scale.y) * ((((i >> 2) % 8) + 1) / 8), b.position.z + 0.47);
       }
       case 'splunk':
-        return out.copy(ordered[i % PAGES_Q]);
+        return out.copy(ordered[i % PAGES_Q]).lerp(Q, splFold);
       case 'essay': {
         const f = frags.length ? frags[i % frags.length] : null;
         return f ? out.set(E.x + f.cx, E.y, E.z) : out.copy(E);
@@ -1939,6 +1941,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     const splP = stageProgress('splunk', y);
     const [splAway, splGrow] = flockAt('splunk', y);
     const nearSplunk = camera.position.distanceTo(Q) < Math.max(70, fogFar) || ov > 0;
+    // It starts as the act's last words go by, in view, and finishes on the way out.
+    splFold = Math.max(clamp((splP - 0.93) / 0.07) * 0.4, clamp(approachOf('essay', y) / 0.45)) * (1 - clamp(ov));
     splunkPages.visible = nearSplunk;
     if (nearSplunk) {
       for (let i = 0; i < PAGES_Q; i++) {
@@ -1949,7 +1953,23 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
         v.y += Math.sin(time * 0.7 + i) * wob;
         // On the way in, the scatter is pulled into the camera's path and drawn closer together.
         if (splAway > 0) v.lerp(Q, splAway * 0.55).addScaledVector(flock.splunk!, splAway).addScaledVector(jit[i], splAway * 0.6);
-        q.setFromEuler(eu.set(s.r.x * (1 - t) + time * 0.1 * (1 - t), s.r.y * (1 - t), s.r.z * (1 - t)));
+        // Leaving for the essay, the ordered grid folds down like a big sheet: the columns
+        // concertina into the middle one, then the rows, each panel flipping over as it
+        // folds, until it is one page (Andrew: paper folding, as in the video).
+        const col = i % 8;
+        const row = Math.floor(i / 8);
+        const fx = easeInOut(clamp(splFold * 1.6));
+        const fy = easeInOut(clamp(splFold * 1.6 - 0.6));
+        v.x = lerp(v.x, Q.x, fx);
+        v.y = lerp(v.y, Q.y, fy);
+        v.z += splFold * (i - PAGES_Q / 2) * 0.006;
+        q.setFromEuler(
+          eu.set(
+            s.r.x * (1 - t) + time * 0.1 * (1 - t) + fy * Math.PI * (row % 2 ? 1 : -1),
+            s.r.y * (1 - t) + fx * Math.PI * (col % 2 ? 1 : -1),
+            s.r.z * (1 - t),
+          ),
+        );
         m4.compose(v, q, sc.setScalar(Math.max(0.001, splGrow)));
         splunkPages.setMatrixAt(i, m4);
       }
