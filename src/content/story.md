@@ -101,13 +101,15 @@ Numbers: 60+ writers taught · 25% faster to ship · 0 legal or compliance probl
 Eyebrow: Writing
 Title: LeCun, C.S. Lewis, and the limits of language.
 
-This one goes back to 2022, when I gave a lightning talk at Splunk called "The Limitations of Language." I found out later that Yann LeCun and Jacob Browning had published nearly the same argument about AI a few months before.
+In 2022 I gave a lightning talk at Splunk called "The Limitations of Language." I found out later that Yann LeCun and Jacob Browning had published nearly the same argument about AI a few months before.
 
 They argued that words are a compressed copy of the world and a lot gets lost along the way. C.S. Lewis made a similar point decades earlier in an essay called "Transposition."
 
-My piece asks why language models make things up. When your words don't fit what you mean, you notice, and you stop and try again. A model doesn't notice. I think that missing check is a big part of why it invents answers.
+The idea started earlier, in 2012, when I was studying English at Berkeley and got into a heated argument over chat. In a moment of frustration, I typed a sentence that became the core of my research: "The limitations of language force people to say things they don't mean and mean things they don't say."
 
-I wrote the talk up as an essay. Years later the Pinecone test felt like the other side of the same idea. Give a model well-written words and it does much better.
+I didn't realize it at the time, but I was defining the exact mechanism of AI hallucination. An AI operates entirely on the surface layer of language. When it hallucinates, it is quite literally saying things it doesn't mean.
+
+AI optimizes for the probable. Humans optimize for the true.
 
 I still write, mostly on my Substack, making sense of modern mess. These days that means AI and what it's doing to our jobs and our attention.
 
