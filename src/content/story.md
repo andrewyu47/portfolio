@@ -16,32 +16,34 @@ Andrew Yu
 
 ## Opening (calm, a normal portfolio)
 
-Hi, I'm Andrew.
+Hi! I'm Andrew.
 
-I teach people how to build with AI, and I write the guides they learn from.
+I teach humans how to build with AI, and I write the docs they learn from.
 
-Right now I'm a Lead Technical Writer at Salesforce. On the side, I'm Director of AI Enablement at Claude Dojo, a nonprofit that teaches people to use Claude Code.
+Currently I'm a Lead Technical Writer at Salesforce, in AI Developer Experience. I'm also Director of AI Enablement at Claude Dojo, a nonprofit that teaches people how to use Claude Code.
 
-What follows is my work, more or less in the order I'd tell it if we were talking. The page moves as you scroll.
+Here are some highlights of my work and interests.
 
 ---
 
 ## 1. Claude Dojo
 
 Eyebrow: Claude Dojo
-Title: I've helped teach 100+ people to build with Claude Code.
+Title: I've taught 100+ people to build with Claude Code.
 
-Claude Dojo is a small nonprofit. We teach Claude Code to people who, a lot of the time, have never opened a terminal.
+Along with my fellow instructors, I teach Claude Code to people who might never have opened a terminal. Our community lives on Skool.
 
-I co-wrote the course. It's 49 lessons and 46 short videos, ordered like belts in a martial art so you know what comes next.
+I co-wrote the course. It's 49 lessons and 46 short videos, ordered like belts in a martial art so you can see your progress.
 
-In July 2026 we ran a two-day intensive in person. About 70 people came and kept their laptops open the whole time. Some were developers, and some worked in finance or outside tech entirely.
+In July 2026 we ran a two-day, in-person intensive for 70+ people who had just come back into the job market after a year of foreign missions. They came to get set up and start building with Claude.
 
-I led two sessions. The first was on Claude Skills, which are small packets of instructions Claude follows. I showed the one I use to tailor my resume, and the people who were job hunting built their own. The second kicked off the final project, where everyone builds a small tool that shows they can do the job they want.
+Many were developers, and some worked in finance or outside tech entirely. We showed them what's changed and what's possible now with AI.
 
-I also wrote a rap with Claude about the 15 Claude Code terms you hit on day one. It worked better than any slide I've made.
+I led two sessions. The first was on Claude Skills, which are small packets of instructions Claude follows. I showed the one I use to tailor my resume, and the people who were job hunting built their own. The second kicked off the final project, where everyone builds a small tool that shows they can do the job, even before they get the job they want.
 
-Media: the 55-second clip of me opening the final project · the rap itself · the full 2:54 walkthrough of how I made the rap
+I also wrote a rap with Claude about the 15 Claude Code terms worth remembering. It got the right reactions from the crowd.
+
+Media: the 55-second clip of me opening the final project · Rap of 15 Claude Terms · The full 2:54 walkthrough of how I made the rap
 
 ---
 
@@ -50,11 +52,9 @@ Media: the 55-second clip of me opening the final project · the rap itself · t
 Eyebrow: Salesforce
 Title: Helping AI agents give developers the right answer.
 
-I'm on a three-person team at Salesforce that makes the starter code, examples, agent skills and demos developers use to get going.
+I'm on a Tiger Team at Salesforce that's reshaping what our work looks like in the age of AI. We write starter code and examples, build evals of agent skills, and produce demos that show developers real use cases.
 
-A lot of my work is about skills. When an AI agent helps a developer, it often reads one, and somebody has to keep it correct after it ships.
-
-My view is that the docs come first and the skill gets built from them. Then you test it. Give an agent a real task with the docs and again without them. If the result doesn't change, the docs aren't doing anything.
+I work on the Salesforce Development Plugin for Claude Code, which calls skills and recommends other plugins that help a Salesforce developer. I also build evals that give an agent different conditions, like a real task with the docs and again without them. If the result doesn't change, the docs aren't actually helping.
 
 I use Claude every day at work through Amazon Bedrock, and I give short talks to coworkers about what I pick up.
 
@@ -63,19 +63,17 @@ I use Claude every day at work through Amazon Bedrock, and I give short talks to
 ## 3. Pinecone
 
 Eyebrow: Pinecone
-Title: The score that lied.
+Title: Agent-readiness isn't enough.
 
-Before Salesforce I was a contract technical writer at Pinecone. They wanted to know if their docs were ready for AI agents.
+Before Salesforce I was a contract technical writer at Pinecone. There are scores out there in the industry that claim to show how readable your docs are to an agent, but that's only one part of the problem.
 
-My first answer was a score I made up that rated how "agent-ready" a page looked. My manager asked why I trusted it, and I couldn't say.
+The real question is whether the docs actually help an agent once it can see them. So I ran a test.
 
-So I dropped it and ran a test instead. Coding agents got 15 real developer tasks, and the only thing I changed between runs was how they got to the docs.
+Coding agents got 15 real developer tasks, and the only thing I changed between runs was how they got to the docs.
 
-With no docs, the small model finished 11% of the tasks. With one carefully written docs file, it finished 89%. Browsing the live docs got it to 18%. Going through MCP, a plug-in that lets an agent ask a service for things directly, got 4%, worse than no docs at all.
+With no docs, the small model finished just 11% of the tasks. With one carefully written docs file, it finished 89%. Browsing the live docs got it to 18%. Going through MCP, it got 4%, worse than no docs at all, because it kept hallucinating and timed out.
 
-How the docs were written mattered far more than how the agent reached them.
-
-The test itself belongs to Pinecone. I rebuilt the idea from scratch as agent-docs-eval, which is public, so anyone can run it on their own docs.
+I rebuilt the idea as agent-docs-eval, which is public, so anyone can run it on their own docs.
 
 Chart data (share of tasks finished):
 - Small model: no docs 11% · one carefully written file 89% · browsing the live docs 18% · through MCP 4%
@@ -124,7 +122,7 @@ Title: A workshop for 200+ people.
 
 In July 2024 I gave a workshop called Positioning Yourself to Optimize Decision-Making to more than 200 people at an All-Team Training Retreat.
 
-It's about setting yourself up ahead of time so a hard choice doesn't freeze you. I try to do the same thing when I teach AI. Take something big and confusing, and hand people a couple of simple ways in.
+It's about positioning yourself strategically so you're set up for success. I try to do the same thing when I teach AI, showing people how to use it as a positioning tool so they're prepared and well positioned to succeed as job applicants.
 
 ---
 
@@ -154,6 +152,7 @@ Short cards, one or two sentences each:
 - QuickRamp. With a physician assistant, I started a tool that writes a day-by-day onboarding plan for new hires at small medical clinics.
 - Fold. Student group leaders paste in a messy list of names, and Fold turns it into a clean roster they can ask questions in plain English.
 - A YouTube pipeline that turns one long video into captioned shorts, for about 8 cents a run.
+- making sense of modern mess. My Substack, mostly about AI and what it's doing to our jobs and our attention.
 - This site. You can connect your own Claude to it at andrewyu.app/mcp and ask it about my work.
 
 ---
@@ -178,9 +177,11 @@ Stops (newest first, each one links back to its part of the page; the words afte
 
 ## 7. Where I come from
 
-One short paragraph, no timeline grid:
+Two short paragraphs, no timeline grid:
 
-I studied English at UC Berkeley. I started writing docs at Workday in 2015, moved to Splunk in 2020, spent the first half of 2026 at Pinecone, and joined Salesforce in July 2026. I've come to think writing a good guide and teaching a good class are mostly the same job.
+It all started in 2014, when I graduated in English from UC Berkeley. From there I was a technical writer at Workday in 2015 and Splunk in 2020, spent the first half of 2026 at Pinecone, and joined Salesforce in July 2026.
+
+I've come to learn that people in the humanities who are willing to build with agents are best positioned to thrive in the age of AI.
 
 ---
 

@@ -28,7 +28,6 @@ import { section, linkify } from '../lib/story';
 import { railStops, wholeTimeline } from '../lib/stops';
 import profile from '../data/profile.json';
 import portrait from '../assets/portrait-source.jpg';
-import roomSkill from '../assets/room-skill-demo-source.jpg';
 import dojoGroup from '../assets/dojo-group-source.jpg';
 import workshopSpeaking from '../assets/workshop-speaking-source.jpg';
 import livestreamFrame from '../assets/livestream-source.jpg';
@@ -37,6 +36,9 @@ import '../styles/home.css';
 const loader = section('Loading screen');
 const opening = section('Opening');
 const dojo = section('1. Claude Dojo');
+// The Dojo's community, linked from the words that name it.
+const SKOOL = 'https://www.skool.com/claude-dojo-9550';
+const SKOOL_PHRASE = 'on Skool';
 const sales = section('2. Salesforce');
 const pine = section('3. Pinecone');
 const essay = section('4b.');
@@ -118,23 +120,23 @@ const jsonLd = {
 
   <Act id="dojo" eyebrow={dojo.eyebrow!} title={dojo.title!} scene="dojo">
     <div class="prose reveal">
-      {dojo.paragraphs.slice(0, 3).map((p) => <p>{p}</p>)}
+      {dojo.paragraphs.slice(0, 4).map((p) => <p>{p.includes(SKOOL_PHRASE) ? <Fragment>{p.split(SKOOL_PHRASE)[0]}<a href={SKOOL} target="_blank" rel="noopener">{SKOOL_PHRASE}</a>{p.split(SKOOL_PHRASE)[1]}</Fragment> : p}</p>)}
     </div>
     <figure class="photo reveal">
       <Image src={dojoGroup} alt="A group photo of Claude Dojo, about 70 people in front of a Claude Dojo screen" widths={[600, 1000, 1440]} sizes="(max-width: 760px) 92vw, 52vw" />
     </figure>
     <div class="prose reveal">
-      {dojo.paragraphs.slice(3, 4).map((p) => <p>{p}</p>)}
+      {dojo.paragraphs.slice(4, 5).map((p) => <p>{p}</p>)}
     </div>
-    <figure class="photo reveal">
-      <Image src={roomSkill} alt="Andrew leading a session at the July 2026 intensive" widths={[600, 1000, 1420]} sizes="(max-width: 760px) 92vw, 52vw" />
-    </figure>
+    <!-- The clip of the final project's kickoff stands where his sessions are told (Andrew). -->
+    <div class="media">
+      <Player size="wide" src="/media/dojo-capstone-kickoff.mp4" poster="/media/dojo-capstone-kickoff-poster.jpg" captions="/media/dojo-capstone-kickoff.vtt" caption={dojo.media[0]} />
+    </div>
     <div class="prose reveal">
-      {dojo.paragraphs.slice(4).map((p) => <p>{p}</p>)}
+      {dojo.paragraphs.slice(5).map((p) => <p>{p}</p>)}
     </div>
     {dojo.numbers.length > 0 && <Figures items={dojo.numbers} />}
     <div class="media">
-      <Player size="wide" src="/media/dojo-capstone-kickoff.mp4" poster="/media/dojo-capstone-kickoff-poster.jpg" captions="/media/dojo-capstone-kickoff.vtt" caption={dojo.media[0]} />
       <Player src="/media/claude-terms-rap.mp4" poster="/media/claude-terms-rap-poster.jpg" captions="/media/claude-terms-rap.vtt" caption={dojo.media[1]} />
       <Player src="/media/rap-prompt-walkthrough.mp4" poster="/media/rap-prompt-walkthrough-poster.jpg" captions="/media/rap-prompt-walkthrough.vtt" caption={dojo.media[2]} />
     </div>
@@ -257,7 +259,7 @@ const jsonLd = {
 
   <section class="roots ground-paper" id="roots" data-ground="paper" aria-label="Where I come from">
     <div class="shell">
-      <p class="roots__text reveal">{roots.paragraphs[0]}</p>
+      {roots.paragraphs.map((p) => <p class="roots__text reveal">{p}</p>)}
     </div>
   </section>
 

@@ -16,6 +16,7 @@ const RULES: { starts: string; href: string }[] = [
   { starts: 'QuickRamp.', href: 'https://quickramp.vercel.app' },
   { starts: 'Fold.', href: 'https://fold-public.vercel.app' },
   { starts: 'Six hands-on labs', href: 'https://github.com/andrewyu47/launch-day-labs' },
+  { starts: 'making sense of modern mess.', href: 'https://andrewyu3.substack.com/' },
 ];
 
 /** Each card's line with its link, or no link. */

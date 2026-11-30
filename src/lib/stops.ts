@@ -60,7 +60,8 @@ const nameOf = (s: Section) => s.eyebrow ?? s.heading.replace(/^\d+b?\.\s*/, '')
 /** The rail: every part of the page in scroll order, with the year of its earliest stop. */
 export function railStops(): RailStop[] {
   const stops = wholeTimeline();
-  return Object.entries(PARTS).map(([id, start]) => ({
+  // The whole timeline is not on the rail: it is the list itself (Andrew).
+  return Object.entries(PARTS).filter(([id]) => id !== 'timeline').map(([id, start]) => ({
     id,
     label: nameOf(section(start)),
     // The year a part began: its oldest stop, which comes last in a newest-first list.

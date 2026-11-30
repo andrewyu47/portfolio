@@ -141,7 +141,7 @@ test.describe('home page story', () => {
     await page.goto('/');
     const text = (await page.locator('main').innerText()).replace(/\s+/g, ' ');
     let at = 0;
-    for (const t of ['Hi, I\'m Andrew.', ...titles, 'Thanks for scrolling this far.']) {
+    for (const t of ['Hi! I\'m Andrew.', ...titles, 'Thanks for scrolling this far.']) {
       const i = text.indexOf(t, at);
       expect(i, `"${t}" appears after the previous section`).toBeGreaterThan(-1);
       at = i;

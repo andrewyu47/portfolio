@@ -22,7 +22,6 @@ const RAIL = [
   ['workshop', 'Workshop', 'July 2024'],
   ['livestream', 'Livestream', 'June 2023'],
   ['more', 'Side projects', ''],
-  ['timeline', 'The whole timeline', ''],
   ['roots', 'Where I come from', '2014'],
 ];
 const WHOLE = [
@@ -179,7 +178,7 @@ test.describe('the rail', () => {
   });
 
   test('a URL with a part\'s hash lands there after the loader and keeps the hash', async ({ page }) => {
-    for (const id of ['pinecone', 'workshop', 'roots', 'timeline']) {
+    for (const id of ['pinecone', 'workshop', 'roots']) {
       await page.goto('about:blank');
       await page.goto(`/#${id}`);
       await ready(page);
@@ -266,6 +265,7 @@ test.describe('project cards', () => {
     'Fold.': 'https://fold-public.vercel.app',
   };
   LINKED['Six hands-on labs'] = 'https://github.com/andrewyu47/launch-day-labs';
+  LINKED['making sense of modern mess.'] = 'https://andrewyu3.substack.com/';
   const PLAIN = ['SAGE.', 'A YouTube pipeline'];
   const prefix = 'card';
 
@@ -274,7 +274,7 @@ test.describe('project cards', () => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.goto('/');
       const cards = page.locator('[data-card]');
-      await expect(cards).toHaveCount(9);
+      await expect(cards).toHaveCount(10);
       for (const [lead, href] of Object.entries(LINKED)) {
         const card = cards.filter({ hasText: lead });
         const a = card.locator('a');
