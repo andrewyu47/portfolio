@@ -22,7 +22,7 @@ I teach humans how to build with AI, and I write the docs they learn from.
 
 Currently I'm a Lead Technical Writer at Salesforce, in AI Developer Experience. I'm also Director of AI Enablement at Claude Dojo, a nonprofit that teaches people how to use Claude Code.
 
-Here are some highlights of my work and interests.
+Here are some highlights of my work and interests. You can switch to day mode or turn on sound with the buttons at the top right.
 
 ---
 
@@ -54,9 +54,7 @@ Title: Helping AI agents give developers the right answer.
 
 I'm on a Tiger Team at Salesforce that's reshaping what our work looks like in the age of AI. We write starter code and examples, build evals of agent skills, and produce demos that show developers real use cases.
 
-I work on the Salesforce Development Plugin for Claude Code, which calls skills and recommends other plugins that help a Salesforce developer. I also build evals that give an agent different conditions, like a real task with the docs and again without them. If the result doesn't change, the docs aren't actually helping.
-
-I use Claude every day at work through Amazon Bedrock, and I give short talks to coworkers about what I pick up.
+I work on the Salesforce Development Plugin for Claude Code, which calls skills and relevant MCP servers, and recommends other plugins that help a Salesforce developer. I also build evals that give an agent different conditions, like a real task with the docs and again without them. If the result doesn't change, the docs aren't actually helping.
 
 ---
 
@@ -65,13 +63,11 @@ I use Claude every day at work through Amazon Bedrock, and I give short talks to
 Eyebrow: Pinecone
 Title: Agent-readiness isn't enough.
 
-Before Salesforce I was a contract technical writer at Pinecone. There are scores out there in the industry that claim to show how readable your docs are to an agent, but that's only one part of the problem.
+Before Salesforce I was a contract technical writer at Pinecone. Some industry scores claim to show how readable your docs are to an agent, but the real question is whether the docs help an agent at all.
 
-The real question is whether the docs actually help an agent once it can see them. So I ran a test.
+So I ran a test. Coding agents got 15 real developer tasks under four conditions: no docs, one carefully written docs file, browsing the live docs, and the docs through MCP.
 
-Coding agents got 15 real developer tasks, and the only thing I changed between runs was how they got to the docs.
-
-With no docs, the small model finished just 11% of the tasks. With one carefully written docs file, it finished 89%. Browsing the live docs got it to 18%. Going through MCP, it got 4%, worse than no docs at all, because it kept hallucinating and timed out.
+With no docs, the small model finished 11% of the tasks. With the docs file, 89%. Browsing the live docs, 18%. Through MCP, 4%, worse than no docs at all, because it kept hallucinating and timed out.
 
 I rebuilt the idea as agent-docs-eval, which is public, so anyone can run it on their own docs.
 

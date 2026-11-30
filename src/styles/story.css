@@ -622,3 +622,13 @@ html.pine-hover main {
     margin-left: auto;
   }
 }
+
+/* Each condition lights in its own shade of teal, so moving between rows reads as a change
+   (Andrew). The 3D bars use the same four shades (world.ts colorBars). */
+.play__row[data-cond='0'] { --shade: color-mix(in srgb, var(--amber) 40%, #ffffff); }
+.play__row[data-cond='1'] { --shade: var(--amber); }
+.play__row[data-cond='2'] { --shade: color-mix(in srgb, var(--amber) 30%, #12868c); }
+.play__row[data-cond='3'] { --shade: color-mix(in srgb, var(--amber) 45%, #4a86c2); }
+.play .chart__row--key .play__bar {
+  background: var(--shade, var(--amber));
+}

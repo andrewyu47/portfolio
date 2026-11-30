@@ -543,7 +543,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   const ghostNow = Float32Array.from(large);
   let lastTime = -1;
   let pineRisen = 0;
-  const pickables: THREE.Object3D[] = [...smallBars, ...largeBars.map((g) => g.children[0])];
+  // Only the solid bars: the see-through bars of the other model are gone (Andrew: clearer
+  // without them); the chart's model switch changes model.
+  const pickables: THREE.Object3D[] = [...smallBars];
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   const hits: THREE.Intersection[] = [];
@@ -2125,8 +2127,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       pineHi[i] += ((i === pineCond ? 1 : 0) - pineHi[i]) * Math.min(1, dt * 9);
       if (Math.abs(pineHi[i] - (i === pineCond ? 1 : 0)) > 0.002) dirty = true;
       const bm = smallBars[i].material as THREE.MeshLambertMaterial;
-      bm.color.copy(barDim).lerp(barLit, pineHi[i]);
-      bm.emissive.copy(litGlowC).multiplyScalar(pineHi[i] * (1 + 0.6 * Math.max(0, 1 - (time - pinePulse) * 2.5)));
+      bm.color.copy(barDim).lerp(barLitK[i], pineHi[i]);
+      bm.emissive.copy(glowK[i]).multiplyScalar(pineHi[i] * (1 + 0.6 * Math.max(0, 1 - (time - pinePulse) * 2.5)));
       smallBars[i].scale.x = smallBars[i].scale.z = 1 + 0.12 * pineHi[i];
       const tg = easeOut(clamp((pineP - 0.4 - i * 0.06) / 0.4));
       largeBars[i].scale.set(1, Math.max(0.001, ghostNow[i] * BAR_H * tg), 1);
@@ -2148,7 +2150,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       barPeel = clamp(barMove / 0.9);
       cueAt('peel', barPeel, 0.1, 'whoosh');
       for (let i = 0; i < 4; i++) {
-        smallBars[i].visible = largeBars[i].visible = barPeel < 0.999;
+        smallBars[i].visible = barPeel < 0.999;
+        largeBars[i].visible = false;
         smallBars[i].scale.y = Math.max(0.001, smallBars[i].scale.y * (1 - barPeel));
         largeBars[i].scale.y = Math.max(0.001, largeBars[i].scale.y * (1 - smooth(clamp(barPeel * 1.5))));
       }
@@ -2542,6 +2545,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
    */
   const litGlowC = new THREE.Color();
   const barLit = new THREE.Color();
+  /** One shade of teal for each condition, as the chart's rows have them (story.css). */
+  const barLitK = [0, 1, 2, 3].map(() => new THREE.Color());
+  const glowK = [0, 1, 2, 3].map(() => new THREE.Color());
   const barDim = new THREE.Color();
   /** How lit each solid bar is (eased in the frame), and when the choice last changed. */
   const pineHi = new Float32Array([0, 1, 0, 0]);
@@ -2550,6 +2556,11 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     litGlowC.set(pal.css.amber).multiplyScalar(0.45);
     barLit.set(pal.css.amber);
     barDim.set(pal.world.bar).multiplyScalar(0.55);
+    const mixes: [string, number][] = [['#ffffff', 0.6], ['#ffffff', 0], ['#12868c', 0.7], ['#4a86c2', 0.55]];
+    mixes.forEach(([c, k], i) => {
+      barLitK[i].set(pal.css.amber).lerp(new THREE.Color(c), k);
+      glowK[i].copy(barLitK[i]).multiplyScalar(0.45);
+    });
     pinePulse = lastTime;
   }
 

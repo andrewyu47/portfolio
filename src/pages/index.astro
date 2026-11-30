@@ -150,12 +150,12 @@ const jsonLd = {
 
   <Act id="pinecone" eyebrow={pine.eyebrow!} title={pine.title!} scene="pine">
     <div class="prose reveal">
-      {pine.paragraphs.slice(0, 4).map((p) => <p>{p}</p>)}
+      {pine.paragraphs.slice(0, 3).map((p) => <p>{p}</p>)}
     </div>
     {/* The chart comes right after the numbers, while the bars still stand, so a hover lights them. */}
     {pine.chart && <Chart chart={pine.chart} />}
     <div class="prose reveal">
-      {pine.paragraphs.slice(4).map((p) => <p>{p}</p>)}
+      {pine.paragraphs.slice(3).map((p) => <p>{p}</p>)}
     </div>
   </Act>
 

@@ -25,7 +25,7 @@ export type Section = {
   links: string[];
 };
 
-const DIRECTIONS = [/^\(.*\)$/, /^Short cards, /, /^One short paragraph, /, /^Stops \(/];
+const DIRECTIONS = [/^\(.*\)$/, /^Short cards, /, /^One short paragraph, /, /^Two short paragraphs, /, /^Stops \(/];
 
 function parse(md: string): Section[] {
   const chunks = md.split(/^## /m).slice(1);
