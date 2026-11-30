@@ -769,36 +769,101 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   const fork = new THREE.Vector3(W.x, 0.06, W.z - 1);
   const ROSE = 4.2;
   const CROWD_RINGS = [1.5, 1.85, 2.2, 2.55, 2.9].map((k) => k * ROSE);
+  // A traditional compass rose (Andrew: less like a pentagram): four long cardinal points
+  // and four short ones between them, each split down its middle into a lighter and a darker
+  // half, north in the teal; a double outer ring with tick marks round it, and N, E, S and W
+  // lettered just outside. A needle on the pivot points at the pen as it comes, then settles
+  // down the last branch, where the pen goes next.
   const roseMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false });
-  const roseMesh = (() => {
+  const fillMat = (c = '#ffffff') => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
+  const roseLight = fillMat();
+  const roseDark = fillMat();
+  const roseNorth = fillMat();
+  const roseNorthDark = fillMat();
+  const letterMat: THREE.SpriteMaterial[] = [];
+  const tri = (pts: number[]) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts), 3));
+    return g;
+  };
+  const roseMesh = new THREE.Group();
+  {
     const pieces: THREE.BufferGeometry[] = [];
-    const line = (a: THREE.Vector3, b: THREE.Vector3) => pieces.push(new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 4, 0.035, 5, false));
-    const ring = (r: number) => {
-      const pts = Array.from({ length: 72 }, (_, i) => new THREE.Vector3(Math.cos((i / 72) * Math.PI * 2) * r, 0, Math.sin((i / 72) * Math.PI * 2) * r));
-      pieces.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 120, 0.035, 5, true));
+    const line = (a: THREE.Vector3, b: THREE.Vector3, w = 0.035) => pieces.push(new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 2, w, 4, false));
+    const ring = (r: number, w = 0.035) => {
+      const pts = Array.from({ length: 96 }, (_, i) => new THREE.Vector3(Math.cos((i / 96) * Math.PI * 2) * r, 0, Math.sin((i / 96) * Math.PI * 2) * r));
+      pieces.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 160, w, 4, true));
     };
-    ring(ROSE * 1.08);
-    ring(ROSE * 0.32);
-    // Eight points, the four quarters long and the four between short, each a kite outline.
-    for (let k = 0; k < 8; k++) {
-      const a = (k * Math.PI) / 4;
-      const len = k % 2 ? ROSE * 0.58 : ROSE;
-      const dir = new THREE.Vector3(Math.sin(a), 0, -Math.cos(a));
-      const perp = new THREE.Vector3(dir.z, 0, -dir.x);
-      const o = new THREE.Vector3();
-      const tip = o.clone().addScaledVector(dir, len);
-      const l = o.clone().addScaledVector(dir, len * 0.2).addScaledVector(perp, len * 0.13);
-      const r = o.clone().addScaledVector(dir, len * 0.2).addScaledVector(perp, -len * 0.13);
-      line(o, l);
-      line(l, tip);
-      line(tip, r);
-      line(r, o);
+    ring(ROSE * 1.12, 0.04);
+    ring(ROSE * 1.0, 0.025);
+    ring(ROSE * 0.22, 0.025);
+    // Ticks between the two outer rings: every 5 degrees, longer every 45.
+    for (let t = 0; t < 72; t++) {
+      const a = (t / 72) * Math.PI * 2;
+      const d = new THREE.Vector3(Math.sin(a), 0, -Math.cos(a));
+      const inner = t % 9 === 0 ? 0.93 : 1.0;
+      line(d.clone().multiplyScalar(ROSE * inner), d.clone().multiplyScalar(ROSE * 1.12), t % 9 === 0 ? 0.03 : 0.018);
     }
+    const lines = new THREE.Mesh(mergeGeometries(pieces)!, roseMat);
+    roseMesh.add(lines);
+    // The points: the four between first and lower, then the four quarters over them.
+    const halves = (k: number, y: number) => {
+      const a = (k * Math.PI) / 4;
+      const len = k % 2 ? ROSE * 0.6 : ROSE * 0.96;
+      const w = len * (k % 2 ? 0.17 : 0.15);
+      const dx = Math.sin(a);
+      const dz = -Math.cos(a);
+      const px = -dz;
+      const pz = dx;
+      const tip = [dx * len, y, dz * len];
+      const left = [px * w, y, pz * w];
+      const right = [-px * w, y, -pz * w];
+      const o = [0, y, 0];
+      const north = k === 0;
+      roseMesh.add(new THREE.Mesh(tri([...o, ...left, ...tip]), north ? roseNorth : roseLight));
+      roseMesh.add(new THREE.Mesh(tri([...o, ...tip, ...right]), north ? roseNorthDark : roseDark));
+    };
+    for (const k of [1, 3, 5, 7]) halves(k, 0.005);
+    for (const k of [0, 2, 4, 6]) halves(k, 0.012);
+    // N, E, S and W just outside the ring. The rose turns with the scroll, so they are
+    // labels that always face the camera: each rides round with its point but stays upright.
+    ['N', 'E', 'S', 'W'].forEach((ch, k) => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 128;
+      const g = c.getContext('2d')!;
+      g.fillStyle = '#ffffff';
+      g.font = '600 92px "Literata Story", Georgia, serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(ch, 64, 70);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const m = new THREE.SpriteMaterial({ map: tex, color: '#ffffff', transparent: true, opacity: 0, depthWrite: false });
+      letterMat.push(m);
+      const label = new THREE.Sprite(m);
+      label.scale.setScalar(ROSE * 0.26);
+      const a = (k * Math.PI) / 2;
+      label.position.set(Math.sin(a) * ROSE * 1.32, ROSE * 0.1, -Math.cos(a) * ROSE * 1.32);
+      roseMesh.add(label);
+    });
+    roseMesh.traverse((o) => (o.renderOrder = 1));
     // Built round its own middle and set down on the pivot, so it can turn with the scroll.
-    const m = new THREE.Mesh(mergeGeometries(pieces)!, roseMat);
-    m.position.set(fork.x, 0.06, fork.z);
-    return m;
-  })();
+    roseMesh.position.set(fork.x, 0.06, fork.z);
+  }
+  const needleN = fillMat();
+  const needleS = fillMat();
+  const NDL = ROSE * 0.8;
+  const NDW = ROSE * 0.075;
+  const needle = new THREE.Group();
+  needle.add(
+    new THREE.Mesh(tri([0, 0, -NDL, NDW, 0, 0, -NDW, 0, 0]), needleN),
+    new THREE.Mesh(tri([0, 0, NDL, -NDW, 0, 0, NDW, 0, 0]), needleS),
+    new THREE.Mesh(new THREE.CircleGeometry(NDW * 1.2, 24).rotateX(-Math.PI / 2).translate(0, 0.01, 0), needleS),
+  );
+  needle.traverse((o) => (o.renderOrder = 2));
+  needle.position.set(fork.x, 0.2, fork.z);
+  let needleAngle = 0;
+  const needleTo = new THREE.Vector3();
   {
     const pos = crowd.geometry.getAttribute('position') as THREE.BufferAttribute;
     const size = crowd.geometry.getAttribute('aSize') as THREE.BufferAttribute;
@@ -845,9 +910,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   // distance sort the floor could paint over them: it goes down first, then the rose and the
   // lights.
   floor.renderOrder = -1;
-  roseMesh.renderOrder = 1;
   crowd.renderOrder = 3;
-  scene.add(floor, roseMesh, crowd, lamp);
+  scene.add(floor, roseMesh, needle, crowd, lamp);
   // Water: the essay's words come down as drops on the pivot, and each drop sends a ripple
   // across the floor that stops where a ring of the crowd stands and lights it (Andrew:
   // transitions like the video's paper boat on water). One drop and one ripple per ring.
@@ -2127,7 +2191,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     const [wsAway, wsGrow] = flockAt('workshop', y);
     const dWs = camera.position.distanceTo(W);
     const nearWs = dWs < Math.max(80, fogFar) || ov > 0;
-    crowd.visible = roseMesh.visible = drops.visible = nearWs;
+    crowd.visible = roseMesh.visible = needle.visible = drops.visible = nearWs;
     if (!nearWs) for (const r of ripples) r.visible = false;
     // No light at the fork: the cursor arriving there is enough.
     lamp.visible = false;
@@ -2139,6 +2203,12 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     floor.visible = nearWs && floorMat.opacity > 0.001;
     const wsLight = Math.max(Math.min(nearFade(dWs, 80), wsIn), ov);
     roseMat.opacity = 0.5 * wsLight;
+    roseLight.opacity = 0.42 * wsLight;
+    roseDark.opacity = 0.2 * wsLight;
+    roseNorth.opacity = 0.85 * wsLight;
+    roseNorthDark.opacity = 0.55 * wsLight;
+    for (const m of letterMat) m.opacity = 0.8 * wsLight;
+    needleN.opacity = needleS.opacity = 0.95 * wsLight;
     // The rose turns slowly with the scroll; the pen is its needle (with the thread, below).
     roseMesh.rotation.y = (y / L.vh) * 0.35;
     if (nearWs) {
@@ -2275,6 +2345,18 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
         na.needsUpdate = ns.needsUpdate = true;
         threadCurve.getPointAt(Math.min(1, u), headPos);
         cursor.position.copy(headPos);
+        // The compass needle points at the pen while it is in sight, and once it has gone
+        // (it fades out near the compass) settles down the last branch, where it goes next.
+        if (needle.visible) {
+          needleTo.copy(headPos).sub(fork);
+          needleTo.y = 0;
+          const want = cursor.visible && needleTo.lengthSq() > 2 ? Math.atan2(-needleTo.x, -needleTo.z) : ROSE_TO;
+          let dn = want - needleAngle;
+          dn = Math.atan2(Math.sin(dn), Math.cos(dn));
+          needleAngle += dn * (1 - Math.exp(-dtH * 4));
+          if (Math.abs(dn) > 0.002) dirty = true;
+          needle.rotation.y = needleAngle;
+        }
         // Like a missile: the pen lies along the line it has just drawn, so the trail comes
         // straight out of its tail (Andrew). The tail is the point a pen's length back along
         // the thread, on screen; the nib is on the head. (Before, it aimed at the next set,
@@ -2517,6 +2599,13 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     gridCols.needsUpdate = true;
     floorMat.color.set(w.floor);
     roseMat.color.set(w.ghost);
+    roseLight.color.set(w.page);
+    roseDark.color.set(w.ghost);
+    roseNorth.color.set(w.lit);
+    roseNorthDark.color.set(w.litGlow);
+    for (const m of letterMat) m.color.set(next.css.onDusk);
+    needleN.color.set(w.lit);
+    needleS.color.set(w.page);
     (wordMat.uniforms.uPaper.value as THREE.Color).set(w.page);
     (wordMat.uniforms.uInk.value as THREE.Color).set(w.pageInk);
     dirty = true;
