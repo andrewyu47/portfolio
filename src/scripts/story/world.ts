@@ -752,6 +752,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   const floor = new THREE.Mesh(new THREE.CircleGeometry(18, 48), floorMat);
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(fork.x, W.y, fork.z);
+  /** The rose's turn that points its north down the last branch. */
+  const ROSE_TO = Math.atan2(-toTwig.x, -toTwig.z);
   const crowdBase = Float32Array.from((crowd.geometry.getAttribute('position') as THREE.BufferAttribute).array as Float32Array);
   let crowdMoved = false;
   // The floor is see-through, and these lights write no depth, so left to the renderer's
@@ -779,31 +781,6 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   const drops = glow(CROWD_RINGS.length);
   drops.renderOrder = 3;
   scene.add(drops);
-  // Leaving the workshop, a paper boat folds up on the pivot (two sides and a sail on hinges,
-  // flat on the floor at first) and sails the last branch on the line, just behind the pen,
-  // to the side projects (Andrew: the video's paper boat on water).
-  const boatMat = new THREE.MeshLambertMaterial({ color: '#ffffff', side: THREE.DoubleSide, transparent: true, opacity: 0, depthWrite: false });
-  const boatCrease = new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0 });
-  const boatPart = (pts: number[]) => {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts), 3));
-    g.computeVertexNormals();
-    const h = new THREE.Group();
-    h.add(new THREE.Mesh(g, boatMat), new THREE.LineSegments(new THREE.EdgesGeometry(g), boatCrease));
-    return h;
-  };
-  // Each side is a trapezoid hinged on the keel; the sail a triangle hinged on it too.
-  const side = [-0.7, 0, 0, 0.7, 0, 0, 1.25, 0.55, 0, -0.7, 0, 0, 1.25, 0.55, 0, -1.25, 0.55, 0];
-  const boatA = boatPart(side);
-  const boatB = boatPart(side);
-  const sail = boatPart([-0.62, 0, 0, 0.62, 0, 0, 0, 1.25, 0]);
-  const boat = new THREE.Group();
-  boat.add(boatA, boatB, sail);
-  boat.visible = false;
-  boat.renderOrder = 3;
-  scene.add(boat);
-  const boatAt = new THREE.Vector3();
-  const boatTan = new THREE.Vector3();
 
   // ---------- More: pages drifting past ----------
   // The side projects travel out the last branch, from the top to the right and a little
@@ -2142,37 +2119,30 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       la.needsUpdate = true;
     }
 
-    // The paper boat: folds up on the pivot as the camera leaves the workshop, sails the
-    // last branch on the line behind the pen, and is gone as the side projects arrive.
+    // Leaving the workshop, the compass becomes the direction: the rose turns to face the
+    // last branch, draws in to one long needle of light, and slides off along it behind the
+    // pen (Andrew: not literally a boat; an abstract change, like the video's).
     {
       const mA = approachOf('more', y) * (1 - clamp(ov));
-      const fold = easeInOut(clamp(mA / 0.25));
-      const sailOn = smooth(clamp((mA - 0.18) / 0.3));
-      const gone = smooth(clamp((mA - 0.82) / 0.18));
-      boat.visible = !!threadCurve && mA > 0 && gone < 1;
-      if (boat.visible && threadCurve) {
-        boatA.rotation.x = lerp(-Math.PI / 2, -0.35, fold);
-        boatB.rotation.x = lerp(Math.PI / 2, 0.35, fold);
-        sail.rotation.x = lerp(Math.PI / 2, 0, easeInOut(clamp((mA - 0.08) / 0.22)));
-        boatAt.copy(fork);
-        if (sailOn > 0) {
-          const bu = clamp(headU - 3 / threadLength, 0, 1);
-          threadCurve.getPointAt(bu, kM);
-          threadCurve.getTangentAt(bu, boatTan);
-          boatAt.lerp(kM, sailOn);
-          boat.rotation.y = Math.atan2(-boatTan.z, boatTan.x) * sailOn;
-        } else boat.rotation.y = 0;
-        // A little rise and fall, as on water.
-        boatAt.y += 0.08 + Math.sin(time * 1.4) * 0.08 * sailOn;
-        boat.rotation.z = Math.sin(time * 1.1) * 0.05 * sailOn;
-        boat.position.copy(boatAt);
-        boat.scale.setScalar(lerp(1.6, 1.2, sailOn) * (1 - gone * 0.6));
-        const a = Math.max(nearFade(camera.position.distanceTo(boatAt), 60), 0.2) * smooth(clamp(mA / 0.06)) * (1 - gone);
-        boatMat.opacity = 0.95 * a;
-        boatCrease.opacity = a;
+      const turn = easeInOut(clamp(mA / 0.3));
+      const narrow = easeInOut(clamp((mA - 0.1) / 0.3));
+      const go = smooth(clamp((mA - 0.3) / 0.5));
+      if (mA > 0) {
+        let d = ROSE_TO - roseMesh.rotation.y;
+        d = Math.atan2(Math.sin(d), Math.cos(d));
+        roseMesh.rotation.y += d * turn;
+        roseMesh.scale.set(lerp(1, 0.06, narrow), 1, lerp(1, 1.5, narrow) * (1 - 0.7 * go));
+        roseMesh.position.set(fork.x, 0.06, fork.z);
+        if (threadCurve && go > 0) {
+          threadCurve.getPointAt(clamp(headU - 4 / threadLength, 0, 1), kM);
+          roseMesh.position.lerp(kM, go);
+          roseMesh.position.y += 0.15 * go;
+        }
+        roseMat.opacity = Math.max(roseMat.opacity, 0.5 * wsLight * narrow) * (1 - smooth(clamp((mA - 0.75) / 0.25)));
+      } else {
+        roseMesh.scale.set(1, 1, 1);
+        roseMesh.position.set(fork.x, 0.06, fork.z);
       }
-      // The rose gives itself up to the boat.
-      roseMat.opacity *= 1 - 0.85 * fold;
     }
 
     // More: pages drift and turn.
@@ -2293,7 +2263,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
         // straight out of its tail (Andrew). The tail is the point a pen's length back along
         // the thread, on screen; the nib is on the head. (Before, it aimed at the next set,
         // and the line left it at an angle.)
-        const penLen = (mobile ? 0.068 : 0.05) * lerp(1, 1.2, ov) * 2.6 * camera.projectionMatrix.elements[5] * 0.965;
+        // Aimed along a longer stretch than the pen, so a kink in the line does not swing it.
+        const penLen = 2.5 * (mobile ? 0.068 : 0.05) * lerp(1, 1.2, ov) * 2.6 * camera.projectionMatrix.elements[5] * 0.965;
         tipNdc.copy(headPos).project(camera);
         let dx = 0;
         let dy = 0;
@@ -2334,12 +2305,15 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
           d = Math.atan2(Math.sin(d), Math.cos(d));
           if (onRose > 0.5) {
             // A needle finding north: a spring, so it swings past and settles.
-            penSpin += (d * 55 - penSpin * 6) * dtH;
+            penSpin += (d * 40 - penSpin * 9) * dtH;
             arrowAngle += penSpin * dtH;
             if (Math.abs(penSpin) > 0.01) dirty = true;
           } else {
             penSpin = 0;
-            arrowAngle += d * (1 - Math.exp(-dtH * 22));
+            // Eased, and never faster than a calm turn (Andrew: too much rotation).
+            const turnBy = d * (1 - Math.exp(-dtH * 7));
+            const maxTurn = 2.6 * dtH;
+            arrowAngle += clamp(turnBy, -maxTurn, maxTurn);
           }
           if (Math.abs(d) > 0.002) dirty = true;
         }
@@ -2484,8 +2458,6 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     pageMat.color.set(w.page);
     skillCore.material.color.set(w.lit);
     netMat.color.set(w.page);
-    boatMat.color.set(w.page);
-    boatCrease.color.set(w.lit);
     creaseMat.color.set(w.lit);
     skillEdges.material.color.set(w.page);
     colorBars();
