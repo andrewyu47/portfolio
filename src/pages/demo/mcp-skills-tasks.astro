@@ -1,0 +1,552 @@
+---
+/**
+ * /demo/mcp-skills-tasks: a launch-day demo of the MCP updates Anthropic announced on
+ * 2026-11-30 ("MCP servers can now ship skills, run tasks, and more with Claude",
+ * claude.com/resources/articles/skills-over-mcp-tasks-and-more). Written the same day.
+ *
+ * Every platform statement on this page (what each feature does, its status and plans, the
+ * partner examples, the docs links) comes from that article and nothing else. The scenarios
+ * are invented (Little Pika Gear Co. is the made-up shop from launch-day-labs; the clinic
+ * and the developer's app are made up too) and show no API code, on purpose: the page
+ * explains the ideas, and the docs links say how to build them.
+ *
+ * The stepper is plain script: three people, five steps each, one at a time.
+ */
+import Page from '../../layouts/Page.astro';
+import '../../styles/lesson.css';
+
+const ARTICLE = 'https://claude.com/resources/articles/skills-over-mcp-tasks-and-more';
+
+type Step = { who: 'you' | 'claude' | 'server'; feature: string; said: string; plain: string };
+type Persona = { id: string; name: string; who: string; steps: Step[] };
+
+const personas: Persona[] = [
+  {
+    id: 'shop',
+    name: 'A shop owner',
+    who: 'Mara runs Little Pika Gear Co., a small outdoor-gear shop. Her shop\'s MCP server handles orders, stock and returns.',
+    steps: [
+      {
+        who: 'you',
+        feature: 'The ask',
+        said: '"A customer says the soles came off his boots after two hikes. Can you sort out a return, and find out when we\'ll have that boot back in stock?"',
+        plain: 'Two jobs in one message: a return with a judgment call, and some digging that will take a while.',
+      },
+      {
+        who: 'server',
+        feature: 'Skills over MCP',
+        said: 'The server has a "returns" skill: the shop\'s own rules for damaged gear. Claude loads it now, because now is when it\'s needed.',
+        plain: 'Before, Claude only knew the server had a "create_refund" tool. Now it also knows how this shop wants returns handled. Nothing extra to install, and when Mara changes her rules on the server, the skill changes with them.',
+      },
+      {
+        who: 'claude',
+        feature: 'Tasks',
+        said: 'Claude hands "check every supplier for a restock date" to the server as a task, and keeps working on the return.',
+        plain: 'That kind of call used to hold everything up until it finished. Now the server works on it in the background, and Claude picks up the answer when it\'s ready.',
+      },
+      {
+        who: 'server',
+        feature: 'Elicitation',
+        said: 'The refund is over Mara\'s limit, so the server stops and asks her: "Refund $189 to this customer? Yes or no."',
+        plain: 'Spending money is a sign-off moment. The server can pause in the middle of the call, ask the person through a form or a link, and carry on from where it stopped.',
+      },
+      {
+        who: 'you',
+        feature: 'File Uploads (rolling out soon)',
+        said: 'Mara drops in the customer\'s photo of the boots. Claude passes the file straight to the server for the claim.',
+        plain: 'The photo goes to the server without being squeezed through the conversation first. PDFs, spreadsheets and images all work this way.',
+      },
+    ],
+  },
+  {
+    id: 'clinic',
+    name: 'A clinic office manager',
+    who: 'Dee manages the front office at a small (made-up) family clinic. The clinic\'s scheduling and HR systems have an MCP server.',
+    steps: [
+      {
+        who: 'you',
+        feature: 'The ask',
+        said: '"We hired a new medical assistant who starts Monday. Set up her first two weeks."',
+        plain: 'Sounds simple. It means shadowing shifts, trainings and a stack of forms, done the clinic\'s way.',
+      },
+      {
+        who: 'server',
+        feature: 'Skills over MCP',
+        said: 'The server ships an "onboarding" skill: who she shadows, which trainings come first, what has to be signed before day one.',
+        plain: 'The tools can book shifts. The skill is the clinic\'s know-how for doing it well, and Claude only reads it when onboarding comes up.',
+      },
+      {
+        who: 'claude',
+        feature: 'Tasks',
+        said: 'Claude asks the server to work out a schedule across three providers\' calendars, as a task, and meanwhile drafts her welcome note.',
+        plain: 'Juggling calendars takes a while. Dee doesn\'t wait on it, and neither does Claude.',
+      },
+      {
+        who: 'server',
+        feature: 'Elicitation',
+        said: 'Before sending calendar invites to 12 people, the server asks Dee to look over the schedule and confirm.',
+        plain: 'Messaging a dozen coworkers is hard to take back, so the server checks with a person first.',
+      },
+      {
+        who: 'you',
+        feature: 'File Uploads (rolling out soon)',
+        said: 'Dee adds the new hire\'s signed forms as a PDF, and the server files them in HR.',
+        plain: 'The PDF goes where it belongs, without its contents being pasted into the chat on the way.',
+      },
+    ],
+  },
+  {
+    id: 'dev',
+    name: 'A developer',
+    who: 'Sam is shipping a database change to a small (made-up) budgeting app. The team\'s database host has an MCP server.',
+    steps: [
+      {
+        who: 'you',
+        feature: 'The ask',
+        said: '"Add a currency column to the transactions table, fill it in for old rows, and make sure nothing breaks."',
+        plain: 'A change to live data, a long backfill, and a test run. The kind of job you want done carefully.',
+      },
+      {
+        who: 'server',
+        feature: 'Skills over MCP',
+        said: 'The host\'s server ships a "migrations" skill: its own steps for a safe schema change. Claude loads it for this job.',
+        plain: 'Tool descriptions say what the server can do. The skill says how this host wants it done, and it updates when the host updates.',
+      },
+      {
+        who: 'claude',
+        feature: 'Tasks',
+        said: 'Claude starts the backfill as a task on the server and writes the tests while it runs.',
+        plain: 'A backfill can run for a long time. With Tasks the server can even run a whole agent loop of its own, and hand the result back when it\'s done.',
+      },
+      {
+        who: 'server',
+        feature: 'Elicitation',
+        said: 'One step drops an old column. The server pauses and asks Sam to type the table name to confirm.',
+        plain: 'Destructive SQL is exactly the moment for a human check. The announcement names real servers doing this, like Supabase before destructive SQL and GitHub before deleting a repository.',
+      },
+      {
+        who: 'you',
+        feature: 'File Uploads (rolling out soon)',
+        said: 'Sam attaches a spreadsheet of exchange rates for the backfill, and Claude hands the file to the server.',
+        plain: 'The spreadsheet reaches the server as a file, not as thousands of rows copied into the conversation.',
+      },
+    ],
+  },
+];
+
+const features = [
+  {
+    name: 'Skills over MCP',
+    eli5: 'The keys to the stockroom now come with the binder that says how this shop does things.',
+    reach: 'Your server\'s tools need know-how to use well: best practices, step-by-step workflows, or playbooks for a user\'s account or organization.',
+    status: 'Public beta in Claude and Claude Code. On by default for Pro, Max and Ultra, available to Team plans once an admin enables it, on the way for Enterprise.',
+    seen: 'Shopify, HubSpot, Atlassian, and Carta (on the way).',
+    docs: 'https://code.claude.com/docs/en/mcp#use-skills-from-mcp-servers',
+  },
+  {
+    name: 'Tasks',
+    eli5: 'You hand a job to the back room and get a buzz when it\'s done, instead of standing at the door.',
+    reach: 'An operation takes time, or is a whole agent loop of its own.',
+    status: 'Generally available in Claude and Claude Code for Pro, Max and Ultra, rolling out to Team and Enterprise.',
+    seen: 'ZoomInfo, for deeper account and contact research.',
+    docs: 'https://code.claude.com/docs/en/mcp#mcp-tasks-for-server-authors',
+  },
+  {
+    name: 'Elicitation',
+    eli5: 'The back room calls the manager before it spends money or throws something out.',
+    reach: 'An action needs a person\'s sign-off, like spending money or deleting data.',
+    status: 'Generally available in Claude and Claude Code for Pro, Max and Ultra, rolling out to Team and Enterprise.',
+    seen: 'Supabase, Railway and GitHub, before costly or destructive changes.',
+    docs: 'https://code.claude.com/docs/en/mcp#respond-to-mcp-elicitation-requests',
+  },
+  {
+    name: 'File Uploads',
+    eli5: 'You pass the receipt across the counter instead of reading it out loud.',
+    reach: 'The server needs a PDF, a spreadsheet or an image, and it shouldn\'t pass through the context window.',
+    status: 'Rolling out soon in Claude and Claude Code to Pro, Max, Ultra and eligible Team and Enterprise plans.',
+    seen: 'Not yet named in the announcement.',
+    docs: 'https://claude.com/docs/connectors/building/files',
+  },
+];
+
+const checks = [
+  {
+    q: 'A server ships ten skills. How many does Claude load at the start of a conversation?',
+    choices: [
+      { text: 'All ten, so it is ready', right: false },
+      { text: 'Only the ones a job needs, when it needs them', right: true },
+    ],
+    answer: 'Claude loads a skill only when it\'s needed, which keeps context use low. The rest wait on the server.',
+  },
+  {
+    q: 'Claude hands a long job to a server as a task. What does Claude do next?',
+    choices: [
+      { text: 'Waits for it to finish', right: false },
+      { text: 'Keeps working, and picks up the result when it\'s ready', right: true },
+    ],
+    answer: 'That\'s the whole point of Tasks. Before, a tool call had to finish before Claude could move on.',
+  },
+  {
+    q: 'Who answers an elicitation?',
+    choices: [
+      { text: 'Claude, on the user\'s behalf', right: false },
+      { text: 'The user, through a form or a link', right: true },
+    ],
+    answer: 'The server pauses to ask the person, then continues where it left off. A sign-off from the model would defeat the purpose.',
+  },
+];
+---
+<Page
+  title="New tricks for MCP servers"
+  description="A launch-day demo of Skills over MCP, Tasks, Elicitation and File Uploads, explained like you're five, with three people's afternoons to step through."
+>
+  <article class="lesson demo" aria-labelledby="dm-title">
+    <header class="shell ls-top">
+      <p class="eyebrow">Launch-day demo · November 30, 2026 · 6 minutes</p>
+      <h1 class="display ls-title" id="dm-title">MCP servers learned some new tricks.</h1>
+      <p class="lede ls-lede">
+        Think of an MCP server as the back room of a shop, and Claude as the person at the counter. Today the back room got
+        four new ways to help.
+      </p>
+      <div class="ls-brief">
+        <div>
+          <h2 class="ls-field">What shipped</h2>
+          <p>
+            Skills over MCP (public beta), Tasks and Elicitation (generally available), and File Uploads (rolling out soon).
+            From <a href={ARTICLE} target="_blank" rel="noopener">Anthropic's announcement<span class="sr-only"> (opens in a new tab)</span></a>.
+          </p>
+        </div>
+        <div>
+          <h2 class="ls-field">You will need</h2>
+          <p>This page. Pick a person below and step through their afternoon.</p>
+        </div>
+      </div>
+    </header>
+
+    <section class="shell dm-play" aria-labelledby="play-h" data-demo>
+      <h2 class="ls-field" id="play-h">Step through it</h2>
+      <div class="dm-people" role="tablist" aria-label="Whose afternoon">
+        {
+          personas.map((p, i) => (
+            <button class="dm-person" type="button" role="tab" aria-selected={i === 0 ? 'true' : 'false'} data-person={p.id}>
+              {p.name}
+            </button>
+          ))
+        }
+      </div>
+      {
+        personas.map((p, i) => (
+          <div class="dm-story" data-story={p.id} hidden={i !== 0} role="tabpanel" aria-label={p.name}>
+            <p class="dm-who">{p.who}</p>
+            <div class="dm-lanes" aria-hidden="true">
+              <span class="dm-lane" data-lane="you">You</span>
+              <span class="dm-lane" data-lane="claude">Claude</span>
+              <span class="dm-lane" data-lane="server">MCP server</span>
+            </div>
+            <ol class="dm-steps">
+              {p.steps.map((s, k) => (
+                <li class="dm-step" data-step={k} data-who={s.who} hidden={k !== 0}>
+                  <p class="dm-feature">
+                    <span class="dm-n">{k + 1}</span>
+                    {s.feature}
+                  </p>
+                  <p class="dm-said">{s.said}</p>
+                  <p class="dm-plain">{s.plain}</p>
+                </li>
+              ))}
+            </ol>
+            <div class="dm-nav">
+              <button class="dm-btn" type="button" data-prev disabled>Back</button>
+              <span class="dm-count" aria-live="polite" data-count>
+                Step 1 of {p.steps.length}
+              </span>
+              <button class="dm-btn dm-btn--go" type="button" data-next>Next</button>
+            </div>
+          </div>
+        ))
+      }
+    </section>
+
+    <section class="shell ls-row" id="quickref" aria-labelledby="qr-h">
+      <h2 class="ls-field" id="qr-h">Quick reference</h2>
+      <div class="dm-cards">
+        {
+          features.map((f) => (
+            <div class="dm-card">
+              <h3 class="dm-card__name">{f.name}</h3>
+              <p class="dm-card__eli5">{f.eli5}</p>
+              <dl>
+                <dt>Reach for it when</dt>
+                <dd>{f.reach}</dd>
+                <dt>Status</dt>
+                <dd>{f.status}</dd>
+                <dt>Already using it</dt>
+                <dd>{f.seen}</dd>
+              </dl>
+              <a class="dm-card__docs" href={f.docs} target="_blank" rel="noopener">
+                Docs<span class="sr-only"> for {f.name} (opens in a new tab)</span> ↗
+              </a>
+            </div>
+          ))
+        }
+      </div>
+    </section>
+
+    <section class="shell ls-row" id="check" aria-labelledby="check-h">
+      <h2 class="ls-field" id="check-h">Check yourself</h2>
+      <ol class="checks">
+        {
+          checks.map((c, i) => (
+            <li class="ck" data-ck data-state="idle">
+              <p class="ck__q">
+                <span class="ck__n">{i + 1}</span>
+                {c.q}
+              </p>
+              <div class="ck__choices" role="group" aria-label={c.q}>
+                {c.choices.map((ch) => (
+                  <button class="check" type="button" aria-pressed="false" data-right={String(ch.right)}>
+                    <span class="check__box">
+                      <svg class="check__mark" viewBox="0 0 44 44" aria-hidden="true">
+                        <path pathLength="1" d={ch.right ? 'M8 24 L18 35 L38 7' : 'M9 12 L35 36 M35 11 L10 37'} />
+                      </svg>
+                    </span>
+                    {ch.text}
+                  </button>
+                ))}
+              </div>
+              <div class="ck__a" aria-live="polite">
+                <p data-when="right"><strong>Right.</strong> {c.answer}</p>
+                <p data-when="wrong"><strong>Not quite.</strong> {c.answer}</p>
+              </div>
+            </li>
+          ))
+        }
+      </ol>
+    </section>
+
+    <section class="shell ls-row" aria-labelledby="why-h">
+      <h2 class="ls-field" id="why-h">Why it matters</h2>
+      <div class="prose">
+        <p>
+          Before today, a server could hand Claude tools and say what each one does. Now it can also teach Claude how to use
+          them, take on work that runs in the background, check with a person before anything risky, and soon take files
+          directly. That makes working with a server feel a lot more like working with a capable coworker.
+        </p>
+        <p>
+          These are part of the open MCP spec and its extensions, so a server that supports them works in any compatible client,
+          not just Claude.
+        </p>
+      </div>
+    </section>
+
+    <section class="shell ls-row" aria-labelledby="note-h">
+      <h2 class="ls-field" id="note-h">About this page</h2>
+      <div class="prose">
+        <p>
+          I wrote this the day the features were announced. Everything it says about the platform comes from
+          <a href={ARTICLE} target="_blank" rel="noopener">the announcement<span class="sr-only"> (opens in a new tab)</span></a>; the
+          people and their businesses are made up. It's an independent project, not an Anthropic page, so check the docs before you
+          build.
+        </p>
+      </div>
+    </section>
+  </article>
+</Page>
+
+<style>
+  .dm-play {
+    margin-block: clamp(32px, 6vw, 64px);
+  }
+  .dm-people {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-block: 12px 20px;
+  }
+  .dm-person {
+    font: inherit;
+    padding: 8px 14px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--mist) 45%, transparent);
+    background: none;
+    color: var(--mist);
+    cursor: pointer;
+  }
+  .dm-person[aria-selected='true'] {
+    border-color: var(--amber);
+    color: var(--on-dusk, inherit);
+    background: color-mix(in srgb, var(--amber) 14%, transparent);
+  }
+  .dm-who {
+    max-width: 62ch;
+    color: var(--mist);
+    margin-bottom: 18px;
+  }
+  .dm-lanes {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .dm-lane {
+    text-align: center;
+    padding: 10px 6px;
+    border-radius: 10px;
+    border: 1px solid color-mix(in srgb, var(--mist) 30%, transparent);
+    color: var(--mist);
+    font-size: 0.9rem;
+    transition:
+      background-color 0.3s,
+      border-color 0.3s,
+      color 0.3s;
+  }
+  .dm-lane.is-on {
+    border-color: var(--amber);
+    background: color-mix(in srgb, var(--amber) 18%, transparent);
+    color: inherit;
+  }
+  .dm-steps {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    min-height: 13em;
+  }
+  .dm-feature {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 600;
+    color: var(--amber);
+    margin: 0 0 8px;
+  }
+  .dm-n {
+    display: inline-grid;
+    place-items: center;
+    width: 1.7em;
+    height: 1.7em;
+    border-radius: 50%;
+    border: 1px solid var(--amber);
+    font-size: 0.85rem;
+  }
+  .dm-said {
+    font-size: 1.15rem;
+    line-height: 1.5;
+    max-width: 60ch;
+    margin: 0 0 10px;
+  }
+  .dm-plain {
+    max-width: 60ch;
+    color: var(--mist);
+    margin: 0;
+  }
+  .dm-nav {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 20px;
+  }
+  .dm-btn {
+    font: inherit;
+    padding: 8px 18px;
+    border-radius: 8px;
+    border: 1px solid color-mix(in srgb, var(--mist) 45%, transparent);
+    background: none;
+    color: inherit;
+    cursor: pointer;
+  }
+  .dm-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  .dm-btn--go {
+    border-color: var(--amber);
+  }
+  .dm-count {
+    color: var(--mist);
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .dm-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 16px;
+  }
+  .dm-card {
+    border: 1px solid color-mix(in srgb, var(--mist) 30%, transparent);
+    border-radius: 12px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .dm-card__name {
+    margin: 0;
+    font-size: 1.15rem;
+  }
+  .dm-card__eli5 {
+    margin: 0;
+    font-style: normal;
+  }
+  .dm-card dl {
+    margin: 4px 0 0;
+  }
+  .dm-card dt {
+    font-size: 0.78rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--mist);
+    margin-top: 10px;
+  }
+  .dm-card dd {
+    margin: 2px 0 0;
+    font-size: 0.95rem;
+  }
+  .dm-card__docs {
+    margin-top: auto;
+    padding-top: 10px;
+  }
+</style>
+
+<script>
+  // The stepper: one person's afternoon at a time, one step at a time.
+  const root = document.querySelector<HTMLElement>('[data-demo]');
+  if (root) {
+    const tabs = [...root.querySelectorAll<HTMLButtonElement>('[data-person]')];
+    const stories = [...root.querySelectorAll<HTMLElement>('[data-story]')];
+    const show = (story: HTMLElement, k: number) => {
+      const steps = [...story.querySelectorAll<HTMLElement>('[data-step]')];
+      const at = Math.max(0, Math.min(steps.length - 1, k));
+      story.dataset.at = String(at);
+      steps.forEach((s, i) => (s.hidden = i !== at));
+      const who = steps[at].dataset.who;
+      story.querySelectorAll<HTMLElement>('[data-lane]').forEach((l) => l.classList.toggle('is-on', l.dataset.lane === who));
+      story.querySelector<HTMLButtonElement>('[data-prev]')!.disabled = at === 0;
+      const next = story.querySelector<HTMLButtonElement>('[data-next]')!;
+      next.disabled = at === steps.length - 1;
+      story.querySelector<HTMLElement>('[data-count]')!.textContent = `Step ${at + 1} of ${steps.length}`;
+    };
+    for (const story of stories) {
+      show(story, 0);
+      story.querySelector('[data-prev]')!.addEventListener('click', () => show(story, Number(story.dataset.at) - 1));
+      story.querySelector('[data-next]')!.addEventListener('click', () => show(story, Number(story.dataset.at) + 1));
+    }
+    tabs.forEach((t) =>
+      t.addEventListener('click', () => {
+        tabs.forEach((x) => x.setAttribute('aria-selected', String(x === t)));
+        stories.forEach((s) => (s.hidden = s.dataset.story !== t.dataset.person));
+        const story = stories.find((s) => s.dataset.story === t.dataset.person)!;
+        show(story, 0);
+      }),
+    );
+  }
+
+  // Check yourself: tick an answer and the explanation shows, whichever box was ticked.
+  document.querySelectorAll<HTMLElement>('[data-ck]').forEach((ck) => {
+    ck.querySelectorAll<HTMLButtonElement>('.check').forEach((b) =>
+      b.addEventListener('click', () => {
+        ck.querySelectorAll('.check').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        ck.dataset.state = b.dataset.right === 'true' ? 'right' : 'wrong';
+      }),
+    );
+  });
+</script>

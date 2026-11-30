@@ -145,6 +145,7 @@ Short cards, one or two sentences each:
 - Six hands-on labs for the Claude platform. Each one starts with you guessing what will happen, then you build it and find out. All six ran against the real Claude API in November 2026.
 - agent-docs-eval. The public version of my Pinecone test. On its first run, both models answered 42 questions about this site. Without docs they got none right, and with docs they got all 42.
 - An interactive lesson on how an AI agent works, built from real recorded Claude API traffic.
+- A launch-day demo of MCP's new skills, background tasks, sign-off prompts and file uploads, explained like you're five and written the day they shipped.
 - SAGE. At a Splunk hackathon, we designed a helper where you draw a box around any part of the screen and an agent explains it from the docs. It won People's Choice and 2nd place overall.
 - DocOps Workbench. A tool that checks developer docs against the real API and the style guide, then suggests the fix.
 - QuickRamp. With a physician assistant, I started a tool that writes a day-by-day onboarding plan for new hires at small medical clinics.

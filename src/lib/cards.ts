@@ -12,6 +12,7 @@ export type CardLink = { href: string; external: boolean };
 const RULES: { starts: string; href: string }[] = [
   { starts: 'agent-docs-eval.', href: 'https://github.com/andrewyu47/agent-docs-eval' },
   { starts: 'An interactive lesson on how an AI agent works', href: '/lesson/agent-loop' },
+  { starts: 'A launch-day demo of MCP', href: '/demo/mcp-skills-tasks' },
   { starts: 'DocOps Workbench.', href: 'https://github.com/andrewyu47/docops-workbench' },
   { starts: 'QuickRamp.', href: 'https://quickramp.vercel.app' },
   { starts: 'Fold.', href: 'https://fold-public.vercel.app' },

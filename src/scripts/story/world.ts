@@ -1405,12 +1405,14 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
           // A phone's frame is narrow, so there it may wait further back along the stretch to
           // stay on screen, but never leap far ahead.
           const ahead = Math.max(2, Math.ceil(n * 0.08));
-          const back = mobile || camera.aspect < 1 ? n : ahead;
+          const back = n;
           for (let d = 1; d <= back && pick < 0; d++) {
             if (want - d >= 0 && seen(want - d)) pick = want - d;
             else if (d <= ahead && want + d < n && seen(want + d)) pick = want + d;
           }
-          if (pick < 0) pick = want;
+          // Nothing on this stretch in view yet (the camera is still turning from the last set):
+          // it waits at the stretch's start, where the camera last was, rather than run off.
+          if (pick < 0) pick = 0;
         }
         return lerp(g.u0, g.u1, pick / (n - 1));
       }

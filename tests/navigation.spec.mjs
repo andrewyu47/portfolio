@@ -274,7 +274,7 @@ test.describe('project cards', () => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.goto('/');
       const cards = page.locator('[data-card]');
-      await expect(cards).toHaveCount(10);
+      await expect(cards).toHaveCount(11);
       for (const [lead, href] of Object.entries(LINKED)) {
         const card = cards.filter({ hasText: lead });
         const a = card.locator('a');
@@ -290,6 +290,7 @@ test.describe('project cards', () => {
       }
       const lesson = cards.filter({ hasText: 'An interactive lesson' }).locator('a');
       await expect(lesson).toHaveAttribute('href', '/lesson/agent-loop');
+      await expect(cards.filter({ hasText: 'A launch-day demo of MCP' }).locator('a')).toHaveAttribute('href', '/demo/mcp-skills-tasks');
       expect(await lesson.getAttribute('target')).toBeNull();
       for (const lead of PLAIN) {
         const card = cards.filter({ hasText: lead });
