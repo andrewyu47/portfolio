@@ -128,6 +128,9 @@ function glowMaterial(color: string, scale: number) {
         float d = length(gl_PointCoord - 0.5);
         float a = smoothstep(0.5, 0.0, d);
         a = a * a;
+        // By day a light cannot glow, so it is a small crisp dot of color instead (the
+        // sprite is sized for a soft glow, so the dot takes only its middle).
+        a = mix(a, smoothstep(0.24, 0.18, d), uDay);
         // By night a light brightens a little at its heart, staying its own color rather than
         // turning white (Andrew: the teal had too much white in it); by day it is painted flat.
         gl_FragColor = vec4(mix(uColor * (0.85 + 0.4 * a), uColor, uDay), a * vAlpha);
@@ -2130,7 +2133,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     lamp.visible = false;
     // The floor and the rose come up together while the camera heads for the workshop.
     const wsIn = smooth(clamp((approachOf('workshop', y) - 0.05) / 0.8));
-    floorMat.opacity = wsIn;
+    // By day the floor is pale and lit; from high above it would be a white disc behind the
+    // compass, so it goes as the camera climbs.
+    floorMat.opacity = wsIn * (pal.world.day ? 1 - smooth(clamp(ov * 2)) : 1);
     floor.visible = nearWs && floorMat.opacity > 0.001;
     const wsLight = Math.max(Math.min(nearFade(dWs, 80), wsIn), ov);
     roseMat.opacity = 0.5 * wsLight;
@@ -2316,7 +2321,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     // The glow comes up once the paper has landed and goes as it flies back.
     const filmK = smooth(clamp((fold - 0.85) / 0.15)) * (1 - smooth(clamp(retP / 0.15)));
     bloom.strength = 0.3 * filmK;
-    bloom.enabled = bloomOn && filmK > 0.01;
+    // By day the world is bright all over, so a glow would only wash it out.
+    bloom.enabled = bloomOn && filmK > 0.01 && !pal.world.day;
     if (bokeh.enabled) {
       // In focus: the pen's place, or the middle of the view from high above.
       focusTo.copy(headPos);
@@ -2426,12 +2432,14 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     const a = A.m;
     const b = B.m;
     const dk = darkMode ? 0.8 : 1;
+    const day = pal.world.day;
     moodGlow.set(a.glow).lerp(moodTmp.set(b.glow), t);
-    skyU.uGlow.value.copy(baseGlow).lerp(moodGlow, 0.75 * dk);
-    skyU.uGlowK.value = lerp(a.glowK, b.glowK, t) * (1 - 0.5 * ov);
+    // By day the moods only tint the haze a little, and there is no moon.
+    skyU.uGlow.value.copy(baseGlow).lerp(moodGlow, day ? 0.18 : 0.75 * dk);
+    skyU.uGlowK.value = lerp(a.glowK, b.glowK, t) * (1 - 0.5 * ov) * (day ? 0.7 : 1);
     moodSun.set(a.sun).lerp(moodTmp.set(b.sun), t);
     skyU.uSunCol.value.copy(moodSun);
-    skyU.uSunK.value = lerp(a.sunK, b.sunK, t) * dk;
+    skyU.uSunK.value = day ? 0 : lerp(a.sunK, b.sunK, t) * dk;
     skyU.uSunSize.value = lerp(a.sunSize, b.sunSize, t);
     const el = lerp(a.sunEl, b.sunEl, t);
     const az = lerp(a.sunAz, b.sunAz, t);

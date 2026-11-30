@@ -51,7 +51,8 @@ const pick = `(() => {
     if (m === 'light' || m === 'dark') mode = m;
   } catch {}
   root.dataset.palette = palette;
-  root.dataset.mode = mode || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  // First-time visitors see the night world (Andrew); a choice made with the toggle is kept.
+  root.dataset.mode = mode || 'dark';
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.content = papers[palette][root.dataset.mode];
 })();`;
@@ -145,17 +146,11 @@ const faces = `
             localStorage.setItem(k, v);
           } catch {}
         };
-        const system = matchMedia('(prefers-color-scheme: dark)');
-        const systemMode = () => (system.matches ? 'dark' : 'light');
-        let chosen = false;
-        try {
-          chosen = !!localStorage.getItem('mode');
-        } catch {}
-        // A choice that matches the system is no choice: forget it, and follow the system again.
+        // Dark (night) is where everyone starts, whatever their system says; choosing day is
+        // remembered, and choosing night again goes back to the default.
         const remember = (mode) => {
-          chosen = mode !== systemMode();
           try {
-            if (chosen) localStorage.setItem('mode', mode);
+            if (mode === 'light') localStorage.setItem('mode', mode);
             else localStorage.removeItem('mode');
           } catch {}
         };
@@ -182,11 +177,6 @@ const faces = `
           const mode = root.dataset.mode === 'dark' ? 'light' : 'dark';
           remember(mode);
           apply(root.dataset.palette, mode);
-        });
-        system.addEventListener('change', () => {
-          if (!chosen) apply(root.dataset.palette, systemMode());
-          // The system came round to the visitor's choice: from here on, follow it again.
-          else if (root.dataset.mode === systemMode()) remember(root.dataset.mode);
         });
         sync();
       })();

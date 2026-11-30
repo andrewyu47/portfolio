@@ -78,17 +78,20 @@ export const palettes: Palette[] = [
     id: 'teal',
     name: 'Teal',
     light: {
+      // Day: the world in daylight, like the reference video's bright beats. A pale blue-teal
+      // sky over a mint-white haze, white paper and grey-teal pages, teal for what is lit, and
+      // black type over it all.
       css: {
         paper: '#f5f7f6', paper2: '#e6ecea', ink: '#0b0d0e', ink2: '#555d5f', amberInk: '#1f5a69',
-        dusk: '#081419', dusk2: '#112630', onDusk: '#f2f6f5', mist: '#b5c6c6', amber: '#9fdcc3',
+        dusk: '#dcebe8', dusk2: '#cfe2de', onDusk: '#0b1417', mist: '#3a4a4d', amber: '#1f5a69',
       },
       world: {
-        day: false, skyTop: '#040c11', skyMid: '#0c2430', skyGlow: '#2c6c78',
-        hemiSky: '#b8d6d3', hemiGround: '#0a161b', hemi: 1.6, sun: '#e6f6f1', sunI: 1.4,
-        seat: '#4a585c', lit: '#7cc9b3', litGlow: '#1f5a69', bar: '#8c9a9c', ghost: '#8fc4bb',
-        gridA: '#24383f', gridB: '#18282e', stage: '#263a40', floor: '#14272e', post: '#05090b',
-        star: '#eef6f4', spark: '#9fdcc3', lamp: '#b5e6d3', beam: '#7cc9b3',
-        page: '#f5f7f6', pageInk: '#0b0d0e', floorShade: 0.5,
+        day: true, skyTop: '#8dbcc4', skyMid: '#d6e8e4', skyGlow: '#eef7f4',
+        hemiSky: '#ffffff', hemiGround: '#8fb3b0', hemi: 1.9, sun: '#ffffff', sunI: 1.5,
+        seat: '#b9c8c7', lit: '#2a8a83', litGlow: '#9fdcc3', bar: '#c9d5d4', ghost: '#6fa8a1',
+        gridA: '#a9c1bd', gridB: '#bfd3cf', stage: '#c4d4d1', floor: '#e1ecea', post: '#8fa8a6',
+        star: '#ffffff', spark: '#2a8a83', lamp: '#2a8a83', beam: '#2a8a83',
+        page: '#c9d8d5', pageInk: '#0b0d0e', floorShade: 0.9,
       },
     },
     dark: {
