@@ -981,7 +981,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   // dashes about a third of a unit long, brightest just behind the tip and fading to a faint
   // trace further back, so the newest part of the path leads.
   const threadMat = new THREE.ShaderMaterial({
-    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uColor: { value: new THREE.Color() }, uHead: { value: 0 }, uLen: { value: 1 }, uOv: { value: 0 } }]),
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uColor: { value: new THREE.Color() }, uHead: { value: 0 }, uLen: { value: 1 }, uOv: { value: 0 }, uGap: { value: new THREE.Vector2(2, 2) } }]),
     vertexShader: /* glsl */ `
       varying float vU;
       #include <fog_pars_vertex>
@@ -996,9 +996,11 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       uniform float uHead;
       uniform float uLen;
       uniform float uOv;
+      uniform vec2 uGap;
       varying float vU;
       #include <fog_pars_fragment>
       void main() {
+        if (vU > uGap.x && vU < uGap.y) discard;
         float along = vU * uLen;
         float dash = step(0.42, fract(along / 0.34));
         float behind = (uHead - vU) * uLen;
@@ -1030,14 +1032,15 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   dotsGeo.setAttribute('aU', new THREE.BufferAttribute(new Float32Array(MAX_DOTS), 1));
   dotsGeo.setDrawRange(0, 0);
   const dotsMat = new THREE.ShaderMaterial({
-    uniforms: { uColor: { value: new THREE.Color() }, uHead: { value: 0 }, uAlpha: { value: 0 }, uSize: { value: 4 } },
+    uniforms: { uColor: { value: new THREE.Color() }, uHead: { value: 0 }, uAlpha: { value: 0 }, uSize: { value: 4 }, uGap: { value: new THREE.Vector2(2, 2) } },
     vertexShader: /* glsl */ `
       attribute float aU;
       uniform float uHead;
       uniform float uSize;
+      uniform vec2 uGap;
       varying float vOn;
       void main() {
-        vOn = aU <= uHead ? 1.0 : 0.0;
+        vOn = aU <= uHead && (aU <= uGap.x || aU >= uGap.y) ? 1.0 : 0.0;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         gl_PointSize = uSize * 2.4;
       }`,
@@ -1262,6 +1265,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   /**
    * Lays the thread through the sets, along the strokes of "AY". It runs with setLayout.
    */
+  let gapU0 = 2;
+  let gapU1 = 2;
   function buildThread(narrow: boolean) {
     const V = (x: number, yy: number, z: number) => new THREE.Vector3(x, yy, z);
     const cx = narrow ? 0 : sheetW * 0.1;
@@ -1294,10 +1299,31 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     strokeTo(new THREE.Vector3(Q.x, Q.y - 4.65, Q.z + 0.5), 'splunk');
     strokeTo(at(T_N3, 0.6));
     strokeTo(at(T_N4, 1.2));
-    strokeTo(new THREE.Vector3(E.x, E.y - 0.95, E.z + 0.35), 'essay');
-    strokeTo(at(T_N4, 0.6));
-    // The top of the trunk (the compass), then out the last branch with the side projects.
-    strokeTo(fork.clone(), 'workshop');
+    // A loop round "the limits of language": in at its lower left, round the right end, over
+    // the top and down the left, ending under the words, where the pen rests while the essay
+    // is read. Then straight to the compass (Andrew: a loop, then directly there).
+    {
+      const rx = slipW * 0.62;
+      const ry = 0.95;
+      const zz = E.z + 0.35;
+      const LOOP = 40;
+      // From the lower left (225 degrees) through the bottom, the right end, the top and the
+      // left, once round and on to the bottom (630 degrees), crossing itself at the start.
+      for (let i = 0; i <= LOOP; i++) {
+        const t = Math.PI * 1.25 + (i / LOOP) * Math.PI * 2.25;
+        strokeTo(new THREE.Vector3(E.x + Math.cos(t) * rx, E.y + Math.sin(t) * ry, zz), i === LOOP ? 'essay' : undefined);
+      }
+    }
+    // The line stops at the compass's rim and starts again where the last branch leaves it:
+    // nothing is drawn across the rose (Andrew).
+    {
+      const last = pts[pts.length - 1][0];
+      const inDir = new THREE.Vector3(last.x - fork.x, 0, last.z - fork.z).normalize();
+      strokeTo(new THREE.Vector3(fork.x + inDir.x * ROSE * 1.5, 0.3, fork.z + inDir.z * ROSE * 1.5), 'wsRim');
+      strokeTo(fork.clone(), 'workshop');
+      const outDir = new THREE.Vector3(MORE_IN.x - fork.x, 0, MORE_IN.z - fork.z).normalize();
+      strokeTo(new THREE.Vector3(fork.x + outDir.x * ROSE * 1.5, fork.y + (MORE_IN.y - fork.y) * 0.05, fork.z + outDir.z * ROSE * 1.5), 'wsOut');
+    }
     strokeTo(MORE_IN.clone(), 'moreIn');
     strokeTo(at(T_TWIG, 2.9), 'more');
     // (narrow, cx, spanX and side are kept for the Dojo's camera; the route no longer needs them.)
@@ -1322,6 +1348,12 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     const uOf = (i: number) => lengths[Math.round((i / (pts.length - 1)) * N)] / total;
     const tagged: Record<string, number> = {};
     pts.forEach((p, i) => p[1] && (tagged[p[1]] = uOf(i)));
+    // The drawn line ends at the compass's rim: nothing across the rose and no line out the
+    // last branch, though the pen still flies it past the side projects (Andrew).
+    gapU0 = tagged.wsRim ?? 2;
+    gapU1 = tagged.wsOut ?? 2;
+    threadMat.uniforms.uGap.value.set(gapU0, 2);
+    dotsMat.uniforms.uGap.value.set(gapU0, 2);
     const np = nodes.geometry.getAttribute('position') as THREE.BufferAttribute;
     NODE_NAMES.forEach((name, i) => {
       nodeU[i] = tagged[name];
@@ -1905,6 +1937,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   // ---------- Per-frame ----------
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
+  const q2 = new THREE.Quaternion();
   const v = new THREE.Vector3();
   const sc = new THREE.Vector3();
   const eu = new THREE.Euler();
@@ -2124,6 +2157,11 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     // Essay: the line of words holds, then comes apart. Words drift away from each other,
     // each one breaks into its slips, and some slips fade into the fog.
     // The line arrives whole and only comes apart once its title has pinned.
+    // Splunk's pages leave their grid as the camera heads for the essay, stream after the pen,
+    // and each shrinks into one slip of the words, which shows where it lands (Andrew: the 60+
+    // flow into "the limits of language"). From high above they are back in their grid.
+    const essIn = approachOf('essay', y) * (1 - clamp(ov));
+    const flowOf = (i: number) => easeInOut(clamp(essIn * 1.5 - (i / PAGES_Q) * 0.5));
     const essayP = stageProgress('essay', y, false);
     const dEssay = camera.position.distanceTo(E);
     const nearEssay = words.count > 0 && (dEssay < Math.max(50, fogFar) || ov > 0);
@@ -2133,8 +2171,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       // The line fades up while the camera comes in from Splunk, so it never hangs behind that
       // title, and fades with distance (as well as fog) once the camera leaves.
       // On the way in, its slips drift loose in the camera's path and come together into the line.
-      const [essayAway, essayGrow] = flockAt('essay', y);
-      const appear = essayGrow * Math.max(nearFade(dEssay, 50), ov);
+      const essayAway = 0;
+      const appear = Math.max(nearFade(dEssay, 50), ov);
       const bob = Math.sin(time * 0.5) * 0.05;
       for (let k = 0; k < words.count; k++) {
         const f = frags[k];
@@ -2149,7 +2187,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
         // Whole, the slips meet edge to edge; the seams open as the line comes apart.
         m4.compose(v, q, sc.set(f.w * shrink * lerp(1.004, 0.95, e), slipH * shrink, 1));
         words.setMatrixAt(k, m4);
-        fragFade.setX(k, (1 - e * f.loss * 0.92) * appear);
+        const landed = ov > 0 ? 1 : smooth(clamp((flowOf(k) - 0.82) / 0.18));
+        fragFade.setX(k, (1 - e * f.loss * 0.92) * appear * landed);
       }
       words.instanceMatrix.needsUpdate = true;
       fragFade.needsUpdate = true;
@@ -2168,7 +2207,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
           E.y + bob + c.y * slipH + f.dir.y * e * e * 1.6 + c.dir.y * e,
           E.z + f.dir.z * e * e * 1.6 + c.dir.z * e,
         );
-        ca.setX(i, Math.sin(Math.PI * e) * 0.8 * appear);
+        ca.setX(i, Math.sin(Math.PI * e) * 0.8 * appear * (ov > 0 ? 1 : smooth(clamp((flowOf(c.frag) - 0.82) / 0.18))));
         cs.setX(i, 0.16);
       }
       cp.needsUpdate = ca.needsUpdate = cs.needsUpdate = true;
@@ -2181,7 +2220,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     const splA = splRaw * (1 - clamp(ov));
     // Not there until they peel off the bars; then on the way, and while near Splunk; and
     // from high above, in their grid.
-    const nearSplunk = ov > 0 || ((barMove > 0 || splRaw > 0) && (splRaw < 1 || camera.position.distanceTo(Q) < Math.max(70, fogFar)));
+    const flowing = essIn > 0 && essIn < 1 && words.count > 0;
+    const nearSplunk = ov > 0 || flowing || (essIn < 1 && (barMove > 0 || splRaw > 0) && (splRaw < 1 || camera.position.distanceTo(Q) < Math.max(70, fogFar)));
     splunkPages.visible = nearSplunk;
     if (nearSplunk) {
       const fly = smooth(clamp((splA - 0.04) / 0.5));
@@ -2214,6 +2254,18 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
           sz = barMove > thr ? 1 : 0;
         }
         q.setFromEuler(eu.set(lerp(s.r.x * (1 - t) + time * 0.1 * (1 - t), -Math.PI / 2, flat * (1 - smooth(clamp((barMove - 0.2) / 0.6)) * 0.4)), s.r.y * (1 - t) * (1 - flat), s.r.z * (1 - t) * (1 - flat)));
+        if (flowing) {
+          // Out of the grid, after the pen, into its slip of the words.
+          const tt = flowOf(i);
+          const f = frags[i % words.count];
+          kB.set(E.x + f.cx, E.y, E.z);
+          if (threadCurve) threadCurve.getPointAt(clamp(headU - (1.5 + (i / PAGES_Q) * 5) / threadLength, 0, 1), kM).addScaledVector(jit[i], 0.3);
+          else kM.copy(v).lerp(kB, 0.5);
+          const a1 = 1 - tt;
+          v.multiplyScalar(a1 * a1).addScaledVector(kM, 2 * a1 * tt).addScaledVector(kB, tt * tt);
+          q.slerp(q2.identity(), smooth(clamp((tt - 0.5) / 0.5)));
+          sz *= tt > 0.97 ? 0 : lerp(1, 0.4, smooth(tt));
+        }
         m4.compose(v, q, sc.setScalar(Math.max(0.001, sz * lerp(0.95, 1, arrive))));
         splunkPages.setMatrixAt(i, m4);
       }
@@ -2377,13 +2429,24 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       // comes back at the pivot to fly out through the side projects, and fades as the camera
       // climbs to the tree (Andrew).
       const wsGone = smooth(clamp((approachOf('workshop', y) - 0.45) / 0.3));
+      // It fades out as it reaches the compass's rim, before it would turn, and launches
+      // again where the last branch leaves the rose (Andrew).
+      void wsU;
       const penIn =
-        (u < wsU + 0.0005
-          ? Math.min(1 - wsGone, 1 - smooth(clamp((u - (wsU - 0.012)) / 0.008)))
-          : smooth(clamp((u - wsU - 0.0005) / 0.004))) *
+        (u < gapU1
+          ? Math.min(1 - wsGone, 1 - smooth(clamp((u - (gapU0 - 0.006)) / 0.006)))
+          : smooth(clamp((u - gapU1) / 0.004))) *
         (1 - smooth(clamp(ov / 0.3)));
-      (cursor.material as THREE.SpriteMaterial).opacity = penIn;
-      cursor.visible = grown && penIn > 0.01;
+      // After it launches again it flies out past the side projects; where that runs off a
+      // narrow screen it fades at the edge rather than flying on unseen.
+      let edge = 1;
+      if (u > gapU1 && threadCurve) {
+        threadCurve.getPointAt(Math.min(1, u), kA);
+        kA.project(camera);
+        edge = 1 - smooth(clamp((Math.max(Math.abs(kA.x), Math.abs(kA.y)) - 0.9) / 0.1));
+      }
+      (cursor.material as THREE.SpriteMaterial).opacity = penIn * edge;
+      cursor.visible = grown && penIn * edge > 0.01;
       if (grown) {
         const na = nodes.geometry.getAttribute('aAlpha') as THREE.BufferAttribute;
         const ns = nodes.geometry.getAttribute('aSize') as THREE.BufferAttribute;
@@ -2393,7 +2456,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
           if (Math.abs(nodeFocus[i] - (i === focusNode ? 1 : 0)) > 0.002) dirty = true;
           // Only from high above, as small points on the map (up close a light at each set
           // read as an orb beside the cursor, Andrew said).
-          const reached = u >= nodeU[i] - 0.0005 ? 1 : 0;
+          // The side projects' end has no light: the line ends at the compass (Andrew).
+          const reached = u >= nodeU[i] - 0.0005 && NODE_NAMES[i] !== 'more' ? 1 : 0;
           na.setX(i, reached * ov * (0.85 + 0.15 * Math.sin(time * 2 + i)));
           ns.setX(i, (mobile ? 3.2 : 2.4) * (1 + nodeFocus[i] * 1.6));
         }
