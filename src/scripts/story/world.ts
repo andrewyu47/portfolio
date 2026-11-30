@@ -924,9 +924,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   const headPos = new THREE.Vector3();
   /**
    * The thread's tip: a fountain pen, for an English major, its nib on the line (a pencil, an
-   * orb, a mouse cursor and an arrowhead came first). It aims at the set it is going to, so on
-   * a branch it points at that set and does not flip when the line turns back (Andrew,
-   * Salesforce). It keeps one size on screen and is never hidden behind a set. Drawn on a
+   * orb, a mouse cursor and an arrowhead came first). It flies like a missile, lying along
+   * the line it has just drawn so the trail leaves its tail (Andrew). It keeps one size on screen and is never hidden behind a set. Drawn on a
    * canvas at twice its size for sharp edges, so a mode change redraws it in the new colors.
    */
   const cursorCanvas = document.createElement('canvas');
@@ -941,7 +940,6 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   let arrowAngle = 0;
   const ahead = new THREE.Vector3();
   const tipNdc = new THREE.Vector3();
-  const aimNdc = new THREE.Vector3();
   cursor.renderOrder = 20;
   cursor.visible = false;
   /** The pen, drawn pointing right on a 256 by 64 grid: a teal barrel, steel trim, a nib. */
@@ -1870,6 +1868,19 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       const tg = easeOut(clamp((pineP - 0.4 - i * 0.06) / 0.4));
       largeBars[i].scale.set(1, Math.max(0.001, ghostNow[i] * BAR_H * tg), 1);
     }
+    // Leaving for Splunk the bars topple flat one after another and thin to sheets of paper,
+    // the pages Splunk's mess is made of (the light stream then carries them there). From
+    // high above they stand again.
+    {
+      const splA = approachOf('splunk', y) * (1 - clamp(ov));
+      for (let i = 0; i < 4; i++) {
+        // It starts at the end of the act, in view, and finishes as the camera leaves.
+        const late = clamp((pineP - 0.82 - i * 0.03) / 0.18) * (1 - clamp(ov));
+        const tp = easeInOut(Math.max(late, clamp((splA - i * 0.06) / 0.32)));
+        smallBars[i].rotation.x = largeBars[i].rotation.x = tp * (Math.PI / 2);
+        smallBars[i].scale.z = largeBars[i].scale.z = lerp(1, 0.05, smooth(clamp((tp - 0.6) / 0.4)));
+      }
+    }
 
     // Essay: the line of words holds, then comes apart. Words drift away from each other,
     // each one breaks into its slips, and some slips fade into the fog.
@@ -2121,42 +2132,28 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
         na.needsUpdate = ns.needsUpdate = true;
         threadCurve.getPointAt(Math.min(1, u), headPos);
         cursor.position.copy(headPos);
-        // Aim the pen at the set it is going to, on screen. Parked on a set (the set is under
-        // the nib) it keeps the way it came in, so it points into the set, not back along the
-        // line that returns from it. Before the first set and after the last it follows the line.
-        const step = 0.006;
-        let tgt = -1;
-        for (let i = 1; i < NODE_NAMES.length; i++) {
-          if (nodeU[i] >= u - 0.003) {
-            tgt = i;
-            break;
-          }
+        // Like a missile: the pen lies along the line it has just drawn, so the trail comes
+        // straight out of its tail (Andrew). The tail is the point a pen's length back along
+        // the thread, on screen; the nib is on the head. (Before, it aimed at the next set,
+        // and the line left it at an angle.)
+        const penLen = (mobile ? 0.068 : 0.05) * lerp(1, 1.2, ov) * 2.6 * camera.projectionMatrix.elements[5] * 0.965;
+        tipNdc.copy(headPos).project(camera);
+        let dx = 0;
+        let dy = 0;
+        let back = u;
+        for (let k = 0; k < 80 && back > 0; k++) {
+          back = Math.max(0, back - 0.0012);
+          threadCurve.getPointAt(back, ahead);
+          ahead.project(camera);
+          if (ahead.z >= 1) break;
+          dx = (tipNdc.x - ahead.x) * camera.aspect;
+          dy = tipNdc.y - ahead.y;
+          if (Math.hypot(dx, dy) >= penLen) break;
         }
-        const inU = tgt >= 0 ? Math.min(u, nodeU[tgt]) : u;
-        threadCurve.getPointAt(Math.max(0, inU - step), ahead);
-        threadCurve.getPointAt(Math.max(step, inU), tipNdc);
-        ahead.project(camera);
-        tipNdc.project(camera);
-        let dx = (tipNdc.x - ahead.x) * camera.aspect;
-        let dy = tipNdc.y - ahead.y;
         const inLen = Math.hypot(dx, dy);
         if (inLen > 1e-6) {
           dx /= inLen;
           dy /= inLen;
-        }
-        if (tgt >= 0) {
-          threadCurve.getPointAt(nodeU[tgt], aimNdc);
-          aimNdc.project(camera);
-          tipNdc.copy(headPos).project(camera);
-          const ax = (aimNdc.x - tipNdc.x) * camera.aspect;
-          const ay = aimNdc.y - tipNdc.y;
-          const aLen = Math.hypot(ax, ay);
-          if (aimNdc.z < 1 && tipNdc.z < 1 && aLen > 1e-6) {
-            // Far from the set it points at it; close in, the way in takes over.
-            const k = smooth(clamp(aLen / 0.12));
-            dx = lerp(dx, ax / aLen, k);
-            dy = lerp(dy, ay / aLen, k);
-          }
         }
         // On the compass the pen is the needle: its middle on the pivot, as long as the rose,
         // pointing out along the last branch. It comes in on its nib and grows into place.
@@ -2185,7 +2182,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
             if (Math.abs(penSpin) > 0.01) dirty = true;
           } else {
             penSpin = 0;
-            arrowAngle += d * (1 - Math.exp(-dtH * 8));
+            arrowAngle += d * (1 - Math.exp(-dtH * 22));
           }
           if (Math.abs(d) > 0.002) dirty = true;
         }
