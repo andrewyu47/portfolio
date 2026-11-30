@@ -676,9 +676,12 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   const crowd = glow(CROWD);
   /** Which ring each light is in, scaled 0 to 10 (inner rings come on first). */
   const crowdRow = new Float32Array(CROWD);
+  /** Which of the five rings each light is in. */
+  const crowdRing = new Uint8Array(CROWD);
   /** The compass's pivot, where the thread arrives. */
   const fork = new THREE.Vector3(W.x, 0.06, W.z - 1);
   const ROSE = 4.2;
+  const CROWD_RINGS = [1.5, 1.85, 2.2, 2.55, 2.9].map((k) => k * ROSE);
   const roseMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false });
   const roseMesh = (() => {
     const pieces: THREE.BufferGeometry[] = [];
@@ -714,7 +717,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     const size = crowd.geometry.getAttribute('aSize') as THREE.BufferAttribute;
     const r = rng(200);
     // Five rings, with an opening toward the camera so the rose stays in view.
-    const rings = [1.5, 1.85, 2.2, 2.55, 2.9].map((k) => k * ROSE);
+    const rings = CROWD_RINGS;
     const span = (Math.PI * 2 * 300) / 360;
     const total = rings.reduce((x, rr) => x + rr, 0);
     let placed = 0;
@@ -725,6 +728,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
         pos.setXYZ(placed, fork.x + Math.cos(a) * rr, 0.32 + (r() - 0.5) * 0.1, fork.z + Math.sin(a) * rr);
         size.setX(placed, 0.62 + r() * 0.2);
         crowdRow[placed] = (ri / (rings.length - 1)) * 10;
+        crowdRing[placed] = ri;
         placed++;
       }
     });
@@ -755,6 +759,24 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   roseMesh.renderOrder = 1;
   crowd.renderOrder = 3;
   scene.add(floor, roseMesh, crowd, lamp);
+  // Water: the essay's words come down as drops on the pivot, and each drop sends a ripple
+  // across the floor that stops where a ring of the crowd stands and lights it (Andrew:
+  // transitions like the video's paper boat on water). One drop and one ripple per ring.
+  const RIPPLE_AT = (j: number) => 0.03 + j * 0.09;
+  const RIPPLE_LEN = 0.16;
+  const rippleMat = CROWD_RINGS.map(() => new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
+  const rippleGeo = new THREE.RingGeometry(0.985, 1, 128).rotateX(-Math.PI / 2);
+  const ripples = rippleMat.map((m) => {
+    const r = new THREE.Mesh(rippleGeo, m);
+    r.position.set(fork.x, 0.1, fork.z);
+    r.renderOrder = 2;
+    r.visible = false;
+    scene.add(r);
+    return r;
+  });
+  const drops = glow(CROWD_RINGS.length);
+  drops.renderOrder = 3;
+  scene.add(drops);
 
   // ---------- More: pages drifting past ----------
   // The side projects travel out the last branch, from the top to the right and a little
@@ -1066,10 +1088,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
         const f = frags.length ? frags[i % frags.length] : null;
         return f ? out.set(E.x + f.cx, E.y, E.z) : out.copy(E);
       }
-      case 'workshop': {
-        const j = (i * 3) % CROWD;
-        return out.set(crowdBase[j * 3], crowdBase[j * 3 + 1], crowdBase[j * 3 + 2]);
-      }
+      case 'workshop':
+        // Gathered over the pivot, where they fall as drops.
+        return out.set(fork.x + Math.sin(i * 2.4) * 0.5, 2.2 + (i % 9) * 0.45, fork.z + Math.cos(i * 2.4) * 0.5);
       default:
         return out.copy(drift[i % DRIFT].p);
     }
@@ -1895,7 +1916,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     const [wsAway, wsGrow] = flockAt('workshop', y);
     const dWs = camera.position.distanceTo(W);
     const nearWs = dWs < Math.max(80, fogFar) || ov > 0;
-    crowd.visible = roseMesh.visible = nearWs;
+    crowd.visible = roseMesh.visible = drops.visible = nearWs;
+    if (!nearWs) for (const r of ripples) r.visible = false;
     // No light at the fork: the cursor arriving there is enough.
     lamp.visible = false;
     // The floor and the rose come up together while the camera heads for the workshop.
@@ -1909,8 +1931,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     if (nearWs) {
       const al = crowd.geometry.getAttribute('aAlpha') as THREE.BufferAttribute;
       for (let i = 0; i < CROWD; i++) {
-        // On the way in they drift in the camera's path like fireflies, all lit, then settle.
-        const on = Math.max(clamp(wsP * 14 - crowdRow[i] * 1.1), wsAway * wsGrow);
+        // Dark until the ripple from the pivot reaches their ring.
+        const rf = (wsP - RIPPLE_AT(crowdRing[i])) / RIPPLE_LEN;
+        const on = Math.max(smooth(clamp((rf - 0.85) / 0.25)), clamp(ov));
         al.setX(i, on * Math.max(nearFade(dWs, 80), ov) * (0.8 + 0.2 * Math.sin(time * 1.6 + i * 2.3)));
       }
       al.needsUpdate = true;
@@ -1931,6 +1954,25 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
         cp.needsUpdate = true;
         crowdMoved = wsAway > 0;
       }
+      const da = drops.geometry.getAttribute('aAlpha') as THREE.BufferAttribute;
+      const dp = drops.geometry.getAttribute('position') as THREE.BufferAttribute;
+      const ds = drops.geometry.getAttribute('aSize') as THREE.BufferAttribute;
+      for (let j = 0; j < CROWD_RINGS.length; j++) {
+        const f = (wsP - RIPPLE_AT(j)) / RIPPLE_LEN;
+        // The drop falls just before its ripple starts.
+        const fall = clamp((f + 0.3) / 0.3);
+        dp.setXYZ(j, fork.x, 0.15 + 4.5 * (1 - fall * fall), fork.z);
+        da.setX(j, fall > 0 && fall < 1 ? wsLight * 0.9 : 0);
+        ds.setX(j, 0.5);
+        const show = f > 0 && f < 1.1 && ov < 0.01;
+        ripples[j].visible = show;
+        if (show) {
+          const r = CROWD_RINGS[j] * easeOut(clamp(f));
+          ripples[j].scale.setScalar(Math.max(0.01, r));
+          rippleMat[j].opacity = wsLight * 0.75 * (1 - smooth(clamp((f - 0.8) / 0.3)));
+        }
+      }
+      da.needsUpdate = dp.needsUpdate = ds.needsUpdate = true;
       const la = lamp.geometry.getAttribute('aAlpha') as THREE.BufferAttribute;
       const on = clamp(wsP * 3);
       la.setX(0, (0.6 + 0.4 * on) * wsLight);
@@ -2232,6 +2274,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     glowOf(sparks).set(w.spark);
     glowOf(skillHalo).set(w.lit);
     glowOf(crowd).set(w.lit);
+    glowOf(drops).set(w.lit);
+    for (const m of rippleMat) m.color.set(w.lit);
     glowOf(lamp).set(w.lamp);
     glowOf(crumbs).set(w.lit);
     (threadMat.uniforms.uColor.value as THREE.Color).set(w.lit);
