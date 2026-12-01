@@ -142,17 +142,17 @@ Title: Other things I've made.
 
 Short cards, one or two sentences each:
 
-- 2026: Six hands-on labs for the Claude platform. Each one starts with you guessing what will happen, then you build it and find out. All six ran against the real Claude API in November 2026.
-- 2026: agent-docs-eval. The public version of my Pinecone test. On its first run, both models answered 42 questions about this site. Without docs they got none right, and with docs they got all 42.
+- 2026: Six hands-on labs for the Claude platform. You guess what will happen, then build it and find out.
+- 2026: agent-docs-eval. The public version of my Pinecone test. Without docs, both models got 0 of 42 right. With docs, 42 of 42.
 - 2026: An interactive lesson on how an AI agent works, built from real recorded Claude API traffic.
 - 2026: A launch-day demo of MCP's newest features, explained like you're five.
-- SAGE. At a Splunk hackathon, we designed a helper where you draw a box around any part of the screen and an agent explains it from the docs. It won People's Choice and 2nd place overall.
-- 2025: DocOps Workbench. A tool that checks developer docs against the real API and the style guide, then suggests the fix.
 - 2026: QuickRamp. With a physician assistant, I started a tool that writes a day-by-day onboarding plan for new hires at small medical clinics.
-- 2026: Fold. Student group leaders paste in a messy list of names, and Fold turns it into a clean roster they can ask questions in plain English.
+- 2026: Fold. Paste in a messy list of names and get a clean roster you can ask questions in plain English.
 - 2026: A YouTube pipeline that turns one long video into captioned shorts, for about 8 cents a run.
-- making sense of modern mess. My Substack, mostly about AI and what it's doing to our jobs and our attention.
 - 2026: This site. You can connect your own Claude to it at andrewyu.app/mcp and ask it about my work.
+- 2025: DocOps Workbench. A tool that checks developer docs against the real API and the style guide, then suggests the fix.
+- SAGE. A hackathon helper: draw a box around anything on screen and an agent explains it from the docs. People's Choice and 2nd overall.
+- making sense of modern mess. My Substack, mostly about AI and what it's doing to our jobs and our attention.
 
 ---
 
