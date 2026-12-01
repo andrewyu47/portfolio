@@ -178,7 +178,7 @@ Stops (newest first, each one links back to its part of the page; the words afte
 
 Two short paragraphs, no timeline grid:
 
-It all started in 2014, when I graduated in English from UC Berkeley. From there I was a technical writer at Workday in 2015 and Splunk in 2020, spent the first half of 2026 at Pinecone, and joined Salesforce in July 2026.
+It all started in 2014, when I graduated in English from UC Berkeley.
 
 I've come to learn that people in the humanities who are willing to build with agents are best positioned to thrive in the age of AI.
 
