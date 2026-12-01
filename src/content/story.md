@@ -142,17 +142,17 @@ Title: Other things I've made.
 
 Short cards, one or two sentences each:
 
-- Six hands-on labs for the Claude platform. Each one starts with you guessing what will happen, then you build it and find out. All six ran against the real Claude API in November 2026.
-- agent-docs-eval. The public version of my Pinecone test. On its first run, both models answered 42 questions about this site. Without docs they got none right, and with docs they got all 42.
-- An interactive lesson on how an AI agent works, built from real recorded Claude API traffic.
-- A launch-day demo of MCP's new skills, background tasks, sign-off prompts and file uploads, explained like you're five and written the day they shipped.
+- 2026: Six hands-on labs for the Claude platform. Each one starts with you guessing what will happen, then you build it and find out. All six ran against the real Claude API in November 2026.
+- 2026: agent-docs-eval. The public version of my Pinecone test. On its first run, both models answered 42 questions about this site. Without docs they got none right, and with docs they got all 42.
+- 2026: An interactive lesson on how an AI agent works, built from real recorded Claude API traffic.
+- 2026: A launch-day demo of MCP's newest features, explained like you're five.
 - SAGE. At a Splunk hackathon, we designed a helper where you draw a box around any part of the screen and an agent explains it from the docs. It won People's Choice and 2nd place overall.
-- DocOps Workbench. A tool that checks developer docs against the real API and the style guide, then suggests the fix.
-- QuickRamp. With a physician assistant, I started a tool that writes a day-by-day onboarding plan for new hires at small medical clinics.
-- Fold. Student group leaders paste in a messy list of names, and Fold turns it into a clean roster they can ask questions in plain English.
-- A YouTube pipeline that turns one long video into captioned shorts, for about 8 cents a run.
+- 2025: DocOps Workbench. A tool that checks developer docs against the real API and the style guide, then suggests the fix.
+- 2026: QuickRamp. With a physician assistant, I started a tool that writes a day-by-day onboarding plan for new hires at small medical clinics.
+- 2026: Fold. Student group leaders paste in a messy list of names, and Fold turns it into a clean roster they can ask questions in plain English.
+- 2026: A YouTube pipeline that turns one long video into captioned shorts, for about 8 cents a run.
 - making sense of modern mess. My Substack, mostly about AI and what it's doing to our jobs and our attention.
-- This site. You can connect your own Claude to it at andrewyu.app/mcp and ask it about my work.
+- 2026: This site. You can connect your own Claude to it at andrewyu.app/mcp and ask it about my work.
 
 ---
 

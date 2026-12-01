@@ -20,13 +20,21 @@ const RULES: { starts: string; href: string }[] = [
   { starts: 'making sense of modern mess.', href: 'https://andrewyu3.substack.com/' },
 ];
 
-/** Each card's line with its link, or no link. */
-export function cardLinks(items: string[]): { item: string; link: CardLink | null }[] {
+/** A card line may open with its year, "2026: ...". The year shows as a small label. */
+function splitYear(line: string): { year: string | null; item: string } {
+  const m = line.match(/^(\d{4}): (.*)$/s);
+  return m ? { year: m[1], item: m[2] } : { year: null, item: line };
+}
+
+/** Each card's line with its year (or none) and its link, or no link. */
+export function cardLinks(lines: string[]): { item: string; year: string | null; link: CardLink | null }[] {
+  const parts = lines.map(splitYear);
+  const items = parts.map((p) => p.item);
   for (const r of RULES) {
     if (!items.some((item) => item.startsWith(r.starts))) throw new Error(`story.md has no "Other things I've made" card starting "${r.starts}"`);
   }
-  return items.map((item) => {
+  return parts.map(({ item, year }) => {
     const rule = RULES.find((r) => item.startsWith(r.starts));
-    return { item, link: rule ? { href: rule.href, external: /^https?:/.test(rule.href) } : null };
+    return { item, year, link: rule ? { href: rule.href, external: /^https?:/.test(rule.href) } : null };
   });
 }

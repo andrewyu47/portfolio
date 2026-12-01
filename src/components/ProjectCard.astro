@@ -11,10 +11,11 @@ import type { CardLink } from '../lib/cards';
 
 interface Props {
   item: string;
+  year?: string | null;
   link: CardLink | null;
 }
 
-const { item, link } = Astro.props;
+const { item, year, link } = Astro.props;
 const [first, rest] = lead(item);
 const outside = link?.external ? { target: '_blank', rel: 'noopener' } : {};
 ---
@@ -23,6 +24,7 @@ const outside = link?.external ? { target: '_blank', rel: 'noopener' } : {};
   {
     link ? (
       <a class="card__link" href={link.href} {...outside} data-card-link>
+        {year && <span class="card__year">{year}</span>}
         <p class="card__lead">{first}</p>
         {rest && <p class="card__rest">{rest}</p>}
         <span class="card__go" aria-hidden="true">{link.external ? '↗' : '→'}</span>
@@ -30,6 +32,7 @@ const outside = link?.external ? { target: '_blank', rel: 'noopener' } : {};
       </a>
     ) : (
       <>
+        {year && <span class="card__year">{year}</span>}
         <p class="card__lead">{first}</p>
         {rest && <p class="card__rest">{rest}</p>}
       </>

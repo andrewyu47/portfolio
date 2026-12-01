@@ -216,7 +216,7 @@ const jsonLd = {
       <div class="more__rail">
         <ul class="more__track" data-track>
           {
-            cardLinks(more.items).map(({ item, link }) => <ProjectCard item={item} link={link} />)
+            cardLinks(more.items).map(({ item, year, link }) => <ProjectCard item={item} year={year} link={link} />)
           }
         </ul>
       </div>

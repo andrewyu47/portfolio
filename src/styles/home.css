@@ -477,6 +477,13 @@ html.gl[data-ground='dusk'] .mast::after {
   letter-spacing: -0.012em;
   text-wrap: balance;
 }
+.card__year {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
 .card__rest {
   font-size: 1.0625rem;
   line-height: 1.5;
