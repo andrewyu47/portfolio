@@ -37,7 +37,7 @@ I co-wrote the course. It's 49 lessons and 46 short videos, ordered like belts i
 
 In July 2026 we ran a two-day, in-person intensive for 70+ people who had just come back into the job market after a year of foreign missions. They came to get set up and start building with Claude.
 
-Many were developers, and some worked in finance or outside tech entirely. We showed them what's changed and what's possible now with AI. Before and after, everyone took a survey on eight Claude skills. Of the 57 who answered both times, every one improved, and the average score doubled, from 15 to 30 out of 40.
+Many were developers, and some worked in finance or outside tech entirely. We showed them what's changed and what's possible now with AI. Before and after, everyone rated themselves on eight Claude skills. Of the 57 who answered both times, every one improved, and the average score doubled, from 15 to 30 out of 40.
 
 I led two sessions. The first was on Claude Skills, which are small packets of instructions Claude follows. I showed the one I use to tailor my resume, and the people who were job hunting built their own. The second kicked off the final project, where everyone builds a small tool that shows they can do the job, even before they get the job they want.
 
