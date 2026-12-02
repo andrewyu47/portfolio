@@ -66,20 +66,20 @@ const FOV = 40;
 
 /**
  * Each act has its own light, the way each beat of the reference video has its own world,
- * all within the one teal: the horizon glow brightens and dims, the fog thickens and thins,
+ * each in one of Andrew's Pantone swatches (Dec 1 2026): the horizon glow brightens and dims, the fog thickens and thins,
  * the stars come out, and at the workshop and after it a moon rises. No orange dawn or rose
  * dusk (Andrew: a warm sky right after the opening read as a bug). Kept dark enough that the
  * page's light text always reads.
  */
-type Mood = { glow: string; glowK: number; sun: string; sunK: number; sunEl: number; sunAz: number; sunSize: number; fog: number; stars: number };
+type Mood = { glow: string; accent: string; glowK: number; sun: string; sunK: number; sunEl: number; sunAz: number; sunSize: number; fog: number; stars: number };
 const MOODS: Record<string, Mood> = {
-  dojo: { glow: '#1f4f5c', glowK: 0.85, sun: '#e4f0ff', sunK: 0, sunEl: 0.3, sunAz: 0.3, sunSize: 0.018, fog: 1, stars: 0.3 },
-  sales: { glow: '#265f6c', glowK: 0.95, sun: '#e4f0ff', sunK: 0, sunEl: 0.3, sunAz: 0.3, sunSize: 0.018, fog: 0.95, stars: 0.2 },
-  pine: { glow: '#2f6f7b', glowK: 1.0, sun: '#e4f0ff', sunK: 0, sunEl: 0.3, sunAz: 0.3, sunSize: 0.018, fog: 0.9, stars: 0.15 },
-  splunk: { glow: '#1a3d48', glowK: 0.75, sun: '#e4f0ff', sunK: 0, sunEl: 0.3, sunAz: 0.3, sunSize: 0.018, fog: 1.12, stars: 0.12 },
-  essay: { glow: '#204c58', glowK: 0.8, sun: '#e4f0ff', sunK: 0, sunEl: 0.3, sunAz: 0.3, sunSize: 0.018, fog: 1.25, stars: 0.3 },
-  workshop: { glow: '#183a48', glowK: 0.8, sun: '#e4f0ff', sunK: 0.55, sunEl: 0.28, sunAz: 0.3, sunSize: 0.018, fog: 0.95, stars: 1 },
-  more: { glow: '#14343c', glowK: 0.7, sun: '#e4f0ff', sunK: 0.45, sunEl: 0.35, sunAz: 0.5, sunSize: 0.016, fog: 0.92, stars: 1 },
+  dojo: { glow: '#b7c59f', accent: '#b7c59f', glowK: 0.85, sun: '#e4f0ff', sunK: 0, sunEl: 0.3, sunAz: 0.3, sunSize: 0.018, fog: 1, stars: 0.3 },
+  sales: { glow: '#94cccf', accent: '#94cccf', glowK: 0.95, sun: '#e4f0ff', sunK: 0, sunEl: 0.3, sunAz: 0.3, sunSize: 0.018, fog: 0.95, stars: 0.2 },
+  pine: { glow: '#b7c8c1', accent: '#b7c8c1', glowK: 1.0, sun: '#e4f0ff', sunK: 0, sunEl: 0.3, sunAz: 0.3, sunSize: 0.018, fog: 0.9, stars: 0.15 },
+  splunk: { glow: '#6086a3', accent: '#6086a3', glowK: 0.75, sun: '#e4f0ff', sunK: 0, sunEl: 0.3, sunAz: 0.3, sunSize: 0.018, fog: 1.12, stars: 0.12 },
+  essay: { glow: '#e7d2bf', accent: '#e7d2bf', glowK: 0.8, sun: '#e4f0ff', sunK: 0, sunEl: 0.3, sunAz: 0.3, sunSize: 0.018, fog: 1.25, stars: 0.3 },
+  workshop: { glow: '#bda790', accent: '#bda790', glowK: 0.8, sun: '#e4f0ff', sunK: 0.55, sunEl: 0.28, sunAz: 0.3, sunSize: 0.018, fog: 0.95, stars: 1 },
+  more: { glow: '#9b979b', accent: '#94cccf', glowK: 0.7, sun: '#e4f0ff', sunK: 0.45, sunEl: 0.35, sunAz: 0.5, sunSize: 0.016, fog: 0.92, stars: 1 },
 };
 const D = 10; // camera distance to the paper sheet
 
@@ -2558,7 +2558,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     litGlowC.set(pal.css.amber).multiplyScalar(0.45);
     barLit.set(pal.css.amber);
     barDim.set(pal.world.bar).multiplyScalar(0.55);
-    const mixes: [string, number][] = [['#ffffff', 0.6], ['#ffffff', 0], ['#12868c', 0.7], ['#4a86c2', 0.55]];
+    const mixes: [string, number][] = [['#b7c59f', 0.85], ['#94cccf', 0.6], ['#6086a3', 0.85], ['#bda790', 0.85]];
     mixes.forEach(([c, k], i) => {
       barLitK[i].set(pal.css.amber).lerp(new THREE.Color(c), k);
       glowK[i].copy(barLitK[i]).multiplyScalar(0.45);
@@ -2620,6 +2620,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
   const moodGlow = new THREE.Color();
   const moodSun = new THREE.Color();
   const moodTmp = new THREE.Color();
+  const moodLit = new THREE.Color();
   const moodAnchors: { y: number; m: Mood }[] = [];
   /** Blends the two acts' lights the camera is between and sets the sky, fog and stars. */
   function applyMood(y: number, ov: number) {
@@ -2648,9 +2649,24 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     const dk = darkMode ? 0.8 : 1;
     const day = pal.world.day;
     moodGlow.set(a.glow).lerp(moodTmp.set(b.glow), t);
-    // By day the moods only tint the haze a little, and there is no moon.
-    skyU.uGlow.value.copy(baseGlow).lerp(moodGlow, day ? 0.18 : 0.75 * dk);
+    // Each act's glow is one of Andrew's Pantone swatches (Dec 1 2026). By night it is the
+    // swatch in shadow, dark enough for light type; by day the swatch itself tints the haze.
+    if (!day) moodGlow.multiplyScalar(0.42);
+    skyU.uGlow.value.copy(baseGlow).lerp(moodGlow, day ? 0.5 : 0.8 * dk);
     skyU.uGlowK.value = lerp(a.glowK, b.glowK, t) * (1 - 0.5 * ov) * (day ? 0.7 : 1);
+    // What is lit in the world (seats, thread, crowd, compass) takes the act's swatch too. By
+    // day it is the swatch in shade, so it still reads against the pale sky.
+    moodLit.set(a.accent).lerp(moodTmp.set(b.accent), t);
+    if (day) moodLit.multiplyScalar(0.62);
+    lit.copy(moodLit);
+    for (const o of [seatGlow, skillHalo, crowd, drops, crumbs, nodes, carriers]) glowOf(o).copy(moodLit);
+    for (const m of rippleMat) m.color.copy(moodLit);
+    (threadMat.uniforms.uColor.value as THREE.Color).copy(moodLit);
+    (dotsMat.uniforms.uColor.value as THREE.Color).copy(moodLit);
+    skillCore.material.color.copy(moodLit);
+    creaseMat.color.copy(moodLit);
+    roseNorth.color.copy(moodLit);
+    needleN.color.copy(moodLit);
     moodSun.set(a.sun).lerp(moodTmp.set(b.sun), t);
     skyU.uSunCol.value.copy(moodSun);
     skyU.uSunK.value = day ? 0 : lerp(a.sunK, b.sunK, t) * dk;

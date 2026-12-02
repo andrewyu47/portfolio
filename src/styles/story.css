@@ -625,10 +625,11 @@ html.pine-hover main {
 
 /* Each condition lights in its own shade of teal, so moving between rows reads as a change
    (Andrew). The 3D bars use the same four shades (world.ts colorBars). */
-.play__row[data-cond='0'] { --shade: color-mix(in srgb, var(--amber) 40%, #ffffff); }
-.play__row[data-cond='1'] { --shade: var(--amber); }
-.play__row[data-cond='2'] { --shade: color-mix(in srgb, var(--amber) 30%, #12868c); }
-.play__row[data-cond='3'] { --shade: color-mix(in srgb, var(--amber) 45%, #4a86c2); }
+/* Each condition in one of Andrew's Pantone swatches: Foam Green, Aqua Splash, Niagara, Cuban Sand. */
+.play__row[data-cond='0'] { --shade: #b7c59f; }
+.play__row[data-cond='1'] { --shade: #94cccf; }
+.play__row[data-cond='2'] { --shade: #6086a3; }
+.play__row[data-cond='3'] { --shade: #bda790; }
 .play .chart__row--key .play__bar {
   background: var(--shade, var(--amber));
 }

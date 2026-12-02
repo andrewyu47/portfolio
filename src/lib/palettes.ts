@@ -82,7 +82,7 @@ export const palettes: Palette[] = [
       // sky over a mint-white haze, white paper and grey-teal pages, teal for what is lit, and
       // black type over it all.
       css: {
-        paper: '#f5f7f6', paper2: '#e6ecea', ink: '#0b0d0e', ink2: '#555d5f', amberInk: '#1f5a69',
+        paper: '#f2ede3', paper2: '#e4dac7', ink: '#0b0d0e', ink2: '#555d5f', amberInk: '#1f5a69',
         dusk: '#dcebe8', dusk2: '#cfe2de', onDusk: '#0b1417', mist: '#3a4a4d', amber: '#1f5a69',
       },
       world: {

@@ -182,7 +182,7 @@ test.describe('home page story', () => {
     await expect(html).toHaveAttribute('data-mode', 'light');
     // The teal accent on paper, by day.
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--amber-ink').trim())).toBe('#1f5a69');
-    expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--paper').trim())).toBe('#f5f7f6');
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--paper').trim())).toBe('#f2ede3');
     expect(errors, 'console errors').toEqual([]);
   });
 
