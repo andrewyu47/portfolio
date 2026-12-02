@@ -150,9 +150,9 @@ Short cards, one or two sentences each:
 - 2026: Fold. Paste in a messy list of names and get a clean roster you can ask questions in plain English.
 - 2026: A YouTube pipeline that turns one long video into captioned shorts, for about 8 cents a run.
 - 2026: This site. You can connect your own Claude to it at andrewyu.app/mcp and ask it about my work.
+- 2026: making sense of modern mess. My Substack, mostly about AI and what it's doing to our jobs and our attention.
 - 2025: DocOps Workbench. A tool that checks developer docs against the real API and the style guide, then suggests the fix.
-- SAGE. A hackathon helper: draw a box around anything on screen and an agent explains it from the docs. People's Choice and 2nd overall.
-- making sense of modern mess. My Substack, mostly about AI and what it's doing to our jobs and our attention.
+- 2025: SAGE. A hackathon helper: draw a box around anything on screen and an agent explains it from the docs. People's Choice and 2nd overall.
 
 ---
 
