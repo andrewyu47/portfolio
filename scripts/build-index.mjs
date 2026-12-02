@@ -102,7 +102,7 @@ const writing = readCollection('writing', (slug, d) => d.externalUrl ? '' : plac
 // ---- story.md: the home page's sections, with the anchor each one lives at ----
 
 const ANCHORS = { 'Opening': 'top', '1.': 'dojo', '2.': 'salesforce', '3.': 'pinecone', '4.': 'splunk', '4b.': 'essay', '5.': 'workshop', '5b.': 'livestream', '6.': 'more', '7.': 'roots', '7b.': 'timeline', '8.': 'end' };
-const DIRECTIONS = [/^\(.*\)$/, /^Short cards, /, /^One short paragraph, /, /^Links \(/, /^Stops \(/];
+const DIRECTIONS = [/^\(.*\)$/, /^Short cards, /, /^One short paragraph, /, /^Two short paragraphs, /, /^Links \(/, /^Stops \(/];
 const story = fs
   .readFileSync(path.join(root, 'src/content/story.md'), 'utf8')
   .split(/^## /m)
@@ -122,7 +122,30 @@ const story = fs
   })
   .filter((s) => s.heading !== 'Loading screen');
 
-const index = { site: SITE, profile, work, lessons, writing, timeline };
+// The side-project cards' links, read from src/lib/cards.ts so an agent gets the same URL a
+// visitor clicks. A card line may open with its year ("2026: ..."), kept as `year`.
+const cardRules = [...fs.readFileSync(path.join(root, 'src/lib/cards.ts'), 'utf8').matchAll(/\{ starts: '((?:[^'\\]|\\.)*)', href: '([^']+)' \}/g)].map(
+  (m) => ({ starts: m[1].replace(/\\'/g, "'"), href: m[2].startsWith('/') ? SITE + m[2] : m[2] }),
+);
+// The home page, section by section, for the MCP search (it is the newest telling of the work).
+const home = story
+  .filter((s) => s.title || s.lines.length)
+  .map((s) => ({
+    title: s.title ?? s.heading.replace(/^\d+\.\s*/, '').replace(/\s*\(.*\)$/, ''),
+    url: s.url,
+    text: s.lines.join('\n\n'),
+    cards: s.url.endsWith('#more')
+      ? s.lines
+          .filter((l) => l.startsWith('- '))
+          .map((l) => {
+            const m = /^- (?:(\d{4}): )?(.*)$/.exec(l);
+            const rule = cardRules.find((r) => m[2].startsWith(r.starts));
+            return { year: m[1] ?? null, text: m[2], url: rule?.href ?? s.url };
+          })
+      : undefined,
+  }));
+
+const index = { site: SITE, profile, work, lessons, writing, timeline, home };
 
 const outDir = path.join(root, 'src/data/generated');
 fs.mkdirSync(outDir, { recursive: true });

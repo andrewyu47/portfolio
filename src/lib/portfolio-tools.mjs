@@ -102,6 +102,17 @@ function documents(index) {
   for (const w of index.writing ?? []) {
     docs.push({ kind: 'writing', title: w.title, url: w.url, lead: w.summary ?? '', text: w.text });
   }
+  // The home page: each section, and each side-project card on its own with the page it opens.
+  for (const h of index.home ?? []) {
+    if (h.cards) {
+      for (const c of h.cards) {
+        const [title, ...rest] = c.text.split(/(?<=\.) /);
+        docs.push({ kind: 'project', title: title.replace(/\.$/, ''), url: c.url, lead: c.year ?? '', text: rest.join(' ') || c.text });
+      }
+    } else if (h.text) {
+      docs.push({ kind: 'home page', title: h.title, url: h.url, lead: '', text: h.text });
+    }
+  }
   if (index.timeline?.length) {
     docs.push({
       kind: 'timeline',
