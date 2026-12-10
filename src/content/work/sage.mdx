@@ -1,7 +1,7 @@
 ---
 title: "SAGE"
-outcome: "A hackathon project at Splunk: draw a box around any part of a product screen, and an agent answers from the docs beside it."
-summary: "An in-product help agent that explains the exact element a user boxes, designed so every box also tells the product team where people get stuck."
+outcome: "A hackathon project at Splunk where users draw a box around any part of a product screen and an agent answers from the docs beside it."
+summary: "An in-product help agent that explains the exact element a user boxes, designed so every box also shows the product team where people get stuck."
 org: "Splunk"
 role: "Project lead"
 period: "2025"
@@ -20,20 +20,20 @@ internal: true
 
 ## What it does
 
-SAGE stands for Selection Agent with Guided Explanations. In a complex enterprise dashboard, a user runs into a metric, a chart, or an abbreviation they do not understand. Instead of typing a question into a chatbot, they draw a box around it. SAGE captures the DOM and HTML context of the box, retrieves the matching documentation, and answers in a popup next to the element.
+SAGE stands for Selection Agent with Guided Explanations. When a user runs into an unfamiliar metric or abbreviation in a complex enterprise dashboard, they draw a box around it instead of typing a question into a chatbot, and SAGE answers in a popup next to the element. The agent captures the box's DOM and HTML context and pulls the matching documentation.
 
-I led the project and designed the architecture. It won the People's Choice Award and placed second overall at an AI hackathon.
+I led the project and designed the architecture for an AI hackathon, where it won the People's Choice Award and placed second overall.
 
 ## The problem
 
-I call these moments paper cuts. A confused user opens a new tab to search the docs, asks a teammate, or stops using the feature. The product team hears about it later in a support ticket, often weeks after the frustration, and a ticket rarely says which button or label caused it.
+I call these moments paper cuts, because a confused user ends up opening a new tab to search the docs or asking a teammate. Sometimes they just stop using the feature. When the product team hears about the frustration in a support ticket, often weeks later, the ticket rarely says which button or label caused it.
 
 ## What the product team would get
 
-The design also serves the product team. Each box would be logged as an analytics event in Pendo, and together the boxes would map where people stop to ask: the button, label, or chart they had to ask about. An ordinary heatmap records only clicks.
+Each box would also log an analytics event in Pendo. Together, those boxes would map the specific chart or label where people stopped to ask, while an ordinary heatmap only records clicks.
 
 ## From repeated questions to a ticket
 
-When one element draws enough questions, such as "What does Health Score mean?", a threshold rule in the design opens a Jira ticket with the element ID, how often it was boxed, and the topics of the questions. The backlog would then fill with fixes that have a count behind them.
+When one element draws enough questions, such as "What does Health Score mean?", a threshold rule in the design opens a Jira ticket for that element ID. The ticket includes how often it was boxed and the question topics, so fixes would enter the backlog with a count behind them.
 
-The Pendo and Jira steps were designed, not built.
+I designed the Pendo and Jira steps, though they were not built.

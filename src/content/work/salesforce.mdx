@@ -1,6 +1,6 @@
 ---
 title: "Who owns an agent skill after it ships"
-outcome: "I proposed an ownership model for agent skills at Salesforce: the docs are the source, and evals run with and without the docs are the proof."
+outcome: "I proposed an ownership model for agent skills at Salesforce, using the docs as the source and evals run with and without the docs as the proof."
 summary: "Lead Technical Writer on a three-person innovation team that ships quickstarts, starter kits, agent skills, and demos for developers."
 org: "Salesforce"
 role: "Lead Technical Writer"
@@ -17,22 +17,22 @@ internal: true
 
 ## The gap
 
-An agent skill is a document. It is instructional Markdown that teaches an agent how to help someone use software. Skills are cheap to write, so they multiply, and the hard question comes after one ships: who keeps it right? When a product changes, the docs get updated. The skill that says the same thing in a different file often does not, and the agent reads the skill.
+An agent skill is an instructional Markdown document that teaches an agent how to help someone use software. Skills are cheap to write, so they multiply, and after one ships someone has to keep it right. When a product changes, the docs get updated. A skill that says the same thing in a different file often does not, even though that file is what the agent reads.
 
-I work on a three-person innovation team that ships quickstarts, starter kits, agent skills, and demos for developers. That work sits right on this gap, so I wrote down how I think it should be closed. This page describes the idea in general terms and carries no internal detail.
+I work on a three-person innovation team that ships quickstarts, starter kits, agent skills, and demos for developers. Since that work sits right on this gap, I wrote down how I think it should be closed, and this page describes the idea in general terms with no internal detail.
 
 ## What I proposed
 
-**Source.** A skill should come from the same guidance that feeds the docs, owned by the same writer, so the two cannot drift apart.
+A skill should come from the same source guidance that feeds the docs, with the same writer owning both so the two cannot drift apart.
 
-**Proof.** Run a realistic developer task with the docs and without them, and compare. Building evals like this is part of my job, along with agentic workflows. The method is the one from my Pinecone eval: [The score that lied](/work/the-score-that-lied).
+For proof, you run a realistic developer task with and without the docs and compare, using the method from my Pinecone eval in [The score that lied](/work/the-score-that-lied). Building evals like this is part of my job, along with agentic workflows.
 
 ## Why the description is writing work
 
-A skill's description is the part people skim past, and it matters most. It is what the model reads to decide whether to use the skill at all. A vague description means a good skill never loads, or loads for the wrong task. Getting it right means naming the task the way a developer would ask for it and drawing a clear line around what the skill does not cover. Technical writers already do that with page titles and summaries.
+People skim past a skill's description, even though it matters most. Because that description is what the model reads to decide whether to use the skill at all, a vague one means a good skill never loads, or loads for the wrong task. Writing it well is the same work technical writers already do on page titles and summaries, naming the task the way a developer would ask for it and drawing a clear line around what the skill does not cover.
 
 ## Teaching coworkers
 
-I teach AI to the people I work with and give lightning talks. I start with the boring, repeatable parts of the job, because that is where people see time come back first. Then I teach the loop: give the agent a clear goal and a way to check its own work, and let it try, check, and try again until it succeeds or needs a person.
+I teach AI to the people I work with and give lightning talks, starting with the boring, repeatable parts of the job because that is where people see time come back first. From there I teach how to run an agent in a loop. You give it a clear goal and a way to check its own work, then let it keep trying and checking until it succeeds or needs a person.
 
 Beyond the team, I work on AI strategy and on how the writer role changes for my organization, and I have pitched that work to my VP.

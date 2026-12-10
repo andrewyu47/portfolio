@@ -1,7 +1,7 @@
 ---
 title: "QuickRamp"
-outcome: "QuickRamp writes a day-by-day onboarding plan for a new hire at a small medical clinic, streaming it in seconds, with competency checks a supervisor can run."
-summary: "A project I co-founded with a practicing physician assistant: a plan generator that draws on each clinic's own procedures through retrieval."
+outcome: "QuickRamp writes a day-by-day onboarding plan for a new hire at a small medical clinic and streams it in seconds, with competency checks a supervisor can run."
+summary: "I co-founded this plan generator with a practicing physician assistant. It draws on each clinic's own procedures through retrieval."
 org: "Co-founded startup"
 role: "Co-founder and engineer"
 period: "Repository created April 2026"
@@ -21,24 +21,24 @@ verify:
 
 ## The problem
 
-QuickRamp is for small medical clinics that train a new hire by having them shadow a colleague. Shadowing leaves no written plan, and no way to tell whether the new hire learned the EHR workflow or only watched someone else use it.
+QuickRamp is for small medical clinics where a new hire trains by shadowing a colleague. No written plan comes out of it, and there is no way to tell whether the hire learned the EHR workflow or only watched someone else use it.
 
 ## What the manager gets
 
-The manager fills in a short form: the role (MA, PA, NP, front office, billing, or office manager), the specialty (family medicine, urgent care, pediatrics, and others), the hire's experience level, and how long training should run. They can set the level of detail and weight the plan toward clinical skills, EHR training, or compliance.
+A manager fills out a short form covering the hire's role (MA, PA, NP, front office, billing, or office manager), their experience level, how long training should run, and the clinic's specialty (family medicine, urgent care, pediatrics, and others). They set the level of detail and can weight the plan toward clinical skills, EHR training, or compliance.
 
-The plan comes back with a checklist for before day one and daily tasks and learning objectives grouped by week. It also has competency scenarios a supervisor runs to confirm the hire knows the material, and success metrics with target timelines and red flags. The manager checks off tasks as the hire completes them, and progress is saved between sessions.
+The plan comes back with a checklist for before day one, followed by daily tasks and learning objectives grouped by week. It includes competency scenarios a supervisor runs to confirm the hire knows the material, plus success metrics with target timelines and red flags. The manager checks off tasks as the hire completes them, and progress saves between sessions.
 
 ## Decisions I made
 
-**Each clinic gets its own retrieval.** Every signed-in user gets an isolated Pinecone Assistant. When a clinic uploads its procedures or EHR guides, the generator pulls from them, so a plan for a clinic on eClinicalWorks reads differently from one on Epic.
+Every signed-in user gets an isolated Pinecone Assistant so each clinic has its own retrieval. When a clinic uploads its procedures or EHR guides, the generator pulls from them, which means a plan for a clinic on eClinicalWorks reads differently from one on Epic.
 
-**Haiku, not Sonnet.** Writing a plan is a structured writing task, not a hard reasoning problem, so I used Claude Haiku 4.5. Streaming puts the first lines on screen right away.
+I picked Claude Haiku 4.5 over Sonnet because generating a plan is a structured writing task rather than a hard reasoning problem, and streaming puts the first lines on screen right away.
 
-**One free plan before signup.** Anyone gets one plan per browser without an account, and unlimited plans with a free one. Clinic managers are not early adopters, so the first plan had to cost them nothing.
+Clinic managers are not early adopters, so the first plan had to cost them nothing. Anyone can generate one plan per browser without an account, and a free account gives them unlimited plans.
 
-**No patient data.** Plans are generated without any personal information, and the prompt tells the model to keep it that way.
+Plans are generated without patient data or personal information, and the prompt tells the model not to include any.
 
 ## Where it stands
 
-QuickRamp is in validation. The goal is to get it into 10 to 20 clinics through my co-founder's clinical network. Paid tiers with progress emails and a dashboard for managers overseeing several hires are next.
+QuickRamp is in validation, and our goal is to get it into 10 to 20 clinics through my co-founder's clinical network. From there we plan to add paid tiers with progress emails and a dashboard for managers overseeing several hires.
