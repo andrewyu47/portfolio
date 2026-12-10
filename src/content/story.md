@@ -2,8 +2,8 @@
 
 This file is the only source of copy for the new one-page portfolio. Use it word for word.
 Rules for anyone editing it: write like Andrew talking to a friend who asked "so what do you do?"
-Short sentences. Plain words. No em dashes. No lists of three for rhythm. No sales words.
-Every number here is checked. Do not add new ones.
+Use short sentences and plain words. Leave out em dashes and sales words, and avoid lists of three for rhythm.
+Every number here is checked, so do not add new ones.
 
 ---
 
@@ -18,11 +18,11 @@ Andrew Yu
 
 Hi! I'm Andrew.
 
-I teach humans how to build with AI, and I write the docs they learn from.
+I teach people how to build with AI and write the docs they learn from.
 
-Currently I'm a Lead Technical Writer at Salesforce, in AI Developer Experience. I'm also Director of AI Enablement at Claude Dojo, a nonprofit that teaches people how to use Claude Code.
+Right now I work at Salesforce as a Lead Technical Writer in AI Developer Experience. I'm also Director of AI Enablement at Claude Dojo, a nonprofit that teaches people to use Claude Code.
 
-Here are some highlights of my work and interests. You can switch to day mode or turn on sound with the buttons at the top right.
+Below is some of the work I've done and a few other things I spend time on. The buttons at the top right switch to day mode or turn on sound.
 
 ---
 
@@ -31,9 +31,9 @@ Here are some highlights of my work and interests. You can switch to day mode or
 Eyebrow: Recent project
 Title: I market to builders by building.
 
-Builder Signal is an agent I built on Google Cloud. It reads where builders get stuck on Google's agent tools, then ships a fix: a working code sample, live on Cloud Run, plus a memo for the product team.
+Builder Signal is an agent I built on Google Cloud to read where builders get stuck on Google's agent tools. To fix what it finds, it ships a working code sample live on Cloud Run alongside a memo for the product team.
 
-Its first run read 595 GitHub issues and found 33 blockers. The first sample, written from memory, was 734 lines and didn't fix the problem. After I grounded it in one page of current facts, the next one was 38 lines and did.
+On its first run, it read 595 GitHub issues and found 33 blockers. Its first code sample, written from memory, ran to 734 lines without fixing the problem, so I grounded the agent in one page of current facts and the next sample solved it in 38 lines.
 
 Media: the demo video, from the first real run
 
@@ -46,17 +46,17 @@ Links (recent): See the code on GitHub
 Eyebrow: Claude Dojo
 Title: I've taught 100+ people to build with Claude Code.
 
-Along with my fellow instructors, I teach Claude Code to people who might never have opened a terminal. Our community lives on Skool.
+Alongside the other instructors, I teach Claude Code to people who may never have opened a terminal. Our community is on Skool.
 
-I co-wrote the course. It's 49 lessons and 46 short videos, ordered like belts in a martial art so you can see your progress.
+I co-wrote the course, which runs through 49 lessons and 46 short videos organized like martial arts belts so you can see your progress.
 
-In July 2026 we ran a two-day, in-person intensive for 70+ people who had just come back into the job market after a year of foreign missions. They came to get set up and start building with Claude.
+In July 2026, we ran a two-day, in-person intensive for 70+ people returning to the job market after a year of foreign missions. They came to get set up and start building with Claude.
 
-Many were developers, and some worked in finance or outside tech entirely. We showed them what's changed and what's possible now with AI. Before and after, everyone rated themselves on eight Claude skills. Of the 57 who answered both times, every one improved, and the average score doubled, from 15 to 30 out of 40.
+Many in the room were developers, though some worked in finance or outside tech altogether. We walked through what had changed in AI and what is possible with it now. Everyone rated themselves on eight Claude skills before and after, and all 57 people who answered both times improved, with the average score doubling from 15 to 30 out of 40.
 
-I led two sessions. The first was on Claude Skills, which are small packets of instructions Claude follows. I showed the one I use to tailor my resume, and the people who were job hunting built their own. The second kicked off the final project, where everyone builds a small tool that shows they can do the job, even before they get the job they want.
+I led two of the sessions, starting with one on Claude Skills, which are small packets of instructions that Claude follows. I showed the skill I use to tailor my resume, and the people who were job hunting built their own. My second session kicked off the final project, where everyone builds a small tool showing they can do the work before they get the job they want.
 
-I also wrote a rap with Claude about the 15 Claude Code terms worth remembering. It got the right reactions from the crowd.
+I also wrote a rap with Claude about the 15 Claude Code terms worth remembering, and it got the right reactions from the crowd.
 
 Media: the 55-second clip of me opening the final project · Rap of 15 Claude Terms · The full 2:54 walkthrough of how I made the rap
 
@@ -67,11 +67,11 @@ Media: the 55-second clip of me opening the final project · Rap of 15 Claude Te
 Eyebrow: Salesforce
 Title: Helping AI agents give developers the right answer.
 
-I'm on a Tiger Team at Salesforce that's reshaping what our work looks like in the age of AI. We write starter code and examples, build evals of agent skills, and produce demos that show developers real use cases.
+At Salesforce, I'm on a Tiger Team figuring out what our work looks like now with AI. We write starter code and examples, and we put together demos showing developers real use cases. Alongside that, we build evals for agent skills.
 
-I work on the Salesforce Development Plugin for Claude Code, which calls skills and relevant MCP servers, and recommends other plugins that help a Salesforce developer. I also build evals that give an agent different conditions, like a real task with the docs and again without them. If the result doesn't change, the docs aren't actually helping.
+I work on the Salesforce Development Plugin for Claude Code, which calls skills and relevant MCP servers and suggests other plugins that help a Salesforce developer. I also build evals to test an agent under different conditions, like running a real task with the docs and again without them, since unchanged results mean the docs aren't helping.
 
-I also watch what builders actually do. In the plugin's first weeks, skill-call telemetry showed developers reaching to build React apps. I made the case to the team, wrote the guide, and Build an Internal React App went live two weeks in.
+I keep an eye on what builders are doing in practice, too. During the plugin's first weeks, skill-call telemetry showed developers trying to build React apps. After I made the case to the team and wrote the guide, Build an Internal React App went live two weeks in.
 
 ---
 
@@ -99,11 +99,11 @@ Chart data (share of tasks finished):
 Eyebrow: Splunk
 Title: Getting 60+ writers onto AI, safely.
 
-I was at Splunk for more than five years, first as a Senior Staff Technical Writer and then managing a team of six writers.
+I spent more than five years at Splunk, first as a Senior Staff Technical Writer and later managing a team of six writers.
 
-When generative AI showed up, people were already using it, each in their own way. I started the IX AI Council, a small group in Splunk's Information Experience team, to set some ground rules. We picked approved tools, wrote a data policy, built a shared prompt library, and agreed that a person reviews every AI draft.
+Once generative AI arrived, people were already using it in their own ways, so I started a small group in Splunk's Information Experience team called the IX AI Council to set some ground rules. We picked approved tools and wrote a data policy, then built a shared prompt library and agreed that a person would review every AI draft.
 
-Then I trained more than 60 technical writers. We shipped docs about 25% faster, and the whole trial had zero legal or compliance problems.
+From there, I trained more than 60 technical writers. During the trial, we shipped docs about 25% faster with zero legal or compliance problems.
 
 Numbers: 60+ writers taught · 25% faster to ship · 0 legal or compliance problems
 
@@ -114,17 +114,17 @@ Numbers: 60+ writers taught · 25% faster to ship · 0 legal or compliance probl
 Eyebrow: Writing
 Title: LeCun, C.S. Lewis, and the limits of language.
 
-In 2022 I gave a lightning talk at Splunk called "The Limitations of Language." I found out later that Yann LeCun and Jacob Browning had published nearly the same argument about AI a few months before.
+In 2022, I gave a lightning talk at Splunk titled "The Limitations of Language." Later on, I found out Yann LeCun and Jacob Browning had published nearly the same argument about AI a few months before my talk.
 
-They argued that words are a compressed copy of the world and a lot gets lost along the way. C.S. Lewis made a similar point decades earlier in an essay called "Transposition."
+Their point was that words are a compressed copy of the world, with a lot lost along the way. Decades earlier, C.S. Lewis made a similar observation in his essay "Transposition."
 
-The idea started earlier, in 2012, when I was studying English at Berkeley and got into a heated argument over chat. In a moment of frustration, I typed a sentence that became the core of my research: "The limitations of language force people to say things they don't mean and mean things they don't say."
+For me, the idea went back to 2012, when I was studying English at Berkeley and got into a heated argument over chat. Out of frustration, I typed, "The limitations of language force people to say things they don't mean and mean things they don't say." That line became the core of my research.
 
-I didn't realize it at the time, but I was defining the exact mechanism of AI hallucination. An AI operates entirely on the surface layer of language. When it hallucinates, it is quite literally saying things it doesn't mean.
+I had no idea at the time, yet that same dynamic is the mechanism behind AI hallucination. Because an AI works entirely on the surface layer of language, when it hallucinates it is literally saying things it doesn't mean.
 
-AI optimizes for the probable. Humans optimize for the true.
+An AI optimizes for probability, whereas humans care about what's true.
 
-I still write, mostly on my Substack, making sense of modern mess. These days that means AI and what it's doing to our jobs and our attention.
+I still write, mostly on my Substack, making sense of modern mess. Lately I've focused on AI and how it's affecting our jobs and attention.
 
 Links (essay): Read the essay on LinkedIn · Read my Substack
 
@@ -135,9 +135,9 @@ Links (essay): Read the essay on LinkedIn · Read my Substack
 Eyebrow: Workshop
 Title: A workshop for 200+ people.
 
-In July 2024 I gave a workshop called Positioning Yourself to Optimize Decision-Making to more than 200 people at an All-Team Training Retreat.
+In July 2024, I gave a workshop called Positioning Yourself to Optimize Decision-Making to more than 200 people at an All-Team Training Retreat.
 
-It's about positioning yourself strategically so you're set up for success. I try to do the same thing when I teach AI, showing people how to use it as a positioning tool so they're prepared and well positioned to succeed as job applicants.
+The workshop focuses on being deliberate about how you position yourself so you're ready to succeed. I try to take the same approach when I teach AI, showing job applicants how to use it to prepare and put themselves on stronger footing.
 
 ---
 
@@ -146,7 +146,7 @@ It's about positioning yourself strategically so you're set up for success. I tr
 Eyebrow: Livestream
 Title: The whole New Testament, out loud, in 15 hours.
 
-In June 2023 I livestreamed myself reading the whole New Testament out loud, start to finish. It took 15 hours, and it was a fundraiser for Children's Hunger Fund.
+In June 2023, I spent 15 hours on a livestream reading the whole New Testament out loud from start to finish as a fundraiser for Children's Hunger Fund.
 
 Links (livestream): Watch the livestream
 
@@ -196,9 +196,9 @@ Stops (newest first, each one links back to its part of the page; the words afte
 
 Two short paragraphs, no timeline grid:
 
-It all started in 2014, when I graduated in English from UC Berkeley.
+This started for me in 2014, when I graduated from UC Berkeley in English.
 
-I've come to learn that people in the humanities who are willing to build with agents are best positioned to thrive in the age of AI.
+Over the years I've found that people from the humanities, if they're willing to build with agents, are in the best spot to do well with AI.
 
 ---
 
@@ -206,6 +206,6 @@ I've come to learn that people in the humanities who are willing to build with a
 
 Thanks for scrolling this far.
 
-If you want the short version, here's my resume. If you want the code, it's on GitHub.
+For the short version, here's my resume, and if you're looking for the code, it's on GitHub.
 
 Links (small, at the very end only): LinkedIn · Substack

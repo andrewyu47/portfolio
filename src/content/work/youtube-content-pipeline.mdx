@@ -1,7 +1,7 @@
 ---
 title: "YouTube content pipeline"
 outcome: "A pipeline that turns one long-form video into captioned vertical shorts matched to what is trending on YouTube, for about $0.08 a run. A second pipeline researches what to film next."
-summary: "Built for a media team that wanted more YouTube Shorts: scripts from transcription to captioned 9:16 video, run from one dashboard."
+summary: "I built this for a media team that wanted more YouTube Shorts. One dashboard runs the scripts from transcription to captioned 9:16 video."
 org: "Personal project"
 role: "Solo builder"
 period: "Repository created February 2026"
@@ -19,32 +19,32 @@ verifyNote: "The repository is private."
 
 ## The problem
 
-A media team wanted more YouTube Shorts. Finding three or four short-worthy moments in a 45-minute video took longer than recording the video. Working out what was trending meant hours of scrolling with nothing written down. Clips analyzed last month were forgotten, and trends spotted two weeks ago were not tracked.
+A media team wanted more YouTube Shorts, but it took longer to find three or four short-worthy moments in a 45-minute video than it did to record it. Looking for trends meant hours of scrolling with nothing written down, so whatever they spotted two weeks ago went untracked and the clips they analyzed last month got forgotten.
 
 ## Two pipelines, one dashboard
 
-The shorts pipeline takes a raw video file and produces vertical shorts (9:16, 1080 by 1920) with titles, descriptions, and styled captions. It runs in five steps: transcribe, analyze, scout trends, match clips to trends, and render.
+The shorts pipeline takes a raw video file and turns out 9:16 vertical shorts (1080 by 1920) with styled captions, plus titles and descriptions. It runs through five steps to transcribe, analyze, scout trends, match clips to trends, and render.
 
-The research pipeline scrapes what is performing on YouTube now, clusters the openings, and writes a filming plan with scripted hooks and talking points.
+The research pipeline scrapes what is performing on YouTube now and clusters the openings. Then it writes a filming plan with scripted hooks and talking points.
 
 ## Matching clips to trends
 
-The first version matched clips to trending topics by keyword, and it was bad. "Trust Through Time" matched "Pizza On Time." Keywords cannot see that a clip about spiritual blindness belongs next to a trending video about cognitive biases.
+My first version matched clips to trending topics by keyword, which was bad enough that "Trust Through Time" matched "Pizza On Time." A keyword check cannot tell that a clip about spiritual blindness belongs next to a trending video about cognitive biases.
 
-I replaced it with three layers that trade cost for accuracy. Pinecone embeddings narrow 200+ trending shorts to about 20 candidates per clip. Claude Haiku makes a quick yes or no call to remove false positives. Claude Sonnet scores the pairs that survive on theme, audience overlap, and angle. Matching stays under $0.10 per run.
+I replaced that with three layers so I could trade cost for accuracy and still keep matching under $0.10 per run. Pinecone embeddings narrow 200+ trending shorts down to about 20 candidates for each clip. Claude Haiku then makes a quick yes or no call to remove false positives, and Claude Sonnet scores the surviving pairs on theme and audience overlap as well as angle.
 
 ## Details that mattered
 
-Transcription runs locally with faster-whisper instead of the OpenAI API. That saves $0.36 per video and keeps the footage on the machine.
+I kept transcription local with faster-whisper instead of using the OpenAI API, which saves $0.36 per video and keeps the footage on the machine.
 
-A vertical crop has to follow the speaker. Haar cascades failed on low-light footage, so I switched to MTCNN face detection in PyTorch, with a center crop as the fallback when it loses the face.
+A vertical crop has to follow the speaker, and Haar cascades failed on low-light footage. I switched to MTCNN face detection in PyTorch and used a center crop as the fallback when it loses the face.
 
-Captions are rendered as ASS subtitles in four styles and burned in by FFmpeg with hardware-accelerated encoding.
+The pipeline renders captions as ASS subtitles in four styles, and FFmpeg burns them in with hardware-accelerated encoding.
 
-Pinecone also works as memory. Past clips stay searchable, and duplicates across videos get caught.
+I also use Pinecone as memory so past clips stay searchable and duplicates across videos get caught.
 
-It deploys on Modal with two images, a light one of about 500 MB for the web API and a heavy one of about 4 GB for GPU transcription. Both scale to zero when idle, and the same scripts run on a laptop or in the cloud.
+The setup deploys on Modal with two images, a light one of about 500 MB for the web API and a heavy one of about 4 GB for GPU transcription. Both images scale to zero when idle, and the same scripts run on a laptop or in the cloud.
 
 ## The dashboard
 
-A FastAPI and Next.js 15 dashboard runs both pipelines. It streams live logs over server-sent events and has browsers for clips, trending shorts, match scores, and finished shorts.
+I built a FastAPI and Next.js 15 dashboard to run both pipelines. Live logs stream over server-sent events, and it includes browsers for clips, trending shorts, match scores, and finished shorts.

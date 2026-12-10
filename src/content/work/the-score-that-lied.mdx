@@ -1,7 +1,7 @@
 ---
 title: "The score that lied"
-outcome: "A curated docs file took the small model from 11% to 89% on 15 real developer tasks. I found that out at Pinecone only after scrapping the readiness score I had built first."
-summary: "I scrapped a score that rated how agent-ready a doc looked and built an eval that runs real developer tasks through coding agents. One curated docs file beat the live docs on both models."
+outcome: "A curated docs file took the small model from 11% to 89% on 15 real developer tasks. I found that out at Pinecone after scrapping the readiness score I built first."
+summary: "I scrapped a score for how agent-ready a doc looked and built an eval that runs coding agents on real developer tasks. One curated docs file beat the live docs on both models."
 org: "Pinecone"
 role: "Technical Writer (contract)"
 period: "2026"
@@ -14,46 +14,46 @@ stack: ["Claude Code", "Claude Haiku 4.5", "Claude Sonnet 4.6", "MCP"]
 verify:
   - label: "Public rebuild: agent-docs-eval"
     href: "https://github.com/andrewyu47/agent-docs-eval"
-verifyNote: "The tasks, the harness, and the 360 runs belong to Pinecone and are not public. The chart at the top of this page is the whole record I can show."
+verifyNote: "The 360 runs belong to Pinecone, along with the tasks and harness, so they are not public. The chart at the top of this page is the whole record I can show."
 ---
 
 ## The wrong first answer
 
-The question was whether our docs were ready for AI agents. My first answer was a score that rated how agent-ready a doc page looked.
+To find out whether our docs were ready for AI agents, I started with a score that rated how agent-ready a doc page looked.
 
-My manager asked why I trusted it. I did not have a good answer. The score measured whether a page looked right to me, not whether an agent could use it to get work done. I had built it, which made me the last person likely to question it. I scrapped it.
+My manager asked why I trusted the score. I didn't have a good answer, because it only measured whether a page looked right to me and never checked whether an agent could use it to get work done. I had built it, which made me the last person likely to question it, so I scrapped it.
 
 ## What I built instead
 
-An eval that asks coding agents to do real Pinecone work and checks whether the code they write runs. Pass or fail, no partial credit.
+I replaced the score with an eval that asks coding agents to do real Pinecone work and checks whether the code they write runs. Grading is pass or fail, with no partial credit.
 
-There are 15 developer tasks, such as creating an index or migrating a legacy one. Each task runs under four conditions:
+The eval covers 15 developer tasks, like creating an index or migrating a legacy one, and runs each task under four conditions:
 
 1. **No docs.** The agent works from what it already knows.
-2. **Curated docs file.** One short page that shows the right way to do common tasks.
-3. **MCP.** The live docs, through MCP.
-4. **Web fetch.** The live docs, through web fetch, the way a browser would load them.
+2. **Curated docs file.** One short page showing the right way to do common tasks.
+3. **MCP.** The live docs, accessed through MCP.
+4. **Web fetch.** The live docs, loaded through web fetch the way a browser would.
 
-Every task ran three times per condition on two models, Claude Haiku 4.5 (the small model) and Claude Sonnet 4.6 (the large model). That is 360 runs.
+I ran every task three times per condition on two models, Claude Haiku 4.5 (the small model) and Claude Sonnet 4.6 (the large model), for 360 runs total.
 
 ## What happened
 
-The curated docs file was the only condition that clearly helped. The small model went from 5 passing runs out of 45 to 40 out of 45. The large model went from 84% to every run passing.
+Only the curated docs file clearly helped. With it, the small model went from 5 passing runs out of 45 to 40 out of 45, while the large model moved from 84% to passing every run.
 
-Through MCP, both models did worse than with no docs at all, and the large model fell from 84% to 51%. Through web fetch, the small model went from 11% to 18%, and the large model scored 84%, the same as with no docs.
+Both models did worse through MCP than with no docs at all, and the large model fell from 84% to 51%. Web fetch moved the small model from 11% to 18%. The large model scored 84% on web fetch, the same as with no docs.
 
-None of this says the live docs were badly written. They were written for people browsing a site, and they do that job. The curated docs file carries the same knowledge in a shape an agent can apply directly.
+The live docs were written for people browsing a site, and they do that job, so this doesn't mean they were badly written. The curated docs file just puts the same knowledge into a shape an agent can apply directly.
 
 ## What it taught me
 
-The shape of what an agent reads mattered more than the channel it arrived through. The two channels did differ from each other, but the better one got the small model to 18%. The same knowledge in a different shape got it to 89%. My recommendation was to bring the patterns from the curated docs file into the regular docs, so an agent lands on them whatever channel it takes.
+The shape of what an agent read mattered more than the channel it came through. The two channels did differ, but the better one only got the small model to 18%, compared with 89% for the same knowledge in a different shape. I recommended bringing the patterns from the curated docs file into the regular docs so agents land on them whatever channel they use.
 
-The small model gained the most. The large model already knew most of the answers. The small model knew almost none of them, and one page took it to nearly all. If more agent work runs on small models, that gap is where the writing pays off.
+The small model gained the most. While the large model already knew most of the answers, the small model started out knowing almost none and got to nearly all of them from one page. If more agent work runs on small models, the writing pays off in that gap.
 
-I built a score, liked it, and did not check it against real work until my manager asked the obvious question.
+I had built a score I liked, and I didn't check it against real work until my manager asked the obvious question.
 
 I later presented this work in my Salesforce interviews.
 
 ## The public rebuild
 
-That harness stays with the client, so I rebuilt the measurement from scratch on public material: [agent-docs-eval](https://github.com/andrewyu47/agent-docs-eval). It asks Claude checkable questions under the same four conditions, on two models, and grades every answer with plain string and number checks, no model grader. Its first live run, on questions about this site, is in the repository with every graded answer.
+That harness stays with the client, so I rebuilt the measurement from scratch on public material in [agent-docs-eval](https://github.com/andrewyu47/agent-docs-eval). It asks Claude checkable questions under the same four conditions on two models, grading every answer with plain string and number checks instead of a model grader. Its first live run on questions about this site is in the repository with every graded answer.
