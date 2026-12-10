@@ -65,7 +65,7 @@ Media: the 55-second clip of me opening the final project · Rap of 15 Claude Te
 ## 2. Salesforce
 
 Eyebrow: Salesforce
-Title: Helping AI agents give developers the right answer.
+Title: Helping AI agents answer developers well.
 
 At Salesforce, I'm on a Tiger Team figuring out what our work looks like now with AI. We write starter code and examples, and we put together demos showing developers real use cases. Alongside that, we build evals for agent skills.
 
@@ -78,15 +78,15 @@ I keep an eye on what builders are doing in practice, too. During the plugin's f
 ## 3. Pinecone
 
 Eyebrow: Pinecone
-Title: Agent-readiness isn't enough.
+Title: Testing whether docs actually help.
 
-Before Salesforce I was a contract technical writer at Pinecone. Some industry scores claim to show how readable your docs are to an agent, but the real question is whether the docs help an agent at all.
+Before Salesforce I was a contract technical writer at Pinecone. Some industry scores claim to show how readable your docs are to an agent, so I wanted to test whether the docs help an agent at all.
 
-So I ran a test. Coding agents got 15 real developer tasks under four conditions: no docs, one carefully written docs file, browsing the live docs, and the docs through MCP.
+I gave coding agents 15 real developer tasks under four setups: no docs, one carefully written docs file, browsing the live docs, and reading the docs through MCP.
 
-With no docs, the small model finished 11% of the tasks. With the docs file, 89%. Browsing the live docs, 18%. Through MCP, 4%, worse than no docs at all, because it kept hallucinating and timed out.
+With no docs, the small model finished 11% of the tasks, compared to 89% with the docs file and 18% browsing the live docs. Through MCP it dropped to 4%, worse than having no docs at all, because it kept hallucinating and timed out.
 
-I rebuilt the idea as agent-docs-eval, which is public, so anyone can run it on their own docs.
+I rebuilt that test as agent-docs-eval and made it public so anyone can run it on their own docs.
 
 Chart data (share of tasks finished):
 - Small model: no docs 11% · one carefully written file 89% · browsing the live docs 18% · through MCP 4%
@@ -97,7 +97,7 @@ Chart data (share of tasks finished):
 ## 4. Splunk
 
 Eyebrow: Splunk
-Title: Getting 60+ writers onto AI, safely.
+Title: Getting 60+ writers onto AI safely.
 
 I spent more than five years at Splunk, first as a Senior Staff Technical Writer and later managing a team of six writers.
 
@@ -159,25 +159,25 @@ Title: Other things I've made.
 
 Short cards, one or two sentences each:
 
-- 2026: Builder Signal. An agent on Google Cloud that reads where builders get stuck on Google's agent tools and ships a working fix. The demo video is at the top of this page.
-- 2026: Six hands-on labs for the Claude platform. You guess what will happen, then build it and find out.
-- 2026: agent-docs-eval. The public version of my Pinecone test. Without docs, both models got 0 of 42 right. With docs, 42 of 42.
-- 2026: An interactive lesson on how an AI agent works, built from real recorded Claude API traffic.
+- 2026: Builder Signal. A Google Cloud agent that finds where builders get stuck on Google's agent tools and ships a working fix. Demo video is at the top of this page.
+- 2026: Six hands-on labs for the Claude platform. You guess what will happen, then build it to find out.
+- 2026: agent-docs-eval. The public version of my Pinecone test, where both models scored 0 of 42 without docs and 42 of 42 with them.
+- 2026: An interactive lesson on how an AI agent works, built from recorded Claude API traffic.
 - 2026: A launch-day demo of MCP's newest features, explained like you're five.
-- 2026: QuickRamp. With a physician assistant, I started a tool that writes a day-by-day onboarding plan for new hires at small medical clinics.
-- 2026: Fold. Paste in a messy list of names and get a clean roster you can ask questions in plain English.
-- 2026: A YouTube pipeline that turns one long video into captioned shorts, for about 8 cents a run.
-- 2026: This site. You can connect your own Claude to it at andrewyu.app/mcp and ask it about my work.
-- 2026: making sense of modern mess. My Substack, mostly about AI and what it's doing to our jobs and our attention.
-- 2025: DocOps Workbench. A tool that checks developer docs against the real API and the style guide, then suggests the fix.
-- 2025: SAGE. A hackathon helper: draw a box around anything on screen and an agent explains it from the docs. People's Choice and 2nd overall.
+- 2026: QuickRamp. Started with a physician assistant to write day-by-day onboarding plans for new hires at small medical clinics.
+- 2026: Fold. Paste a messy list of names to get a clean roster you can query in plain English.
+- 2026: A YouTube pipeline that cuts one long video into captioned shorts for about 8 cents a run.
+- 2026: This site. Connect your own Claude to andrewyu.app/mcp to ask about my work.
+- 2026: making sense of modern mess. My Substack on AI and what it's doing to our jobs and attention.
+- 2025: DocOps Workbench. Checks developer docs against the live API and style guide, then suggests fixes.
+- 2025: SAGE. Draw a box around anything on screen and an agent explains it from the docs. Won People's Choice and 2nd overall at a hackathon.
 
 ---
 
 ## 7b. The whole timeline
 
 Eyebrow: The whole timeline
-Title: All of it, newest first.
+Title: Everything, newest first.
 
 Stops (newest first, each one links back to its part of the page; the words after the second dot are optional, and without them the part's title shows):
 - July 2026 · Salesforce

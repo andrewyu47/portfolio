@@ -237,7 +237,7 @@ test.describe('the whole timeline', () => {
     await page.goto('/');
     await ready(page);
     const section = page.locator('#timeline');
-    await expect(section.getByRole('heading', { level: 2 })).toHaveText('All of it, newest first.');
+    await expect(section.getByRole('heading', { level: 2 })).toHaveText('Everything, newest first.');
     const rows = section.locator('.whole__stop a');
     await expect(rows).toHaveCount(WHOLE.length);
     for (const [i, [when, name, id]] of WHOLE.entries()) {
@@ -247,7 +247,7 @@ test.describe('the whole timeline', () => {
       await expect(a.locator('.whole__name')).toHaveText(name);
     }
     // A part with a title shows it; Splunk's is its title in story.md.
-    await expect(rows.nth(6).locator('.whole__line')).toHaveText('Getting 60+ writers onto AI, safely.');
+    await expect(rows.nth(6).locator('.whole__line')).toHaveText('Getting 60+ writers onto AI safely.');
     await page.goto('about:blank');
     await page.goto('/#timeline');
     await ready(page);
@@ -300,7 +300,7 @@ test.describe('project cards', () => {
       }
       // Story.md's words, unchanged: each card reads as its line.
       const texts = await cards.evaluateAll((els) => els.map((e) => [...e.querySelectorAll('p')].map((p) => p.textContent).join(' ')));
-      expect(texts.some((t) => t.startsWith('agent-docs-eval. The public version of my Pinecone test.'))).toBe(true);
+      expect(texts.some((t) => t.startsWith('agent-docs-eval. The public version of my Pinecone test'))).toBe(true);
     });
   }
 
