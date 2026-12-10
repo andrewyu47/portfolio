@@ -434,7 +434,9 @@ export function start() {
     // Set before anything else is measured.
     if (world) {
       const opening = document.querySelector<HTMLElement>('.opening');
-      const last = document.querySelector<HTMLElement>('.opening__more p:last-child');
+      // The fold waits for the last thing on the paper: the recent project's links when it is
+      // there (it sits under the opening), otherwise the opening's last line.
+      const last = document.querySelector<HTMLElement>('.opening [data-fold-after]') ?? document.querySelector<HTMLElement>('.opening__more p:last-child');
       const mastH = document.querySelector<HTMLElement>('.mast')?.offsetHeight ?? 70;
       if (opening && last) {
         const want = docTop(last) + last.offsetHeight - mastH - (docTop(opening) + opening.offsetHeight);

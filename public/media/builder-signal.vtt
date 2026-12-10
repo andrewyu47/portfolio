@@ -1,0 +1,213 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:05.627
+At Salesforce, our plugin's skill-call telemetry showed developers reaching to build React apps.
+
+2
+00:00:05.627 --> 00:00:08.874
+Two weeks later, the React guide was live.
+
+3
+00:00:08.874 --> 00:00:10.497
+That's how I work.
+
+4
+00:00:10.497 --> 00:00:12.933
+I market to builders by building.
+
+5
+00:00:12.933 --> 00:00:16.180
+So here's the same loop, on Google Cloud.
+
+6
+00:00:17.080 --> 00:00:21.435
+Where are builders getting stuck on Google's agent stack right now?
+
+7
+00:00:21.435 --> 00:00:30.937
+I looked at nine repos: the Agent Development Kit in Python, Go, Java and JavaScript, plus the docs, the recipes and the starter pack.
+
+8
+00:00:30.937 --> 00:00:34.500
+One month of activity, November tenth to December ninth.
+
+9
+00:00:35.400 --> 00:00:38.500
+First, I checked whether the data was complete.
+
+10
+00:00:38.500 --> 00:00:41.987
+GitHub Archive in BigQuery is the usual public source.
+
+11
+00:00:41.987 --> 00:00:45.087
+For these repos, it had fifty one rows.
+
+12
+00:00:45.087 --> 00:00:51.287
+The GitHub API had four hundred thirty nine new issues and eleven hundred eighty nine comments.
+
+13
+00:00:51.287 --> 00:00:55.550
+So I pulled from the source into my own BigQuery table.
+
+14
+00:00:55.550 --> 00:01:00.200
+Every query runs a dry run first, so nothing surprises the budget.
+
+15
+00:01:01.100 --> 00:01:11.643
+Then Gemini 4 Carbon read all five hundred ninety five active issues in one pass, about three hundred forty thousand tokens, and grouped them into thirty three blockers.
+
+16
+00:01:11.643 --> 00:01:18.044
+Each blocker is one thing a builder tried and the way it broke, with every issue cited.
+
+17
+00:01:18.044 --> 00:01:20.680
+That pass cost about a dollar seventy.
+
+18
+00:01:21.580 --> 00:01:23.995
+Here's the top of the list.
+
+19
+00:01:23.995 --> 00:01:26.812
+Keeping sessions across backends, thirty four reports.
+
+20
+00:01:26.812 --> 00:01:29.629
+Using models other than Gemini, thirty three.
+
+21
+00:01:29.629 --> 00:01:31.239
+Evaluating agents, thirty two.
+
+22
+00:01:31.239 --> 00:01:36.471
+Most of these need a product fix, and that goes to the PM.
+
+23
+00:01:36.471 --> 00:01:39.288
+But builders need to get unstuck today.
+
+24
+00:01:39.288 --> 00:01:41.300
+That part is my job.
+
+25
+00:01:42.200 --> 00:01:46.366
+I picked sessions, because on Cloud Run it bites hardest.
+
+26
+00:01:46.366 --> 00:01:47.616
+Containers are disposable.
+
+27
+00:01:47.616 --> 00:01:54.698
+The default in-memory sessions, and anything on local disk, disappear when an instance restarts or scales out.
+
+28
+00:01:54.698 --> 00:01:59.280
+Your agent forgets the user in the middle of a conversation.
+
+29
+00:02:00.180 --> 00:02:04.054
+The agent's first draft was seven hundred thirty four lines.
+
+30
+00:02:04.054 --> 00:02:08.703
+It built its own session store on SQLite, which Cloud Run wipes.
+
+31
+00:02:08.703 --> 00:02:14.126
+It pinned ADK one point eighteen, when the current release is two point sixteen.
+
+32
+00:02:14.126 --> 00:02:18.000
+It wrote yesterday's code, because all it had was memory.
+
+33
+00:02:18.000 --> 00:02:19.550
+I sent it back.
+
+34
+00:02:20.450 --> 00:02:23.690
+So I did what I'd do for any developer.
+
+35
+00:02:23.690 --> 00:02:25.490
+I gave it current docs.
+
+36
+00:02:25.490 --> 00:02:32.690
+One page of facts, checked against the installed SDK: the version, the session setting, and the routes the server answers.
+
+37
+00:02:32.690 --> 00:02:36.650
+It's the same idea as the skills I write at Salesforce.
+
+38
+00:02:37.550 --> 00:02:39.879
+Draft two is thirty eight lines.
+
+39
+00:02:39.879 --> 00:02:46.090
+It uses ADK's own server, and one setting stores sessions in Agent Platform, outside the container.
+
+40
+00:02:46.090 --> 00:02:50.360
+Deploying it still surfaced three gaps my facts file had missed.
+
+41
+00:02:50.360 --> 00:02:56.959
+I fixed them, logged them, and added them to the file, so the next run starts right.
+
+42
+00:02:56.959 --> 00:02:58.900
+Then the smoke test passed.
+
+43
+00:02:59.800 --> 00:03:00.959
+Here's the proof.
+
+44
+00:03:00.959 --> 00:03:03.278
+I tell the agent my name.
+
+45
+00:03:03.278 --> 00:03:07.915
+Then I deploy a new revision, which throws the old container away.
+
+46
+00:03:07.915 --> 00:03:10.234
+A brand new session, same user.
+
+47
+00:03:10.234 --> 00:03:11.780
+It still knows me.
+
+48
+00:03:12.680 --> 00:03:15.305
+Last, the memo for the product team.
+
+49
+00:03:15.305 --> 00:03:22.430
+Product fixes on one side, docs fixes on the other, and every line links to the issues behind it.
+
+50
+00:03:22.430 --> 00:03:24.680
+The PM gets evidence, not anecdotes.
+
+51
+00:03:25.580 --> 00:03:29.598
+Find where builders get stuck, and ship the thing that gets them through.
+
+52
+00:03:29.598 --> 00:03:32.071
+Then tell the product team what you saw.
+
+53
+00:03:32.071 --> 00:03:35.780
+The code is on GitHub, so you can run the loop yourself.

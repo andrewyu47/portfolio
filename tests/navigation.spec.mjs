@@ -259,6 +259,7 @@ test.describe('the whole timeline', () => {
 
 test.describe('project cards', () => {
   const LINKED = {
+    'Builder Signal.': 'https://github.com/andrewyu47/buildersignal',
     'agent-docs-eval.': 'https://github.com/andrewyu47/agent-docs-eval',
     'DocOps Workbench.': 'https://github.com/andrewyu47/pineapple',
     'QuickRamp.': 'https://quickramp.vercel.app',
@@ -274,7 +275,7 @@ test.describe('project cards', () => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.goto('/');
       const cards = page.locator('[data-card]');
-      await expect(cards).toHaveCount(11);
+      await expect(cards).toHaveCount(12);
       for (const [lead, href] of Object.entries(LINKED)) {
         const card = cards.filter({ hasText: lead });
         const a = card.locator('a');

@@ -35,11 +35,17 @@ import '../styles/home.css';
 
 const loader = section('Loading screen');
 const opening = section('Opening');
+const recent = section('0. Recent project');
+const recentLinks: Record<string, string> = { 'See the code on GitHub': 'https://github.com/andrewyu47/buildersignal' };
+for (const label of recent.links) if (!recentLinks[label]) throw new Error(`story.md recent project names a link with no address: ${label}`);
 const dojo = section('1. Claude Dojo');
 // The Dojo's community, linked from the words that name it.
 const SKOOL = 'https://www.skool.com/claude-dojo-9550';
 const SKOOL_PHRASE = 'on Skool';
 const sales = section('2. Salesforce');
+// The React guide, linked from the words that name it.
+const REACT_GUIDE = 'https://developer.salesforce.com/docs/platform/salesforce-skills-plugins/guide/use-salesforce-development.html';
+const REACT_PHRASE = 'Build an Internal React App';
 const pine = section('3. Pinecone');
 const essay = section('4b.');
 const splunk = section('4. Splunk');
@@ -109,6 +115,18 @@ const jsonLd = {
         <Image src={portrait} alt="Andrew Yu" widths={[320, 520, 760]} sizes="(max-width: 760px) 46vw, 28vw" loading="eager" fetchpriority="high" data-poster />
       </div>
     </div>
+    <!-- The most recent project, on the paper before the fold: its video plays right here. -->
+    <div class="shell recent" id="recent" aria-labelledby="recent-h">
+      <p class="eyebrow">{recent.eyebrow}</p>
+      <h2 class="display recent__title" id="recent-h">{recent.title}</h2>
+      <div class="prose recent__words">
+        {recent.paragraphs.map((p) => <p>{p}</p>)}
+      </div>
+      <Player size="wide" src="/media/builder-signal.mp4" poster="/media/builder-signal-poster.jpg" captions="/media/builder-signal.vtt" caption={recent.media[0]} />
+      <p class="recent__links" data-fold-after>
+        {recent.links.map((label) => <a href={recentLinks[label]} target="_blank" rel="noopener">{label}</a>)}
+      </p>
+    </div>
   </section>
 
   <!--
@@ -144,7 +162,7 @@ const jsonLd = {
 
   <Act id="salesforce" eyebrow={sales.eyebrow!} title={sales.title!} scene="sales">
     <div class="prose reveal">
-      {sales.paragraphs.map((p) => <p>{p}</p>)}
+      {sales.paragraphs.map((p) => <p>{p.includes(REACT_PHRASE) ? <Fragment>{p.split(REACT_PHRASE)[0]}<a href={REACT_GUIDE} target="_blank" rel="noopener">{REACT_PHRASE}</a>{p.split(REACT_PHRASE)[1]}</Fragment> : p}</p>)}
     </div>
   </Act>
 

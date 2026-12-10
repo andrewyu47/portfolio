@@ -26,6 +26,21 @@ Here are some highlights of my work and interests. You can switch to day mode or
 
 ---
 
+## 0. Recent project
+
+Eyebrow: Recent project
+Title: I market to builders by building.
+
+Builder Signal is an agent I built on Google Cloud. It reads where builders get stuck on Google's agent tools, then ships a fix: a working code sample, live on Cloud Run, plus a memo for the product team.
+
+Its first run read 595 GitHub issues and found 33 blockers. The first sample, written from memory, was 734 lines and didn't fix the problem. After I grounded it in one page of current facts, the next one was 38 lines and did.
+
+Media: the demo video, from the first real run
+
+Links (recent): See the code on GitHub
+
+---
+
 ## 1. Claude Dojo
 
 Eyebrow: Claude Dojo
@@ -55,6 +70,8 @@ Title: Helping AI agents give developers the right answer.
 I'm on a Tiger Team at Salesforce that's reshaping what our work looks like in the age of AI. We write starter code and examples, build evals of agent skills, and produce demos that show developers real use cases.
 
 I work on the Salesforce Development Plugin for Claude Code, which calls skills and relevant MCP servers, and recommends other plugins that help a Salesforce developer. I also build evals that give an agent different conditions, like a real task with the docs and again without them. If the result doesn't change, the docs aren't actually helping.
+
+I also watch what builders actually do. In the plugin's first weeks, skill-call telemetry showed developers reaching to build React apps. I made the case to the team, wrote the guide, and Build an Internal React App went live two weeks in.
 
 ---
 
@@ -142,6 +159,7 @@ Title: Other things I've made.
 
 Short cards, one or two sentences each:
 
+- 2026: Builder Signal. An agent on Google Cloud that reads where builders get stuck on Google's agent tools and ships a working fix. The demo video is at the top of this page.
 - 2026: Six hands-on labs for the Claude platform. You guess what will happen, then build it and find out.
 - 2026: agent-docs-eval. The public version of my Pinecone test. Without docs, both models got 0 of 42 right. With docs, 42 of 42.
 - 2026: An interactive lesson on how an AI agent works, built from real recorded Claude API traffic.

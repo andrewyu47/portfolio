@@ -389,7 +389,7 @@ test.describe('home page story', () => {
   test('players play in place, with captions', async ({ page }) => {
     await page.goto('/');
     const videos = page.locator('main video');
-    await expect(videos).toHaveCount(3);
+    await expect(videos).toHaveCount(4);
     for (const v of await videos.all()) {
       await expect(v).toHaveAttribute('controls', '');
       await expect(v.locator('track[kind="captions"]')).toHaveCount(1);
