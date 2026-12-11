@@ -31,9 +31,9 @@ Below is some of the work I've done and a few other things I spend time on. The 
 Eyebrow: Recent project
 Title: I market to builders by building.
 
-Builder Signal is an agent I built on Google Cloud to read where builders get stuck on Google's agent tools. To fix what it finds, it ships a working code sample live on Cloud Run alongside a memo for the product team.
+Builder Signal is an agent I built on Google Cloud to read where builders get stuck on Google's agent tools. It ships a code sample for what builders can do today, and it writes up what only the product team can fix in a memo.
 
-On its first run, it read 595 GitHub issues and found 33 blockers. Its first code sample, written from memory, ran to 734 lines without fixing the problem, so I grounded the agent in one page of current facts and the next sample solved it in 38 lines.
+On its first run, it read 595 GitHub issues and found 33 blockers. Agent memory was the top one, with 34 reports. Most of those are bugs for Google's engineers, so they went in the memo. For builders, it wrote a starter that keeps memory outside the server. The first draft ran to 734 lines and used an old version of the kit, so I grounded the agent in one page of current facts. The next draft was 38 lines, and its memory survives a server restart.
 
 Media: the demo video, from the first real run
 
@@ -159,7 +159,7 @@ Title: Other things I've made.
 
 Short cards, one or two sentences each:
 
-- 2026: Builder Signal. A Google Cloud agent that finds where builders get stuck on Google's agent tools and ships a working fix. Demo video is at the top of this page.
+- 2026: Builder Signal. A Google Cloud agent that finds where builders get stuck on Google's agent tools. It ships a starter sample and writes up the rest for the product team. Demo video is at the top of this page.
 - 2026: Six hands-on labs for the Claude platform. You guess what will happen, then build it to find out.
 - 2026: agent-docs-eval. The public version of my Pinecone test, where both models scored 0 of 42 without docs and 42 of 42 with them.
 - 2026: An interactive lesson on how an AI agent works, built from recorded Claude API traffic.
