@@ -163,6 +163,7 @@ Short cards, one or two sentences each:
 - 2026: Six hands-on labs for the Claude platform. You guess what will happen, then build it to find out.
 - 2026: agent-docs-eval. The public version of my Pinecone test, where both models scored 0 of 42 without docs and 42 of 42 with them.
 - 2026: An interactive lesson on how an AI agent works, built from recorded Claude API traffic.
+- 2026: Rust from first principles, a five-module interactive course on memory, ownership, algorithms, and auditing AI-generated code.
 - 2026: A launch-day demo of MCP's newest features, explained like you're five.
 - 2026: QuickRamp. Started with a physician assistant to write day-by-day onboarding plans for new hires at small medical clinics.
 - 2026: Fold. Paste a messy list of names to get a clean roster you can query in plain English.

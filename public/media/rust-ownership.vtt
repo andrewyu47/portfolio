@@ -1,0 +1,45 @@
+WEBVTT
+
+1
+00:00:00.200 --> 00:00:03.493
+In Rust, every piece of data on the heap has one owner.
+
+2
+00:00:03.493 --> 00:00:08.706
+Think of the stack as your desk, holding a claim ticket that points to a box in the warehouse.
+
+3
+00:00:08.706 --> 00:00:13.370
+When the owner leaves scope, Rust clears the box automatically, with no garbage collector pausing your app.
+
+4
+00:00:13.870 --> 00:00:18.061
+When you assign that string to a new variable, Rust does not copy the whole box.
+
+5
+00:00:18.061 --> 00:00:21.205
+It hands over the claim ticket and crosses out the old name.
+
+6
+00:00:21.205 --> 00:00:24.610
+That way two variables can never try to free the same memory twice.
+
+7
+00:00:25.110 --> 00:00:29.033
+If you just want to lend data without giving up ownership, you borrow it.
+
+8
+00:00:29.033 --> 00:00:36.318
+You can hand out as many read-only references as you want, or one single mutable reference with a red pen, never both at the same time.
+
+9
+00:00:36.318 --> 00:00:38.560
+Break that rule and the compiler rejects it.
+
+10
+00:00:39.060 --> 00:00:44.438
+When an AI coding agent hits a borrow error, its lazy reflex is to slap dot clone everywhere.
+
+11
+00:00:44.438 --> 00:00:51.310
+Once you understand this rule, you tell it to pass a reference instead, and you catch memory bugs before your code ever runs.

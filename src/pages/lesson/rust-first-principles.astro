@@ -1,0 +1,54 @@
+---
+/**
+ * /lesson/rust-first-principles: "Rust from first principles, for builders who did not major in CS."
+ * Five interactive modules teaching memory, ownership, type safety, DSA patterns, and auditing
+ * AI-generated Rust, built in the site's visual system (Page.astro + story.css + lesson.css).
+ */
+import Page from '../../layouts/Page.astro';
+import RustCourse from '../../components/rust/RustCourse';
+import '../../styles/lesson.css';
+---
+
+<Page
+  title="Rust from first principles"
+  description="Systems thinking, Rust ownership, LeetCode mental models, and AI code-review drills for builders without a CS background."
+>
+  <article class="lesson rc-wrap" aria-labelledby="rc-title">
+    <header class="shell rc-top">
+      <p class="eyebrow">Interactive course · 5 modules · Systems thinking for vibe coders</p>
+      <h1 class="display rc-title" id="rc-title">Rust from first principles, for builders who did not major in CS.</h1>
+      <p class="lede rc-lede">
+        AI writes Rust faster than any human can type. Thinking like an engineer means knowing where memory lives, who owns it, what scales, and what to question when an agent hands you code.
+      </p>
+      <div class="rc-brief">
+        <div>
+          <h2 class="ls-field">Who this is for</h2>
+          <p>Writers, designers, and vibe coders who ship with AI coding agents and want real systems intuition underneath.</p>
+        </div>
+        <div>
+          <h2 class="ls-field">What you will learn</h2>
+          <p>Stack vs. heap, ownership and borrowing, Option/Result, six LeetCode shapes, and five real AI code-review bugs.</p>
+        </div>
+        <div>
+          <h2 class="ls-field">You will need</h2>
+          <p>This page. Every visualizer, video, and checkpoint runs right here in your browser.</p>
+        </div>
+      </div>
+    </header>
+
+    <RustCourse client:load />
+
+    <section class="shell ls-row ls-next" aria-labelledby="rc-next-h">
+      <h2 class="ls-field" id="rc-next-h">Back</h2>
+      <div class="prose">
+        <p>
+          Want to see how an AI agent loop actually moves messages back and forth? Try the interactive agent loop lesson next, or head back to the portfolio.
+        </p>
+        <ul class="linkline ls-links">
+          <li><a href="/lesson/agent-loop">How an agent actually works</a></li>
+          <li><a href="/#more">Back to the other things I've made</a></li>
+        </ul>
+      </div>
+    </section>
+  </article>
+</Page>

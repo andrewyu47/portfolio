@@ -13,6 +13,7 @@ const RULES: { starts: string; href: string }[] = [
   { starts: 'Builder Signal.', href: 'https://github.com/andrewyu47/buildersignal' },
   { starts: 'agent-docs-eval.', href: 'https://github.com/andrewyu47/agent-docs-eval' },
   { starts: 'An interactive lesson on how an AI agent works', href: '/lesson/agent-loop' },
+  { starts: 'Rust from first principles', href: '/lesson/rust-first-principles' },
   { starts: 'A launch-day demo of MCP', href: '/demo/mcp-skills-tasks' },
   { starts: 'DocOps Workbench.', href: 'https://github.com/andrewyu47/pineapple' },
   { starts: 'QuickRamp.', href: 'https://quickramp.vercel.app' },
