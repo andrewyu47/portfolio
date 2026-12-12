@@ -581,6 +581,7 @@ export default function RustCourse() {
       <nav className="rc-nav" aria-label="Course modules">
         <div className="shell rc-nav__inner">
           <ul className="rc-nav__links">
+            <li><a href="#m0">00 Start Here</a></li>
             <li><a href="#m1">01 Memory</a></li>
             <li><a href="#m2">02 Ownership</a></li>
             <li><a href="#m3">03 Types</a></li>
@@ -593,6 +594,119 @@ export default function RustCourse() {
           </div>
         </div>
       </nav>
+
+      {/* MODULE 00 */}
+      <section className="shell rc-mod" id="m0" aria-labelledby="m0-h">
+        <div className="rc-mod__head">
+          <span className="rc-mod__num">Module 00 · Start Here</span>
+          <h2 className="rc-mod__title" id="m0-h">Who Rust is for, security basics, and how to read it.</h2>
+        </div>
+
+        <div className="rc-grid">
+          <span className="rc-col-label">Why Rust exists</span>
+          <div className="rc-body">
+            <div className="rc-prose">
+              <p>
+                Every programming language trades off speed against safety. Python and JavaScript give you a chauffeur (a garbage collector) that cleans up memory while your program runs: easy to write, slower to execute. C and C++ give you Formula 1 speed with no seatbelts, which is why roughly 70% of major security bugs in browsers and operating systems have been C/C++ memory errors.
+              </p>
+              <p>
+                Rust gives you Formula 1 speed with a strict safety inspector who refuses to let the car leave the garage until every bolt is checked. You do not need Rust for a quick landing page. You reach for it when speed, uptime, or security matter: cloud infrastructure, CLI tools, databases, browsers, and AI agent runtimes.
+              </p>
+            </div>
+
+            <div className="rc-metaphor">
+              <span className="rc-metaphor__k">Security for vibe coders (what the compiler cannot catch)</span>
+              <p>
+                Rust stops memory corruption, but it does not make an app hack-proof. When reviewing AI-generated Rust, always check five things: <strong>no <code>.unwrap()</code> in production</strong> (bad input can crash your server), <strong>no <code>unsafe</code> blocks</strong> without a clear reason, <strong>auth and SQL parameters</strong> (never paste user input into a query string), <strong><code>Cargo.toml</code> dependencies</strong> (stick to well-known crates and run <code>cargo audit</code>), and <strong>no hardcoded secrets</strong>.
+              </p>
+            </div>
+
+            <div className="rc-lab">
+              <div className="rc-lab__bar">
+                <span className="label">How to read Rust · The 10 symbols that unlock 80% of any file</span>
+              </div>
+              <div className="rc-table-wrap">
+                <table className="rc-res-table">
+                  <thead>
+                    <tr>
+                      <th>Symbol</th>
+                      <th>Read it in English as</th>
+                      <th>Example</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><code>let x = 5;</code></td>
+                      <td>A value that cannot change (immutable by default)</td>
+                      <td><code>let name = "Maya";</code></td>
+                    </tr>
+                    <tr>
+                      <td><code>let mut x = 5;</code></td>
+                      <td>A value allowed to change (mutable)</td>
+                      <td><code>let mut count = 0;</code></td>
+                    </tr>
+                    <tr>
+                      <td><code>&amp;x</code></td>
+                      <td>Borrow read-only (photocopy, do not take ownership)</td>
+                      <td><code>print(&amp;name)</code></td>
+                    </tr>
+                    <tr>
+                      <td><code>&amp;mut x</code></td>
+                      <td>Borrow with a red pen (exclusive edit access)</td>
+                      <td><code>add_one(&amp;mut count)</code></td>
+                    </tr>
+                    <tr>
+                      <td><code>-&gt; Type</code></td>
+                      <td>What the function returns</td>
+                      <td><code>fn ok() -&gt; bool</code></td>
+                    </tr>
+                    <tr>
+                      <td><code>::</code></td>
+                      <td>"Inside of" (like a folder path for code)</td>
+                      <td><code>String::from("hi")</code></td>
+                    </tr>
+                    <tr>
+                      <td><code>&lt;T&gt;</code></td>
+                      <td>"Of type T" (a container holding something)</td>
+                      <td><code>Vec&lt;String&gt;</code></td>
+                    </tr>
+                    <tr>
+                      <td><code>Option&lt;T&gt;</code></td>
+                      <td>Either <code>Some(value)</code> or <code>None</code> (replaces null)</td>
+                      <td><code>Option&lt;User&gt;</code></td>
+                    </tr>
+                    <tr>
+                      <td><code>Result&lt;T, E&gt;</code></td>
+                      <td>Either <code>Ok(value)</code> or <code>Err(error)</code></td>
+                      <td><code>Result&lt;File, Error&gt;</code></td>
+                    </tr>
+                    <tr>
+                      <td><code>?</code></td>
+                      <td>"If this failed, stop and pass the error up"</td>
+                      <td><code>let s = read_file()?;</code></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="rc-split" style={{ marginTop: 18 }}>
+                <pre className="rc-code">{`fn greet(name: Option<&str>) -> String {
+    match name {
+        Some(n) => format!("Hello, {n}"),
+        None => String::from("Hello, stranger"),
+    }
+}`}</pre>
+                <div>
+                  <div className="label" style={{ marginBottom: 8 }}>15-second English translation</div>
+                  <p className="rc-note" style={{ marginTop: 0 }}>
+                    Define a function <code>greet</code> that takes a borrowed text string that might be missing (<code>Option&lt;&amp;str&gt;</code>) and returns a new <code>String</code>. Check both cases with <code>match</code>: if a name exists, format a greeting; if not, return a fallback.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* MODULE 01 */}
       <section className="shell rc-mod" id="m1" aria-labelledby="m1-h">

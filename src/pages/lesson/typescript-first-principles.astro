@@ -1,0 +1,55 @@
+---
+/**
+ * /lesson/typescript-first-principles: "TypeScript from first principles, for builders who did not major in CS."
+ * Six interactive modules covering why TypeScript exists, compile-time vs. runtime erasure,
+ * discriminated unions, the JS event loop, generics, and auditing AI-generated TypeScript.
+ */
+import Page from '../../layouts/Page.astro';
+import TypeScriptCourse from '../../components/ts/TypeScriptCourse';
+import '../../styles/lesson.css';
+---
+
+<Page
+  title="TypeScript from first principles"
+  description="TypeScript mental models, compile-time vs. runtime safety, the event loop, security basics, and AI code-review drills for builders without a CS background."
+>
+  <article class="lesson rc-wrap" aria-labelledby="ts-title">
+    <header class="shell rc-top">
+      <p class="eyebrow">Interactive course · 6 modules · Web engineering for vibe coders</p>
+      <h1 class="display rc-title" id="ts-title">TypeScript from first principles, for builders who did not major in CS.</h1>
+      <p class="lede rc-lede">
+        TypeScript is JavaScript with a live proofreader. Learn what types actually protect, what vanishes at runtime, how async works, and which security bugs AI still slips past the compiler.
+      </p>
+      <div class="rc-brief">
+        <div>
+          <h2 class="ls-field">Who this is for</h2>
+          <p>Beginners, writers, and vibe coders building web apps and AI tools who want to read and audit TypeScript with confidence.</p>
+        </div>
+        <div>
+          <h2 class="ls-field">What you will learn</h2>
+          <p>Reading TS syntax, compile vs. runtime, discriminated unions, the event loop, generics, and five real AI security bugs.</p>
+        </div>
+        <div>
+          <h2 class="ls-field">You will need</h2>
+          <p>This page. Every visualizer, video, and checkpoint runs right here in your browser.</p>
+        </div>
+      </div>
+    </header>
+
+    <TypeScriptCourse client:load />
+
+    <section class="shell ls-row ls-next" aria-labelledby="ts-next-h">
+      <h2 class="ls-field" id="ts-next-h">Next</h2>
+      <div class="prose">
+        <p>
+          Ready to go one layer deeper into memory, ownership, and systems performance? Try the Rust from first principles course next, or head back to the portfolio.
+        </p>
+        <ul class="linkline ls-links">
+          <li><a href="/lesson/rust-first-principles">Rust from first principles</a></li>
+          <li><a href="/lesson/agent-loop">How an agent actually works</a></li>
+          <li><a href="/#more">Back to the other things I've made</a></li>
+        </ul>
+      </div>
+    </section>
+  </article>
+</Page>
