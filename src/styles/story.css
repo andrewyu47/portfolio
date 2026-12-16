@@ -14,8 +14,14 @@
 :root {
   /* Colors (--paper, --ink, --dusk, --on-dusk, --amber, ...) come from src/lib/palettes.ts,
      written into the page head by Page.astro, one set per theme and mode. */
-  --serif: 'Literata Story', 'Iowan Old Style', Georgia, serif;
-  --wide: 'Anybody Story', ui-sans-serif, system-ui, sans-serif;
+  /* Dec 16 2026: the Limits of Language deck's type. --serif keeps its name but is now the
+     reading face (Geist); --wide is now the label face (Geist Mono); headlines and big
+     numbers use --display (Unbounded, light); a quote or a word set apart uses --quote. */
+  --serif: 'Geist Deck', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --wide: 'Geist Mono Deck', ui-monospace, Menlo, monospace;
+  --display: 'Unbounded Deck', 'Arial Black', ui-sans-serif, system-ui, sans-serif;
+  --quote: 'Newsreader Deck', Georgia, 'Times New Roman', serif;
+  --sel: #2b5cff;
 
   --gutter: clamp(16px, 4.4vw, 72px);
   --max: 1320px;
@@ -153,17 +159,34 @@ a:hover {
 }
 
 .display {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 300;
-  font-size: clamp(2.5rem, 5.6vw, 5.5rem);
-  line-height: 1.02;
-  letter-spacing: -0.022em;
+  font-size: clamp(2.25rem, 4.9vw, 4.75rem);
+  line-height: 1.05;
+  letter-spacing: -0.035em;
   text-wrap: balance;
 }
+/* Word-by-word rise (Page.astro splits headlines only on .motion pages). */
+.rise .rw {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  padding: 0 0.04em 0.12em;
+  margin: 0 -0.04em -0.12em;
+}
+.rise .rw > span {
+  display: inline-block;
+  transform: translateY(108%);
+  transition: transform 0.95s var(--ease);
+}
+.rise.risen .rw > span {
+  transform: none;
+}
 .display em {
-  font-family: var(--wide);
-  font-style: normal;
-  font-stretch: 125%;
+  font-family: var(--quote);
+  font-style: italic;
+  font-weight: 340;
+  letter-spacing: -0.01em;
   color: var(--amber-ink);
 }
 
@@ -200,10 +223,9 @@ a:hover {
 }
 .figures__num {
   display: block;
-  font-family: var(--wide);
+  font-family: var(--display);
   font-style: normal;
-  font-stretch: 125%;
-  font-weight: 520;
+  font-weight: 300;
   font-size: clamp(3rem, 5vw, 4.5rem);
   line-height: 1;
   letter-spacing: -0.03em;
@@ -214,8 +236,8 @@ a:hover {
   color: var(--amber);
 }
 .figures__pre {
-  font-family: var(--wide);
-  font-weight: 500;
+  font-family: var(--display);
+  font-weight: 300;
   font-style: normal;
   font-stretch: 125%;
   font-size: 0.42em;
@@ -276,9 +298,10 @@ a:hover {
   pointer-events: auto;
 }
 .mast__name {
-  font-size: 1.125rem;
-  font-weight: 420;
-  letter-spacing: -0.005em;
+  font-family: var(--display);
+  font-size: 1rem;
+  font-weight: 400;
+  letter-spacing: -0.02em;
   text-decoration: none;
 }
 .mast__now {
@@ -584,10 +607,9 @@ html.pine-hover main {
 }
 .pine-tag__val {
   display: block;
-  font-family: var(--wide);
+  font-family: var(--display);
   font-style: normal;
-  font-stretch: 125%;
-  font-weight: 560;
+  font-weight: 300;
   font-size: 2.5rem;
   line-height: 1;
   letter-spacing: -0.02em;

@@ -623,8 +623,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
 
   /** Draws the phrase into its mask and cuts it into slips. Run again once the page's font has loaded. */
   function drawPhrase() {
-    // Set in the site's wide face, like the name on the opening (Andrew, Nov 29 2026).
-    const font = `600 150px 'Anybody Story', ui-sans-serif, system-ui, sans-serif`;
+    // Set in the site's display face, like the name on the opening (Andrew, Nov 29 2026;
+    // the face became the deck's Unbounded on Dec 16 2026).
+    const font = `500 150px 'Unbounded Deck', ui-sans-serif, system-ui, sans-serif`;
     const real = !!document.fonts?.check(font);
     if (!phrase || (phraseFont && (phraseFont === 'real' || !real))) return;
     phraseFont = real ? 'real' : 'fallback';
@@ -637,7 +638,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
     let tw = g.measureText(phrase).width;
     if (tw > phraseCanvas.width - 160) {
       size = Math.floor((size * (phraseCanvas.width - 160)) / tw);
-      g.font = `600 ${size}px 'Anybody Story', ui-sans-serif, system-ui, sans-serif`;
+      g.font = `500 ${size}px 'Unbounded Deck', ui-sans-serif, system-ui, sans-serif`;
       tw = g.measureText(phrase).width;
     }
     const pad = size * 0.45;
@@ -834,7 +835,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { mobile: boolean }
       c.width = c.height = 128;
       const g = c.getContext('2d')!;
       g.fillStyle = '#ffffff';
-      g.font = '600 92px "Literata Story", Georgia, serif';
+      g.font = '500 92px "Geist Deck", system-ui, sans-serif';
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.fillText(ch, 64, 70);

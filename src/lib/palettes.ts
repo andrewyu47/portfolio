@@ -5,12 +5,11 @@
  * (src/scripts/story/world.ts) reads `world` for its sky, fog, lights and materials, and
  * recolors itself live when the visitor switches mode.
  *
- * The teal is the one from the earlier lab-manual site (#0b5f69 on paper), with its bright
- * form made deeper and less milky on Nov 29 2026 at Andrew's request (#2cb8bd in the world,
- * #3fc6ca at night; a greener try was rolled back). The page's one idea stays: a white-grey paper page that tips back into a
- * blue-teal and black world (Andrew's reference, Nov 30 2026: a deep blue-teal, the mint of
- * a wave, black, white and grey), where teal stands for a person or a result (lit seats, the key bar).
- * Light mode keeps the paper light; dark mode turns the paper near-black too.
+ * Dec 16 2026, at Andrew's request: the site takes the look of his Limits of Language talk deck.
+ * Night is the default: a blue-black world where warm gold stands for a person or a result
+ * (lit seats, the key bar), under warm off-white type. Day is the plain white slide, with the
+ * editor's selection blue. The teal palette (Nov 29 to Dec 16 2026) is kept in
+ * _archive/2026-12-teal-palette/palettes-teal.ts.
  *
  * There used to be five themes with a picker (dusk, blue hour, morning, ink, vesper). Andrew
  * chose this one palette on Nov 29 2026; the five are kept in
@@ -75,43 +74,44 @@ export type Palette = { id: string; name: string; light: Variant; dark: Variant 
 
 export const palettes: Palette[] = [
   {
-    id: 'teal',
-    name: 'Teal',
+    id: 'deck',
+    name: 'Deck',
     light: {
-      // Day: the world in daylight, like the reference video's bright beats. A pale blue-teal
-      // sky over a mint-white haze, white paper and grey-teal pages, teal for what is lit, and
-      // black type over it all.
+      // Day: the plain white slide before it pulls back into the world. Near-white paper,
+      // near-black type, the editor's selection blue for what is lit or chosen.
       css: {
-        paper: '#f2ede3', paper2: '#e4dac7', ink: '#0b0d0e', ink2: '#555d5f', amberInk: '#1f5a69',
-        dusk: '#dcebe8', dusk2: '#cfe2de', onDusk: '#0b1417', mist: '#3a4a4d', amber: '#1f5a69',
+        paper: '#f7f7f5', paper2: '#ebebe8', ink: '#0f1115', ink2: '#5b606b', amberInk: '#2b5cff',
+        dusk: '#e9ecf2', dusk2: '#dde2ea', onDusk: '#0f1115', mist: '#4a505c', amber: '#2b5cff',
       },
       world: {
-        day: true, skyTop: '#8dbcc4', skyMid: '#d6e8e4', skyGlow: '#eef7f4',
-        hemiSky: '#ffffff', hemiGround: '#8fb3b0', hemi: 1.9, sun: '#ffffff', sunI: 1.5,
-        seat: '#b9c8c7', lit: '#2a8a83', litGlow: '#9fdcc3', bar: '#c9d5d4', ghost: '#6fa8a1',
-        gridA: '#a9c1bd', gridB: '#bfd3cf', stage: '#c4d4d1', floor: '#e1ecea', post: '#8fa8a6',
-        star: '#ffffff', spark: '#2a8a83', lamp: '#2a8a83', beam: '#2a8a83',
-        page: '#c9d8d5', pageInk: '#0b0d0e', floorShade: 0.9,
+        day: true, skyTop: '#9fb7d9', skyMid: '#e6e9ef', skyGlow: '#ffffff',
+        hemiSky: '#ffffff', hemiGround: '#a8b0bf', hemi: 1.9, sun: '#ffffff', sunI: 1.5,
+        seat: '#c3c8d2', lit: '#2b5cff', litGlow: '#a9bcff', bar: '#cfd4dc', ghost: '#7f95c9',
+        gridA: '#b9c0cc', gridB: '#cdd2db', stage: '#cfd4dc', floor: '#eceef2', post: '#98a0ae',
+        star: '#ffffff', spark: '#2b5cff', lamp: '#2b5cff', beam: '#2b5cff',
+        page: '#dfe3ea', pageInk: '#0f1115', floorShade: 0.9,
       },
     },
     dark: {
+      // Night: the deck's stage. Blue-black sky, warm gold light for anything that stands
+      // for a person or a result, warm off-white type.
       css: {
-        paper: '#0d171b', paper2: '#162329', ink: '#e8efed', ink2: '#a3b1b0', amberInk: '#8fd3ba',
-        dusk: '#050b0e', dusk2: '#0d1b21', onDusk: '#e8efed', mist: '#a3b3b3', amber: '#8fd3ba',
+        paper: '#0a0b0f', paper2: '#14161c', ink: '#f3f1ec', ink2: '#a3a8b4', amberInk: '#ffc78f',
+        dusk: '#05060a', dusk2: '#0e1018', onDusk: '#f3f1ec', mist: '#a3a8b4', amber: '#ffc27a',
       },
       world: {
-        day: false, skyTop: '#02070a', skyMid: '#081a22', skyGlow: '#1f525c',
-        hemiSky: '#8fa9a8', hemiGround: '#060d10', hemi: 1.3, sun: '#c9e8e1', sunI: 1.1,
-        seat: '#39474a', lit: '#6fbfa9', litGlow: '#1a4c58', bar: '#6c7a7c', ghost: '#78aaa3',
-        gridA: '#1c2d33', gridB: '#132126', stage: '#1c2c31', floor: '#0e1d23', post: '#030607',
-        star: '#eef6f4', spark: '#8fd3ba', lamp: '#aee0cc', beam: '#6fbfa9',
-        page: '#dfe6e5', pageInk: '#0d171b', floorShade: 0.62,
+        day: false, skyTop: '#020308', skyMid: '#0b0f1e', skyGlow: '#2a3560',
+        hemiSky: '#9aa6c8', hemiGround: '#05060a', hemi: 1.3, sun: '#ffe2c0', sunI: 1.1,
+        seat: '#3a3f4c', lit: '#ffc27a', litGlow: '#5a3a1a', bar: '#6f7482', ghost: '#8f9bc8',
+        gridA: '#1c2133', gridB: '#131726', stage: '#1c2130', floor: '#0d1020', post: '#030407',
+        star: '#f3f1ec', spark: '#ffc27a', lamp: '#ffd9a8', beam: '#ffc27a',
+        page: '#e6e3dc', pageInk: '#0a0b0f', floorShade: 0.62,
       },
     },
   },
 ];
 
-export const DEFAULT_PALETTE = 'teal';
+export const DEFAULT_PALETTE = 'deck';
 
 export function variant(id: string, mode: Mode): Variant {
   const p = palettes.find((x) => x.id === id) ?? palettes[0];

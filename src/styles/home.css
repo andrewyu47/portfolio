@@ -6,7 +6,11 @@
  *                   the break and the return get their scroll length, stages pin
  */
 
-/* ---------- Loader ---------- */
+/* ---------- Loader: the deck opener ----------
+   A plain default slide (Arial on white, a page number, a loading bar) that an editor's
+   selection box grabs once the world is ready, then shrinks away into the site behind it,
+   the way the Limits of Language deck opens. The literal colors are the point here: it is
+   meant to look like an untouched slide template. Without .motion it never shows. */
 
 .loader {
   display: none;
@@ -18,39 +22,90 @@
   display: grid;
   place-content: center;
   justify-items: center;
-  gap: 22px;
-  background: var(--paper);
-  color: var(--ink);
+  gap: 18px;
+  background: #ffffff;
+  color: #000000;
+  transform-origin: 50% 50%;
   transition:
-    transform 1s var(--ease),
-    visibility 0s linear 1s;
+    transform 1.15s var(--ease) 0.45s,
+    opacity 0.5s ease 1.25s,
+    visibility 0s linear 1.8s;
+}
+.loader__name,
+.loader__sub {
+  margin: 0;
+  font-family: Arial, Helvetica, sans-serif;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-align: center;
 }
 .loader__name {
-  font-family: var(--wide);
-  font-style: normal;
-  font-stretch: 125%;
-  font-weight: 560;
-  font-size: clamp(2.25rem, 5vw, 3.75rem);
-  letter-spacing: -0.02em;
-  line-height: 1;
+  font-size: clamp(2.4rem, 5vw, 4.5rem);
+  line-height: 1.1;
+  color: #000000;
+}
+.loader__sub {
+  font-size: clamp(1.2rem, 2.2vw, 2rem);
+  color: #7f7f7f;
+}
+.loader__page {
+  position: absolute;
+  right: 4.2vw;
+  bottom: 3.8vh;
+  font: 400 14px Arial, Helvetica, sans-serif;
+  color: #7f7f7f;
 }
 .loader__track {
-  width: min(220px, 50vw);
-  height: 1px;
-  background: color-mix(in srgb, var(--ink) 16%, transparent);
-  overflow: hidden;
+  width: min(260px, 60vw);
+  height: 12px;
+  margin-top: 26px;
+  border: 1px solid #9a9a9a;
+  background: #eeeeee;
+  transition: opacity 0.25s ease;
 }
 .loader__bar {
   height: 100%;
   width: 100%;
-  background: var(--amber-ink);
+  background: #3f6fb5;
   transform-origin: left;
   transform: scaleX(var(--p, 0));
   transition: transform 0.35s var(--ease);
 }
+.loader__sel {
+  position: absolute;
+  inset: 14px;
+  border: 2px solid var(--sel);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease 0.05s;
+}
+.loader__sel i {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  background: #ffffff;
+  border: 2px solid var(--sel);
+  box-sizing: border-box;
+  transform: translate(-50%, -50%);
+}
+.loader__sel i:nth-child(1) { left: 0; top: 0; }
+.loader__sel i:nth-child(2) { left: 50%; top: 0; }
+.loader__sel i:nth-child(3) { left: 100%; top: 0; }
+.loader__sel i:nth-child(4) { left: 100%; top: 50%; }
+.loader__sel i:nth-child(5) { left: 100%; top: 100%; }
+.loader__sel i:nth-child(6) { left: 50%; top: 100%; }
+.loader__sel i:nth-child(7) { left: 0; top: 100%; }
+.loader__sel i:nth-child(8) { left: 0; top: 50%; }
 .is-ready .loader {
-  transform: translateY(-100%);
+  transform: scale(0.16);
+  opacity: 0;
   visibility: hidden;
+}
+.is-ready .loader__sel {
+  opacity: 1;
+}
+.is-ready .loader__track {
+  opacity: 0;
 }
 
 /* ---------- The world canvas ---------- */
@@ -121,19 +176,19 @@ html.gl.shade .scrim {
   z-index: 1;
 }
 .opening__hello {
-  font-size: clamp(3.5rem, 10.4vw, 9.75rem);
-  line-height: 0.95;
-  letter-spacing: -0.035em;
+  font-size: clamp(3rem, 8.6vw, 8rem);
+  line-height: 0.98;
+  letter-spacing: -0.045em;
 }
-/* The name: the site's wide label face, set big and heavy in teal (Andrew chose it over
-   the italic serif on Nov 29 2026). */
+/* The name: set heavier than the line around it, in the accent (Andrew chose a heavy name
+   over an italic serif on Nov 29 2026; Dec 16 2026 it moved to the deck's display face). */
 .opening__hello em {
-  font-family: var(--wide);
+  font-family: var(--display);
   font-style: normal;
-  font-stretch: 125%;
-  font-weight: 620;
-  letter-spacing: -0.02em;
-  font-size: 0.86em;
+  font-weight: 560;
+  letter-spacing: -0.04em;
+  font-size: 0.9em;
+  color: var(--amber-ink);
 }
 .opening__lede {
   margin-top: clamp(28px, 3.4vw, 48px);
@@ -499,14 +554,16 @@ html.gl[data-ground='dusk'] .mast::after {
   flex-direction: column;
   gap: 14px;
 }
-.card:nth-child(8n+1) { --swatch: #b7c59f; }
-.card:nth-child(8n+2) { --swatch: #b7c8c1; }
-.card:nth-child(8n+3) { --swatch: #94cccf; }
-.card:nth-child(8n+4) { --swatch: #6086a3; }
-.card:nth-child(8n+5) { --swatch: #e4dac7; }
-.card:nth-child(8n+6) { --swatch: #e7d2bf; }
-.card:nth-child(8n+7) { --swatch: #bda790; }
-.card:nth-child(8n+8) { --swatch: #9b979b; }
+/* Swatches from the Limits of Language deck's scenes (Dec 16 2026): dusk, gold, sky, terracotta,
+   pale blue, lavender, mint, sand. Light enough for the card's dark type. */
+.card:nth-child(8n+1) { --swatch: #f3c3a2; }
+.card:nth-child(8n+2) { --swatch: #ffdcae; }
+.card:nth-child(8n+3) { --swatch: #a9c0e2; }
+.card:nth-child(8n+4) { --swatch: #e2ae9c; }
+.card:nth-child(8n+5) { --swatch: #cbd7ec; }
+.card:nth-child(8n+6) { --swatch: #dccbf0; }
+.card:nth-child(8n+7) { --swatch: #b9e8d6; }
+.card:nth-child(8n+8) { --swatch: #eadcc4; }
 .card .card__rest,
 .card .card__year {
   color: rgb(11 13 14 / 0.78);

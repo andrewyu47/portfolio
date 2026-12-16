@@ -10,9 +10,10 @@
 import '../styles/story.css';
 import profile from '../data/profile.json';
 import { palettes, paletteCss, DEFAULT_PALETTE } from '../lib/palettes';
-import literata from '@fontsource-variable/literata/files/literata-latin-standard-normal.woff2?url';
-import literataItalic from '@fontsource-variable/literata/files/literata-latin-standard-italic.woff2?url';
-import anybody from '@fontsource-variable/anybody/files/anybody-latin-standard-normal.woff2?url';
+import unbounded from '@fontsource-variable/unbounded/files/unbounded-latin-wght-normal.woff2?url';
+import geist from '@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url';
+import geistMono from '@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2?url';
+import newsreaderItalic from '@fontsource-variable/newsreader/files/newsreader-latin-wght-italic.woff2?url';
 
 interface Props {
   /** Page title. The site name is appended. Omit on the home page. */
@@ -58,9 +59,10 @@ const pick = `(() => {
 })();`;
 
 const faces = `
-@font-face{font-family:'Literata Story';font-style:normal;font-display:swap;font-weight:200 900;src:url(${literata}) format('woff2-variations');}
-@font-face{font-family:'Literata Story';font-style:italic;font-display:swap;font-weight:200 900;src:url(${literataItalic}) format('woff2-variations');}
-@font-face{font-family:'Anybody Story';font-style:normal;font-display:swap;font-weight:100 900;font-stretch:50% 150%;src:url(${anybody}) format('woff2-variations');}
+@font-face{font-family:'Unbounded Deck';font-style:normal;font-display:swap;font-weight:200 900;src:url(${unbounded}) format('woff2-variations');}
+@font-face{font-family:'Geist Deck';font-style:normal;font-display:swap;font-weight:100 900;src:url(${geist}) format('woff2-variations');}
+@font-face{font-family:'Geist Mono Deck';font-style:normal;font-display:swap;font-weight:100 900;src:url(${geistMono}) format('woff2-variations');}
+@font-face{font-family:'Newsreader Deck';font-style:italic;font-display:swap;font-weight:200 800;src:url(${newsreaderItalic}) format('woff2-variations');}
 `;
 ---
 
@@ -76,8 +78,8 @@ const faces = `
     <meta name="theme-color" content={palettes[0].light.css.paper} />
     <style is:inline set:html={colors}></style>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="preload" href={literata} as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href={anybody} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={geist} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={unbounded} as="font" type="font/woff2" crossorigin />
     <style is:inline set:html={faces}></style>
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content={profile.name} />
@@ -180,6 +182,57 @@ const faces = `
         });
         sync();
       })();
+    </script>
+    <script>
+      // Headlines rise word by word as they arrive, the Limits of Language deck's text reveal
+      // (Dec 16 2026). Only pages with .motion split their headlines, so without script or with
+      // reduced motion every headline is simply there. On the home page the opening headline
+      // waits for the opener slide to pull back (html.is-ready).
+      const root = document.documentElement;
+      if (root.classList.contains('motion')) {
+        const heads = [...document.querySelectorAll<HTMLElement>('h1.display, h2.display')];
+        const split = (el: HTMLElement) => {
+          let i = 0;
+          const walk = (node: Node) => {
+            for (const child of [...node.childNodes]) {
+              if (child.nodeType === Node.TEXT_NODE) {
+                const frag = document.createDocumentFragment();
+                for (const part of (child.textContent || '').split(/(\s+)/)) {
+                  if (!part) continue;
+                  if (/^\s+$/.test(part)) { frag.append(part); continue; }
+                  const outer = document.createElement('span');
+                  const inner = document.createElement('span');
+                  outer.className = 'rw';
+                  inner.textContent = part;
+                  inner.style.transitionDelay = `${i++ * 60}ms`;
+                  outer.append(inner);
+                  frag.append(outer);
+                }
+                child.replaceWith(frag);
+              } else if (child.nodeType === Node.ELEMENT_NODE && (child as Element).tagName !== 'BR') {
+                walk(child);
+              }
+            }
+          };
+          walk(el);
+          el.classList.add('rise');
+        };
+        const whenReady = (go: () => void) => {
+          if (!document.querySelector('[data-loader]') || root.classList.contains('is-ready')) return go();
+          const mo = new MutationObserver(() => {
+            if (root.classList.contains('is-ready')) { mo.disconnect(); setTimeout(go, 1100); }
+          });
+          mo.observe(root, { attributes: true, attributeFilter: ['class'] });
+        };
+        const io = new IntersectionObserver((entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            io.unobserve(entry.target);
+            whenReady(() => entry.target.classList.add('risen'));
+          }
+        }, { threshold: 0.15 });
+        for (const h of heads) { split(h); io.observe(h); }
+      }
     </script>
   </body>
 </html>

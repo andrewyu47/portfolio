@@ -2,7 +2,20 @@
 
 Andrew Yu's portfolio. The reader who matters most is someone who owns demos, hands-on labs, and technical curriculum for developers. In ten seconds the site has to show that Andrew can teach AI to a live room and build the labs himself. After that it has to let them check every claim.
 
-The site is designed as a **two-ink risograph lab manual**, because writing labs is the job. Pages that teach are lab sheets. Pages that report are written up the way a lab report is.
+Since Dec 16 2026 (branch `deck-style`) the site takes the look of Andrew's Limits of Language talk deck: a night stage with a 3D world, light display type, and editor chrome as a visual joke. The section "Design system (deck style)" below is current. The older riso lab-manual sections after it describe the earlier system and are kept only for reference; where they conflict, the deck-style section wins.
+
+## Design system (deck style)
+
+- **Where things live.** Pages render through `src/layouts/Page.astro` and `src/styles/story.css`; the home page adds `src/styles/home.css` and the 3D world in `src/scripts/story/`. Colors are chosen only in `src/lib/palettes.ts` (palette `deck`: night by default, a white "slide" day mode). The world recolors itself from the palette. `Base.astro`, `global.css` and `tokens.css` are unused.
+- **Type, four voices.** `--display` Unbounded, light (300), tight negative tracking, for headlines, big numbers and the name. `--serif` is the reading face (Geist, despite the name). `--wide` is the label face (Geist Mono, small caps-style uppercase). `--quote` Newsreader italic, for a word or phrase set apart inside a headline (`.display em`) and for quotes. Do not add another face.
+- **Color.** Night: blue-black ground, warm off-white type, warm gold (`--amber`, `--amber-ink`) for what stands for a person or a result. Day: near-white paper, near-black type, selection blue. `--sel` (#2b5cff) is the editor-selection blue, used only for selection boxes and the opener.
+- **The opener.** The home page opens on a plain default slide (Arial, white, "An Overview", a page number, a loading bar). When the world is ready, a selection box grabs it and it shrinks into the site (`.loader` in home.css). Its literal colors are deliberate.
+- **Motion.** Headlines (`h1.display`, `h2.display`) rise word by word when they arrive (script in Page.astro, CSS `.rise` in story.css). Everything moving hangs off `.motion`, so with no script or reduced motion every page is complete and still.
+- **Still banned.** Drop shadows and glows on page elements (glow belongs to the 3D world only), pill buttons, icon-plus-caption rows, emoji, fake terminals, fake numbers.
+
+## Earlier design system (riso lab manual, superseded Dec 16 2026, reference only)
+
+The site was designed as a **two-ink risograph lab manual**, because writing labs is the job. Pages that teach are lab sheets. Pages that report are written up the way a lab report is.
 
 Read this whole file before changing anything. The home page (`src/pages/index.astro`, `src/components/home/Lab01.astro`, `src/components/home/WorkRows.astro`) is the reference implementation: match its level of finish.
 

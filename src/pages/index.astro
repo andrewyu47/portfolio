@@ -90,7 +90,11 @@ const jsonLd = {
 <Page jsonLd={jsonLd} now sound>
   <Fragment slot="before">
     <div class="loader" data-loader aria-hidden="true">
+      <!-- The deck opener (Dec 16 2026): a plain slide that a selection box grabs and pulls back into the site. -->
       <p class="loader__name">{loader.paragraphs[0]}</p>
+      <p class="loader__sub">An Overview</p>
+      <span class="loader__page">1</span>
+      <span class="loader__sel"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
       <div class="loader__track"><div class="loader__bar" data-loader-bar></div></div>
     </div>
     <Rail stops={railStops()} />

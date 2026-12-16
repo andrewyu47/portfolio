@@ -142,7 +142,7 @@ export function start() {
   };
 
   if (document.fonts) {
-    for (const face of ['300 1em "Literata Story"', '560 1em "Anybody Story"']) {
+    for (const face of ['400 1em "Geist Deck"', '300 1em "Unbounded Deck"', '500 1em "Unbounded Deck"']) {
       track(document.fonts.load(face));
     }
   }
@@ -196,7 +196,8 @@ export function start() {
     bar?.style.setProperty('--p', '1');
     setTimeout(() => {
       root.classList.add('is-ready');
-      setTimeout(() => loaderEl?.remove(), 1100);
+      // The opener's pull-back runs 1.8s (home.css, .is-ready .loader).
+      setTimeout(() => loaderEl?.remove(), 2000);
     }, 260);
   });
 

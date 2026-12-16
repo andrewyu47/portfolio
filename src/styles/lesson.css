@@ -21,8 +21,8 @@
   --ink-tint: color-mix(in srgb, var(--ink) 8%, transparent);
   --rule: 1px solid color-mix(in srgb, var(--ink) 34%, transparent);
   --rule-dash: 1px dashed color-mix(in srgb, var(--ink) 30%, transparent);
-  --font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
-  --font-display: var(--serif);
+  --font-mono: 'Geist Mono Deck', ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+  --font-display: var(--display);
   --w-title: normal;
   --w-shout: normal;
   --blend: normal;
@@ -52,8 +52,7 @@
   white-space: nowrap;
 }
 .lesson .numeral {
-  font-family: var(--serif);
-  font-family: var(--wide);
+  font-family: var(--display);
   font-style: normal;
   font-stretch: 125%;
   font-weight: 300;
@@ -308,7 +307,7 @@
 .ck__n {
   flex: none;
   min-width: 1ch;
-  font-family: var(--wide);
+  font-family: var(--display);
   font-style: normal;
   font-stretch: 125%;
   font-weight: 300;
@@ -403,8 +402,8 @@
 }
 .fail__title {
   margin: 0 0 10px;
-  font-weight: 380;
-  font-family: var(--wide);
+  font-weight: 300;
+  font-family: var(--display);
   font-style: normal;
   font-stretch: 125%;
   font-size: clamp(1.25rem, 1.7vw, 1.5rem);
