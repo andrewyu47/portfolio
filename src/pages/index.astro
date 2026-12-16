@@ -1,78 +1,123 @@
 ---
 /**
- * The home page: one long scroll, every word from src/content/story.md, in its order.
- * A vertical timeline rides along the right edge (components/story/Rail.astro): it marks
- * the part you are in and glides you to any other. One teal thread runs through every scene
- * of the world (world.ts), and after the side projects the camera climbs until the whole
- * thread is in view, while the whole timeline lays every stop out newest first, each one a
- * link back up to its part.
+ * The home page is a talk. It opens on the plainest slide there is (Arial, white, "An
+ * Overview", a loading bar). When the world is ready, an editor's selection box grabs the
+ * slide and the camera pulls back: the slide is a small card standing in a dusk landscape.
+ * From there, scrolling is the clicker. Each part of the story is a scene (a 3D set in
+ * src/scripts/talk/scenes/) and each block of words in it is a beat. At the end the camera
+ * flies back into a slide, and the talk closes where it began.
  *
- * It opens as a calm paper page. Then the paper, with the opening still printed on it,
- * tips back and falls into a dusk world (src/scripts/story/world.ts), where each piece of
- * work has its own scene under a big, still sentence. Near the end the paper flies back,
- * fills the screen, and the page is flat again for "where I come from" and the ending.
+ * Every word comes from src/content/story.md, in its order (src/lib/story.ts reads it). A
+ * paragraph may be cut at a sentence so its halves land on different beats; the cuts are
+ * checked, so the words themselves never change.
  *
- * Without WebGL, without script, or with reduced motion, the same page renders still:
- * paper, then dusk sections, then paper, with every sentence, photo, and player in place.
+ * Layouts. With motion and WebGL (html.talk), each section is a tall stretch of scroll whose
+ * words are pinned over the world. With reduced motion the same sections flow as a normal
+ * page over a still world (html.world without .talk). Without script or WebGL they flow
+ * over plain grounds, every photo and player in place.
  */
-import { Image } from 'astro:assets';
+import { Image, getImage } from 'astro:assets';
 import Page from '../layouts/Page.astro';
-import Act from '../components/story/Act.astro';
-import Figures from '../components/story/Figures.astro';
-import Player from '../components/story/Player.astro';
-import Chart from '../components/story/Chart.astro';
-import Rail from '../components/story/Rail.astro';
-import ProjectCard from '../components/ProjectCard.astro';
-import { cardLinks } from '../lib/cards';
 import { section, linkify } from '../lib/story';
-import { railStops, wholeTimeline } from '../lib/stops';
+import { cardLinks } from '../lib/cards';
+import { wholeTimeline } from '../lib/stops';
 import profile from '../data/profile.json';
 import portrait from '../assets/portrait-source.jpg';
 import dojoGroup from '../assets/dojo-group-source.jpg';
 import workshopSpeaking from '../assets/workshop-speaking-source.jpg';
 import livestreamFrame from '../assets/livestream-source.jpg';
-import '../styles/home.css';
+import roomCapstone from '../assets/room-capstone-source.jpg';
+import '../styles/talk.css';
 
-const loader = section('Loading screen');
-const opening = section('Opening');
-const recent = section('0. Recent project');
-const recentLinks: Record<string, string> = { 'See the code on GitHub': 'https://github.com/andrewyu47/buildersignal' };
-for (const label of recent.links) if (!recentLinks[label]) throw new Error(`story.md recent project names a link with no address: ${label}`);
-const dojo = section('1. Claude Dojo');
-// The Dojo's community, linked from the words that name it.
+/** Typographer's quotes and apostrophes. The words stay exactly as story.md has them. */
+const sm = (s: string) => s.replace(/(^|[\s(\[])"/g, '$1“').replace(/"/g, '”').replace(/'/g, '’');
+/** A story.md section with every line set in typographer's quotes. Link labels stay as written (they are keys). */
+function D(start: string) {
+  const s = section(start);
+  return { ...s, eyebrow: s.eyebrow && sm(s.eyebrow), title: s.title && sm(s.title), paragraphs: s.paragraphs.map(sm), media: s.media.map(sm), items: s.items };
+}
+
+const loader = D('Loading screen');
+const opening = D('Opening');
+const recent = D('0. Recent project');
+const dojo = D('1. Claude Dojo');
+const sales = D('2. Salesforce');
+const pine = D('3. Pinecone');
+const splunk = D('4. Splunk');
+const essay = D('4b.');
+const workshop = D('5. The decision-making');
+const live = D('5b.');
+const more = D('6. More things');
+const whole = D('7b. The whole timeline');
+const roots = D('7. Where I come from');
+const end = D('8. Ending');
+const stops = wholeTimeline().map((s) => ({ ...s, line: sm(s.line) }));
+const cards = cardLinks(more.items).map((c) => ({ ...c, item: sm(c.item) }));
+
+/** Cut a paragraph before each of the given phrases. Throws if a phrase is missing or a word would change. */
+function cut(text: string, ...starts: string[]): string[] {
+  const out: string[] = [];
+  let rest = text;
+  for (const s of starts) {
+    const i = rest.indexOf(s);
+    if (i <= 0) throw new Error(`story.md: cannot cut "${text.slice(0, 48)}..." before "${s}"`);
+    out.push(rest.slice(0, i).trim());
+    rest = rest.slice(i);
+  }
+  out.push(rest.trim());
+  if (out.join(' ') !== text) throw new Error(`story.md: cutting changed the words of "${text.slice(0, 48)}..."`);
+  return out;
+}
+/** Expect a section to have exactly n paragraphs, so a story.md edit cannot silently drop or misplace one. */
+function expect(s: { heading: string; paragraphs: string[] }, n: number) {
+  if (s.paragraphs.length !== n) throw new Error(`story.md "${s.heading}" has ${s.paragraphs.length} paragraphs; the talk places ${n}. Update src/pages/index.astro.`);
+  return s.paragraphs;
+}
+
+// Links named by the phrases they sit on.
 const SKOOL = 'https://www.skool.com/claude-dojo-9550';
-const SKOOL_PHRASE = 'on Skool';
-const sales = section('2. Salesforce');
-// The React guide, linked from the words that name it.
 const REACT_GUIDE = 'https://developer.salesforce.com/docs/platform/salesforce-skills-plugins/guide/use-salesforce-development.html';
-const REACT_PHRASE = 'Build an Internal React App';
-const pine = section('3. Pinecone');
-const essay = section('4b.');
-const splunk = section('4. Splunk');
-const workshop = section('5. The decision-making');
-const live = section('5b.');
-const more = section('6. More things');
-const roots = section('7. Where I come from');
-const whole = section('7b. The whole timeline');
-const stops = wholeTimeline();
-const end = section('8. Ending');
-
-const [hello, ...openingRest] = opening.paragraphs;
-// "Hi, I'm Andrew." The name is set in the wide face (home.css).
-const helloMatch = /^(.*?)(Andrew\.)$/.exec(hello);
-
-const pdf = '/resume/andrew-yu-resume.pdf';
-const endLinks = { 'Resume (PDF)': pdf, GitHub: profile.links.github, LinkedIn: profile.links.linkedin, Substack: profile.links.substack } as Record<string, string>;
-for (const label of end.links) if (!endLinks[label]) throw new Error(`story.md ending names a link with no address: ${label}`);
-const [thanks, ...endRest] = end.paragraphs;
-// The essay's one link, named by its label in story.md.
+const EVAL_REPO = 'https://github.com/andrewyu47/agent-docs-eval';
+const recentLinks: Record<string, string> = { 'See the code on GitHub': 'https://github.com/andrewyu47/buildersignal' };
 const essayLinks: Record<string, string> = {
   'Read the essay on LinkedIn': 'https://www.linkedin.com/pulse/lecun-studied-llms-i-cs-lewis-both-learned-limits-language-andrew-yu-kogmc/',
   'Read my Substack': profile.links.substack,
 };
-for (const label of essay.links) if (!essayLinks[label]) throw new Error(`story.md essay names a link with no address: ${label}`);
 const liveLinks: Record<string, string> = { 'Watch the livestream': 'https://www.youtube.com/watch?v=dRUxdFJ-qkM' };
-for (const label of live.links) if (!liveLinks[label]) throw new Error(`story.md livestream names a link with no address: ${label}`);
+const endLinks: Record<string, string> = { LinkedIn: profile.links.linkedin, Substack: profile.links.substack, GitHub: profile.links.github, 'Resume (PDF)': '/resume/andrew-yu-resume.pdf' };
+for (const [label, map] of [[recent.links, recentLinks], [essay.links, essayLinks], [live.links, liveLinks], [end.links, endLinks]] as const) {
+  for (const l of label) if (!(map as Record<string, string>)[l]) throw new Error(`story.md names a link with no address: ${l}`);
+}
+
+// The words, placed. Each array is one section's paragraphs in story.md order.
+const [hello, lede, roles, below] = expect(opening, 4);
+const helloMatch = /^(.*?)(Andrew\.)$/.exec(hello);
+const [rp0, rp1, ] = expect(recent, 2);
+const [rIssues, rMemo, rDraft] = cut(rp1, 'Most of those are bugs', 'The first draft ran');
+const dp = expect(dojo, 6);
+const sp = expect(sales, 3);
+const pp = expect(pine, 4);
+const kp = expect(splunk, 3);
+const ep = expect(essay, 6);
+const [e2a, e2quote, e2c] = cut(ep[2], '“The limitations of language', 'That line became');
+const wp = expect(workshop, 2);
+const lp = expect(live, 1);
+const rootsP = expect(roots, 2);
+const [thanks, short] = expect(end, 2);
+
+// Photos the scenes print into the world, at a size good for a texture.
+const tex = async (src: ImageMetadata, width: number) => (await getImage({ src, width, format: 'webp', quality: 82 })).src;
+const prints = {
+  portrait: await tex(portrait, 900),
+  dojoGroup: await tex(dojoGroup, 1440),
+  workshop: await tex(workshopSpeaking, 1400),
+  livestream: await tex(livestreamFrame, 1600),
+  capstone: await tex(roomCapstone, 1600),
+};
+
+const ext = { target: '_blank', rel: 'noopener' };
+const chart = pine.chart!;
+const setups = chart.series[0].bars.map((b, i) => ({ label: b.label, small: b.value, large: chart.series[1].bars[i].value }));
 
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -87,225 +132,308 @@ const jsonLd = {
 };
 ---
 
-<Page jsonLd={jsonLd} now sound>
+<Page jsonLd={jsonLd} ground="dusk" now sound talk>
   <Fragment slot="before">
+    <!-- The opener: the plainest slide there is, shown until the world is ready. Its literal colors are the joke. -->
     <div class="loader" data-loader aria-hidden="true">
-      <!-- The deck opener (Dec 16 2026): a plain slide that a selection box grabs and pulls back into the site. -->
       <p class="loader__name">{loader.paragraphs[0]}</p>
       <p class="loader__sub">An Overview</p>
       <span class="loader__page">1</span>
-      <span class="loader__sel"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
       <div class="loader__track"><div class="loader__bar" data-loader-bar></div></div>
     </div>
-    <Rail stops={railStops()} />
-    <canvas class="world" data-world aria-hidden="true"></canvas>
-    <p class="pine-tag" data-pine-tag aria-hidden="true"><span class="pine-tag__val" data-tag-val></span><span class="pine-tag__label" data-tag-label></span></p>
-    <div class="scrim" aria-hidden="true"></div>
+    <canvas class="gl" data-gl aria-hidden="true"></canvas>
+    <div class="fx" data-fx aria-hidden="true"></div>
+    <p class="hud" data-hud aria-hidden="true"></p>
+    <div class="cue" data-cue aria-hidden="true"><i></i></div>
   </Fragment>
 
-  <!-- Opening: a calm paper page. -->
-  <section class="opening ground-paper" id="top" data-ground="paper" aria-labelledby="hello">
-    <div class="shell opening__grid">
-      <div class="opening__words">
-        <h1 class="display opening__hello" id="hello">
-          {helloMatch ? <>{helloMatch[1]}<em>{helloMatch[2]}</em></> : hello}
-        </h1>
-        <p class="lede opening__lede">{openingRest[0]}</p>
-        <div class="prose opening__more">
-          {openingRest.slice(1).map((p) => <p>{p}</p>)}
-        </div>
+  <!-- 00 · The opener. The slide pulls back into the world; then hello. -->
+  <section class="sc" id="top" data-scene="opener" style="--n:2" aria-labelledby="hello">
+    <div class="sc__pin">
+      <div class="bt bt--hello" data-b="0" data-pos="bl" data-td="4.4">
+        <h1 class="H" id="hello">{helloMatch ? <>{helloMatch[1]}<em>{helloMatch[2]}</em></> : hello}</h1>
+        <p class="C C--lede">{lede}</p>
       </div>
-      <div class="opening__portrait">
-        <Image src={portrait} alt="Andrew Yu" widths={[320, 520, 760]} sizes="(max-width: 760px) 46vw, 28vw" loading="eager" fetchpriority="high" data-poster />
+      <div class="bt" data-b="1" data-pos="bl">
+        <p class="C C--lede">{roles}</p>
+        <p class="C">{below}</p>
       </div>
-    </div>
-    <!-- The most recent project, on the paper before the fold: its video plays right here. -->
-    <div class="shell recent" id="recent" aria-labelledby="recent-h">
-      <p class="eyebrow">{recent.eyebrow}</p>
-      <h2 class="display recent__title" id="recent-h">{recent.title}</h2>
-      <div class="prose recent__words">
-        {recent.paragraphs.map((p) => <p>{p}</p>)}
-      </div>
-      <Player size="wide" src="/media/builder-signal.mp4" poster="/media/builder-signal-poster.jpg" captions="/media/builder-signal.vtt" caption={recent.media[0]} />
-      <p class="recent__links" data-fold-after>
-        {recent.links.map((label) => <a href={recentLinks[label]} target="_blank" rel="noopener">{label}</a>)}
-      </p>
+      <figure class="print" data-print="portrait" data-src={prints.portrait}>
+        <Image src={portrait} alt="Andrew Yu" widths={[320, 640]} sizes="(max-width: 760px) 60vw, 320px" />
+      </figure>
     </div>
   </section>
 
-  <!--
-    The break: scroll length for the paper tipping back into the world. It overlaps the last
-    screen of the opening, so the fold starts while the words are still in view. Empty and
-    zero height without WebGL.
-  -->
-  <div class="break" data-break aria-hidden="true"></div>
-
-  <Act id="dojo" eyebrow={dojo.eyebrow!} title={dojo.title!} scene="dojo">
-    <div class="prose reveal">
-      {dojo.paragraphs.slice(0, 4).map((p) => <p>{p.includes(SKOOL_PHRASE) ? <Fragment>{p.split(SKOOL_PHRASE)[0]}<a href={SKOOL} target="_blank" rel="noopener">{SKOOL_PHRASE}</a>{p.split(SKOOL_PHRASE)[1]}</Fragment> : p}</p>)}
-    </div>
-    <figure class="photo reveal">
-      <Image src={dojoGroup} alt="A group photo of Claude Dojo, about 70 people in front of a Claude Dojo screen" widths={[600, 1000, 1440]} sizes="(max-width: 760px) 92vw, 52vw" />
-    </figure>
-    <div class="prose reveal">
-      {dojo.paragraphs.slice(4, 5).map((p) => <p>{p}</p>)}
-    </div>
-    <!-- The clip of the final project's kickoff stands where his sessions are told (Andrew). -->
-    <div class="media">
-      <Player size="wide" src="/media/dojo-capstone-kickoff.mp4" poster="/media/dojo-capstone-kickoff-poster.jpg" captions="/media/dojo-capstone-kickoff.vtt" caption={dojo.media[0]} />
-    </div>
-    <div class="prose reveal">
-      {dojo.paragraphs.slice(5).map((p) => <p>{p}</p>)}
-    </div>
-    {dojo.numbers.length > 0 && <Figures items={dojo.numbers} />}
-    <div class="media">
-      <Player src="/media/claude-terms-rap.mp4" poster="/media/claude-terms-rap-poster.jpg" captions="/media/claude-terms-rap.vtt" caption={dojo.media[1]} />
-      <Player src="/media/rap-prompt-walkthrough.mp4" poster="/media/rap-prompt-walkthrough-poster.jpg" captions="/media/rap-prompt-walkthrough.vtt" caption={dojo.media[2]} />
-    </div>
-  </Act>
-
-  <Act id="salesforce" eyebrow={sales.eyebrow!} title={sales.title!} scene="sales">
-    <div class="prose reveal">
-      {sales.paragraphs.map((p) => <p>{p.includes(REACT_PHRASE) ? <Fragment>{p.split(REACT_PHRASE)[0]}<a href={REACT_GUIDE} target="_blank" rel="noopener">{REACT_PHRASE}</a>{p.split(REACT_PHRASE)[1]}</Fragment> : p}</p>)}
-    </div>
-  </Act>
-
-  <Act id="pinecone" eyebrow={pine.eyebrow!} title={pine.title!} scene="pine">
-    <div class="prose reveal">
-      {pine.paragraphs.slice(0, 3).map((p) => <p>{p}</p>)}
-    </div>
-    {/* The chart comes right after the numbers, while the bars still stand, so a hover lights them. */}
-    {pine.chart && <Chart chart={pine.chart} />}
-    <div class="prose reveal">
-      {pine.paragraphs.slice(3).map((p) => <p>{p}</p>)}
-    </div>
-  </Act>
-
-  <Act id="splunk" eyebrow={splunk.eyebrow!} title={splunk.title!} scene="splunk">
-    <div class="prose reveal">
-      {splunk.paragraphs.map((p) => <p>{p}</p>)}
-    </div>
-    {splunk.numbers.length > 0 && <Figures items={splunk.numbers} />}
-  </Act>
-
-  <!-- The essay: a line of words drifts apart into fragments behind the title. -->
-  <Act id="essay" eyebrow={essay.eyebrow!} title={essay.title!} scene="essay">
-    <div class="prose reveal">
-      {essay.paragraphs.map((p) => <p>{p}</p>)}
-      {essay.links.map((label) => <p class="essay__link"><a href={essayLinks[label]}>{label}</a></p>)}
-    </div>
-  </Act>
-
-  <Act id="workshop" eyebrow={workshop.eyebrow!} title={workshop.title!} scene="workshop">
-    <div class="prose reveal">
-      {workshop.paragraphs.slice(0, 1).map((p) => <p>{p}</p>)}
-    </div>
-    <figure class="photo reveal">
-      <Image src={workshopSpeaking} alt="Andrew speaking about the decision-making workshop" widths={[600, 1000, 1440]} sizes="(max-width: 760px) 92vw, 52vw" />
-    </figure>
-    <div class="prose reveal">
-      {workshop.paragraphs.slice(1).map((p) => <p>{p}</p>)}
-    </div>
-  </Act>
-
-  <!--
-    The livestream: a short interlude between the workshop and the side projects, while the
-    camera travels on between them. No set of its own.
-  -->
-  <section class="interlude ground-dusk" id="livestream" data-scene="more" data-now={live.eyebrow} aria-labelledby="livestream-h">
-    <div class="shell">
-      <p class="eyebrow reveal">{live.eyebrow}</p>
-      <h2 class="display interlude__title reveal" id="livestream-h">{live.title}</h2>
-      <div class="prose reveal">
-        {live.paragraphs.map((p) => <p>{p}</p>)}
+  <!-- 01 · Builder Signal: 595 issues, 33 blockers, the top one; 734 lines down to 38. -->
+  <section class="sc" id="recent" data-scene="recent" style="--n:5" aria-labelledby="recent-h">
+    <div class="sc__pin">
+      <div class="bt" data-b="0" data-pos="bl">
+        <p class="R">{recent.eyebrow}</p>
+        <h2 class="H" id="recent-h">{recent.title}</h2>
+        <p class="C">{rp0}</p>
       </div>
-      <figure class="photo interlude__photo reveal">
+      <div class="bt" data-b="1" data-pos="bl"><p class="C C--lede">{rIssues}</p></div>
+      <div class="bt" data-b="2" data-pos="bl"><p class="C C--lede">{rMemo}</p></div>
+      <div class="bt" data-b="3" data-pos="bl"><p class="C C--lede">{rDraft}</p></div>
+      <div class="bt bt--media" data-b="4" data-pos="r">
+        <figure class="player" data-unit>
+          <video controls preload="none" playsinline poster="/media/builder-signal-poster.jpg" width="1280" height="720" aria-label={recent.media[0][0].toUpperCase() + recent.media[0].slice(1)}>
+            <source src="/media/builder-signal.mp4" type="video/mp4" />
+            <track kind="captions" srclang="en" label="English" src="/media/builder-signal.vtt" default />
+          </video>
+          <figcaption class="R">{recent.media[0]}</figcaption>
+        </figure>
+        <p class="links" data-unit>{recent.links.map((l) => <a href={recentLinks[l]} {...ext}>{l}<span class="sr-only"> (opens in a new tab)</span></a>)}</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 02 · Claude Dojo: the course, the room, the self-ratings, the clip, the rap. -->
+  <section class="sc" id="dojo" data-scene="dojo" style="--n:7" aria-labelledby="dojo-h">
+    <div class="sc__pin">
+      <div class="bt" data-b="0" data-pos="bl">
+        <p class="R">{dojo.eyebrow}</p>
+        <h2 class="H" id="dojo-h">{dojo.title}</h2>
+        <p class="C">{linkify(dp[0], [{ phrase: 'on Skool', href: SKOOL }]).map((x) => (x.href ? <a href={x.href} {...ext}>{x.text}<span class="sr-only"> (opens in a new tab)</span></a> : x.text))}</p>
+      </div>
+      <div class="bt" data-b="1" data-pos="bl"><p class="C C--lede">{dp[1]}</p></div>
+      <div class="bt" data-b="2" data-pos="bl"><p class="C C--lede">{dp[2]}</p></div>
+      <div class="bt" data-b="3" data-pos="bl"><p class="C">{dp[3]}</p></div>
+      <div class="bt" data-b="4" data-pos="bl"><p class="C">{dp[4]}</p></div>
+      <div class="bt bt--media" data-b="4" data-pos="tr">
+        <figure class="player" data-unit>
+          <video controls preload="none" playsinline poster="/media/dojo-capstone-kickoff-poster.jpg" width="1280" height="720" aria-label={dojo.media[0][0].toUpperCase() + dojo.media[0].slice(1)}>
+            <source src="/media/dojo-capstone-kickoff.mp4" type="video/mp4" />
+            <track kind="captions" srclang="en" label="English" src="/media/dojo-capstone-kickoff.vtt" default />
+          </video>
+          <figcaption class="R">{dojo.media[0]}</figcaption>
+        </figure>
+      </div>
+      <div class="bt" data-b="5" data-pos="bl"><p class="C C--lede">{dp[5]}</p></div>
+      <div class="bt bt--media" data-b="5" data-pos="tr">
+        <figure class="player" data-unit>
+          <video controls preload="none" playsinline poster="/media/claude-terms-rap-poster.jpg" width="1280" height="720" aria-label={dojo.media[1]}>
+            <source src="/media/claude-terms-rap.mp4" type="video/mp4" />
+            <track kind="captions" srclang="en" label="English" src="/media/claude-terms-rap.vtt" default />
+          </video>
+          <figcaption class="R">{dojo.media[1]}</figcaption>
+        </figure>
+      </div>
+      <div class="bt bt--media" data-b="6" data-pos="tr">
+        <figure class="player" data-unit>
+          <video controls preload="none" playsinline poster="/media/rap-prompt-walkthrough-poster.jpg" width="1280" height="720" aria-label={dojo.media[2][0].toUpperCase() + dojo.media[2].slice(1)}>
+            <source src="/media/rap-prompt-walkthrough.mp4" type="video/mp4" />
+            <track kind="captions" srclang="en" label="English" src="/media/rap-prompt-walkthrough.vtt" default />
+          </video>
+          <figcaption class="R">{dojo.media[2]}</figcaption>
+        </figure>
+      </div>
+      <figure class="print" data-print="dojo-group" data-src={prints.dojoGroup}>
+        <Image src={dojoGroup} alt="A group photo of Claude Dojo, about 70 people in front of a Claude Dojo screen" widths={[600, 1000, 1440]} sizes="(max-width: 760px) 92vw, 52vw" />
+      </figure>
+      <figure class="print" data-print="capstone" data-src={prints.capstone}>
+        <Image src={roomCapstone} alt="Andrew at a lectern beside a screen that reads: Build a tool that proves you can already do the job" widths={[600, 1000, 1440]} sizes="(max-width: 760px) 92vw, 52vw" />
+      </figure>
+    </div>
+  </section>
+
+  <!-- 03 · Salesforce: a plugin's skills and servers, an eval run twice, a guide that went live. -->
+  <section class="sc" id="salesforce" data-scene="salesforce" style="--n:3" aria-labelledby="salesforce-h">
+    <div class="sc__pin">
+      <div class="bt" data-b="0" data-pos="bl">
+        <p class="R">{sales.eyebrow}</p>
+        <h2 class="H" id="salesforce-h">{sales.title}</h2>
+        <p class="C">{sp[0]}</p>
+      </div>
+      <div class="bt" data-b="1" data-pos="bl"><p class="C">{sp[1]}</p></div>
+      <div class="bt" data-b="2" data-pos="bl">
+        <p class="C">{linkify(sp[2], [{ phrase: 'Build an Internal React App', href: REACT_GUIDE }]).map((x) => (x.href ? <a href={x.href} {...ext}>{x.text}<span class="sr-only"> (opens in a new tab)</span></a> : x.text))}</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 04 · Pinecone: four setups, two models, the bars as they stood. -->
+  <section class="sc" id="pinecone" data-scene="pinecone" style="--n:5" aria-labelledby="pinecone-h">
+    <div class="sc__pin">
+      <div class="bt" data-b="0" data-pos="bl">
+        <p class="R">{pine.eyebrow}</p>
+        <h2 class="H" id="pinecone-h">{pine.title}</h2>
+        <p class="C">{pp[0]}</p>
+      </div>
+      <div class="bt" data-b="1" data-pos="tl"><p class="C C--lede">{pp[1]}</p></div>
+      <div class="bt" data-b="2" data-pos="tl"><p class="C C--lede">{pp[2]}</p></div>
+      <div class="bt" data-b="3" data-pos="tl">
+        <p class="R">{chart.caption}</p>
+        <p class="H2">{chart.series[1].name}</p>
+      </div>
+      <div class="bt" data-b="2" data-to="3" data-pos="data">
+        <table class="chart" data-unit>
+          <caption>{chart.caption}</caption>
+          <thead><tr><th scope="col">Setup</th><th scope="col">{chart.series[0].name}</th><th scope="col">{chart.series[1].name}</th></tr></thead>
+          <tbody>{setups.map((s) => <tr><th scope="row">{s.label}</th><td>{s.small}%</td><td>{s.large}%</td></tr>)}</tbody>
+        </table>
+      </div>
+      <div class="bt" data-b="4" data-pos="bl">
+        <p class="C C--lede">{linkify(pp[3], [{ phrase: 'agent-docs-eval', href: EVAL_REPO }]).map((x) => (x.href ? <a href={x.href} {...ext}>{x.text}<span class="sr-only"> (opens in a new tab)</span></a> : x.text))}</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 05 · Splunk: everyone using AI their own way, then ground rules, then a person reviewing every draft. -->
+  <section class="sc" id="splunk" data-scene="splunk" style="--n:3" aria-labelledby="splunk-h">
+    <div class="sc__pin">
+      <div class="bt" data-b="0" data-pos="bl">
+        <p class="R">{splunk.eyebrow}</p>
+        <h2 class="H" id="splunk-h">{splunk.title}</h2>
+        <p class="C">{kp[0]}</p>
+      </div>
+      <div class="bt" data-b="1" data-pos="bl"><p class="C">{kp[1]}</p></div>
+      <div class="bt" data-b="2" data-pos="bl">
+        <p class="C">{kp[2]}</p>
+        <dl class="nums" data-unit>
+          {splunk.numbers.map((n) => { const m = /^(\S+)\s(.*)$/.exec(n)!; return <div><dt>{m[2]}</dt><dd>{m[1]}</dd></div>; })}
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <!-- 06 · The essay: two roads to one idea, a compressed world, the 2012 argument, the line. -->
+  <section class="sc" id="essay" data-scene="essay" style="--n:5" aria-labelledby="essay-h">
+    <div class="sc__pin">
+      <div class="bt" data-b="0" data-pos="bl">
+        <p class="R">{essay.eyebrow}</p>
+        <h2 class="H" id="essay-h">{essay.title}</h2>
+        <p class="C">{ep[0]}</p>
+      </div>
+      <div class="bt" data-b="1" data-pos="bl"><p class="C C--lede">{ep[1]}</p></div>
+      <div class="bt" data-b="2" data-pos="tl">
+        <p class="C">{e2a}</p>
+        <p class="Q">{e2quote}</p>
+        <p class="C">{e2c}</p>
+      </div>
+      <div class="bt" data-b="3" data-pos="bl">
+        <p class="C">{ep[3]}</p>
+        <p class="Q Q--line">{ep[4]}</p>
+      </div>
+      <div class="bt" data-b="4" data-pos="bl">
+        <p class="C C--lede">{ep[5]}</p>
+        <p class="links" data-unit>{essay.links.map((l) => <a href={essayLinks[l]} {...ext}>{l}<span class="sr-only"> (opens in a new tab)</span></a>)}</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 07 · The workshop: two hundred seats, one stage. -->
+  <section class="sc" id="workshop" data-scene="workshop" style="--n:2" aria-labelledby="workshop-h">
+    <div class="sc__pin">
+      <div class="bt" data-b="0" data-pos="bl">
+        <p class="R">{workshop.eyebrow}</p>
+        <h2 class="H" id="workshop-h">{workshop.title}</h2>
+        <p class="C">{wp[0]}</p>
+      </div>
+      <div class="bt" data-b="1" data-pos="bl"><p class="C C--lede">{wp[1]}</p></div>
+      <figure class="print" data-print="workshop" data-src={prints.workshop}>
+        <Image src={workshopSpeaking} alt="Andrew speaking about the decision-making workshop" widths={[600, 1000, 1440]} sizes="(max-width: 760px) 92vw, 52vw" />
+      </figure>
+    </div>
+  </section>
+
+  <!-- 08 · The livestream: fifteen hours of night sky, turning. -->
+  <section class="sc" id="livestream" data-scene="livestream" style="--n:2" aria-labelledby="livestream-h">
+    <div class="sc__pin">
+      <div class="bt" data-b="0" data-pos="bl">
+        <p class="R">{live.eyebrow}</p>
+        <h2 class="H" id="livestream-h">{live.title}</h2>
+        <p class="C">{lp[0]}</p>
+      </div>
+      <div class="bt" data-b="1" data-pos="bl">
+        <p class="links" data-unit>{live.links.map((l) => <a href={liveLinks[l]} {...ext}>{l}<span class="sr-only"> (opens in a new tab)</span></a>)}</p>
+      </div>
+      <figure class="print" data-print="livestream" data-src={prints.livestream}>
         <Image src={livestreamFrame} alt="Andrew reading Matthew chapter 4 aloud on the livestream, the text on a screen beside him" widths={[600, 1000, 1440]} sizes="(max-width: 760px) 92vw, 52vw" />
       </figure>
-      <div class="prose reveal">
-        {live.links.map((label) => <p class="essay__link"><a href={liveLinks[label]} target="_blank" rel="noopener">{label}<span class="sr-only"> (opens in a new tab)</span></a></p>)}
-      </div>
     </div>
   </section>
 
-  <!-- More things I've built: the cards travel sideways while the page scrolls down. -->
-  <section class="more ground-dusk" id="more" data-scene="more" data-now={more.eyebrow} data-more aria-labelledby="more-h">
-    <div class="more__pin">
-      <div class="shell more__head">
-        <p class="eyebrow">{more.eyebrow}</p>
-        <h2 class="display more__title" id="more-h">{more.title}</h2>
+  <!-- 09 · Other things I've made: a slide sorter, out in the dark. -->
+  <section class="sc sc--flow" id="more" data-scene="more" style="--n:2" aria-labelledby="more-h">
+    <div class="sc__flow">
+      <div class="bt" data-b="0">
+        <p class="R">{more.eyebrow}</p>
+        <h2 class="H" id="more-h">{more.title}</h2>
       </div>
-      <div class="more__rail">
-        <ul class="more__track" data-track>
-          {
-            cardLinks(more.items).map(({ item, year, link }) => <ProjectCard item={item} year={year} link={link} />)
-          }
-        </ul>
-      </div>
-    </div>
-  </section>
-
-  <!--
-    The whole timeline: every stop, newest first, each one a link back up to its part. With
-    the world on, the camera climbs over the whole thread behind it (world.ts overview), and
-    a stop pointed at lights its set below.
-  -->
-  <section class="whole ground-dusk" id="timeline" data-scene="whole" data-now={whole.eyebrow} aria-labelledby="timeline-h">
-    <div class="shell">
-      <p class="eyebrow reveal">{whole.eyebrow}</p>
-      <h2 class="display whole__title reveal" id="timeline-h">{whole.title}</h2>
-      <ol class="whole__list">
-        {
-          stops.map((s) => (
-            <li class="whole__stop reveal">
-              <a href={`#${s.id}`}>
-                <span class="whole__when">{s.when}</span>
-                <span class="whole__name">{s.name}</span>
-                <span class="whole__line">{s.line}</span>
-              </a>
+      <ol class="bt cards" data-b="1">
+        {cards.map(({ item, year, link }, i) => {
+          const [lead, ...rest] = item.split(/(?<=\.)\s/);
+          const Tag = link ? 'a' : 'div';
+          return (
+            <li class="card" data-card data-unit>
+              <Tag class="card__in" {...(link ? { href: link.href, ...(link.external ? ext : {}) } : {})}>
+                <span class="card__no">{String(i + 1).padStart(2, '0')}</span>
+                {year && <span class="card__year">{year}</span>}
+                <span class="card__lead">{lead}</span>
+                {rest.length > 0 && <span class="card__rest">{rest.join(' ')}</span>}
+                {link && <span class="card__go" aria-hidden="true">{link.external ? '↗' : '→'}</span>}
+                {link?.external && <span class="sr-only"> (opens in a new tab)</span>}
+              </Tag>
             </li>
-          ))
-        }
+          );
+        })}
       </ol>
     </div>
   </section>
 
-  <!--
-    The return: the paper flies back and fills the screen. When it lands, the pin puts down
-    a flat paper ground in its place.
-  -->
-  <div class="return" data-return aria-hidden="true">
-    <div class="return__pin">
+  <!-- 10 · The whole timeline: one road, newest first, each stop a link back. -->
+  <section class="sc sc--flow" id="timeline" data-scene="timeline" style={`--n:${stops.length + 1}`} aria-labelledby="timeline-h">
+    <div class="sc__flow">
+      <div class="bt" data-b="0">
+        <p class="R">{whole.eyebrow}</p>
+        <h2 class="H" id="timeline-h">{whole.title}</h2>
+      </div>
+      <ol class="stops">
+        {stops.map((s, i) => (
+          <li class="bt stop" data-b={i + 1}>
+            <a href={`#${s.id}`} data-unit>
+              <span class="stop__when">{s.when}</span>
+              <span class="stop__name">{s.name}</span>
+              <span class="stop__line">{s.line}</span>
+            </a>
+          </li>
+        ))}
+      </ol>
     </div>
-  </div>
+  </section>
 
-  <section class="roots ground-paper" id="roots" data-ground="paper" aria-label="Where I come from">
-    <div class="shell">
-      {roots.paragraphs.map((p) => <p class="roots__text reveal">{p}</p>)}
+  <!-- 11 · Where I come from: a galaxy of letters. -->
+  <section class="sc" id="roots" data-scene="roots" style="--n:2" aria-label="Where I come from">
+    <div class="sc__pin">
+      <div class="bt" data-b="0" data-pos="bl"><p class="H2">{rootsP[0]}</p></div>
+      <div class="bt" data-b="1" data-pos="bl"><p class="H2">{rootsP[1]}</p></div>
     </div>
   </section>
 
-  <section class="end ground-paper" id="end" data-ground="paper" aria-labelledby="end-h">
-    <div class="shell">
-      <h2 class="display end__thanks reveal" id="end-h">{thanks}</h2>
-      {
-        endRest.map((p) => (
-          <p class="lede end__line reveal">
-            {linkify(p, [
-              { phrase: "here's my resume", href: '/resume' },
-              { phrase: "it's on GitHub", href: profile.links.github },
-            ]).map((part) => (part.href ? <a href={part.href}>{part.text}</a> : part.text))}
-          </p>
-        ))
-      }
-      <ul class="linkline end__links">
-        {end.links.map((label) => <li><a href={endLinks[label]}>{label}</a></li>)}
-      </ul>
+  <!-- 12 · The end: back into a slide. -->
+  <section class="sc" id="end" data-scene="end" style="--n:1" aria-labelledby="end-h">
+    <div class="sc__pin">
+      <div class="bt bt--end" data-b="0" data-pos="end" data-td="2.9">
+        <h2 class="end__thanks" id="end-h" data-unit data-fade>{thanks}</h2>
+        <p class="end__line" data-unit data-fade data-d="3.3">
+          {linkify(short, [{ phrase: 'here’s my resume', href: '/resume' }, { phrase: 'it’s on GitHub', href: profile.links.github }]).map((x) => (x.href ? <a href={x.href}>{x.text}</a> : x.text))}
+        </p>
+        <ul class="end__links" data-unit data-fade data-d="3.6">{end.links.map((l) => <li><a href={endLinks[l]}>{l}</a></li>)}</ul>
+      </div>
     </div>
   </section>
+
+  <dialog class="ov" data-overview aria-labelledby="ov-h">
+    <div class="ov__in">
+      <h2 class="ov__h" id="ov-h">Overview</h2>
+      <ol class="ov__list" data-ov-list></ol>
+      <button type="button" class="ov__close" data-ov-close>Close</button>
+    </div>
+  </dialog>
 </Page>
 
 <script>
-  import { start } from '../scripts/story/main';
+  import { start } from '../scripts/talk/main.js';
   start();
 </script>

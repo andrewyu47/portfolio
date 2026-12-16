@@ -1,156 +1,86 @@
-# FOR Portfolio: how andrewyu.app works now
+# FOR Portfolio: andrewyu.app as a talk
 
-This site used to look like a lab manual, with teal and pink ink and a separate page for every project. Now I've built it as a single long page you scroll through, walking through my work in the order I'd tell it over coffee: Claude Dojo, Salesforce, Pinecone, Splunk, the Mental Models workshop, the other things I've built, where I come from, and a thank-you.
+## The one-sentence version
 
-It opens calmly like a normal portfolio, borrowing the warm serif editorial feel of anniekoo.com. Then it gets wild in the style of "The Last Boring Slide", where the page you're reading tips backward and becomes the floor of a 3D room. At the end, the paper flies back in and the page goes flat again.
+The home page is a presentation you drive by scrolling: it opens on the most boring slide in the world, pulls back to show that slide standing in a dusk landscape, and then walks through the work in thirteen 3D scenes, one beat per stretch of scroll, until it flies back into a plain Arial slide that says thanks.
 
-## The one rule: the words live in one file
+It's built the way Andrew's Limits of Language talk deck is built (same type, same editor-chrome joke, same synthesized score, same habit of making every number a picture of itself), but where the deck is clicked through in a room, this one is scrolled through by someone deciding whether to hire you.
 
-Every sentence on the home page comes from `src/content/story.md`. `src/lib/story.ts` parses that file at build time and puts each line where it belongs, so nobody types copy directly into the page code.
+## What a visitor sees, in order
 
-If you want to change what the page says, edit `story.md` and leave everything else alone. Keep the shapes it already uses:
+| # | Part | What the 3D does |
+| --- | --- | --- |
+| 00 | Hello | The loading slide ("Andrew Yu / An Overview", Arial, a progress bar) hands off to an identical slide in 3D. A blue selection box grabs it, a cursor drags its corner, and the camera pulls back: it's a little white card on two legs in a dusk desert. Its face turns over (the deck's checkerboard wipe) to a dull "about me" slide with the photo. Then "Hi! I'm *Andrew.*" rises. |
+| 01 | Builder Signal | 595 points of light (issues) settle into 33 rings (blockers); exactly 34 fly into one that turns gold, and a selection box grabs it: AGENT MEMORY · 34 REPORTS. A memo and a starter; a 734-line column collapses to 38; the server blinks through a restart while the memory store stays lit. |
+| 02 | Claude Dojo | A warm night hall with a tatami floor. 100 lights come on in a ripple. 49 lesson tiles rise as a staircase in one continuous belt gradient, white to black, beside a film strip of 46 frames. The group photo starts blank on an easel, a selection box grabs it, and it develops while 70 lights gather in front. 57 of them lift (all improved, with no invented individual scores) as a 40-tick dial fills from 15 to 30. Then a lit stage under the clip, and the 15 terms from the rap rolling like credits. |
+| 03 | Salesforce | A constellation in a wire shell; a gold path hops node to node to an answer. The plugin as a hub (CLAUDE CODE, SKILLS, MCP SERVERS, OTHER PLUGINS), the same task run twice (WITH DOCS, WITHOUT DOCS) with no outcome drawn, then telemetry peeling into an atom and the guide landing: LIVE · TWO WEEKS IN. |
+| 04 | Pinecone | Blue hour over dark water. Four platforms rise, one per setup, with the 15 tasks on each; the small model's bars rise as voxel columns to 11, 89, 18 and 4 percent on one scale from zero, and the 4 gets the selection box; then the large model's gold bars beside them. |
+| 05 | Splunk | 60 lights, six of them closer (the team). They wander, four rails draw themselves (the four ground rules), the lights fall into lanes, and all 60 pass a gold ring (a person reviews every AI draft) into a 10 by 6 grid. None strays. |
+| 06 | Essay | Borrowed from the Limits of Language deck, since this essay is that talk's seed: a blue path and an amber path meet in a flare (2022, twice); a small voxel island is flattened into two lines of letters, most of it lost; wordless chat bubbles stream under the 2012 line; the words come apart into drifting letters; and the mess settles into a column of text. |
+| 07 | Workshop | Exactly 200 seats in eight raked arcs, lighting front to back, with the photo on an easel on the stage. Then the speaker's view: one gold light tries positions on a grid and settles on the strongest. |
+| 08 | Livestream | A quiet night between the warm workshop and the cool side projects. A frame of the stream stands as a print on an easel in a dark field, lit by one warm lamp, and faint star trails grow around the pole through 225 degrees, because the sky turns 15 degrees an hour and the reading took 15 hours. A clock at the pole counts 00:00 to 15:00; Greek letters rise from the lamp toward it. |
+| 09 | Side projects | A carousel of fourteen plain slide thumbnails turning in the dark, one per card. Point at a card and its slide turns to face you in selection blue. |
+| 10 | The whole timeline | One road across dark country before dawn, laid out to scale: each stop stands at its date, so the gaps between posts are the gaps between years. Reading down the list walks the camera back along the road, and dawn comes up as you near 2014. |
+| 11 | Where I come from | A spiral galaxy made of letters, Latin and Greek, turning slowly. On the second beat the same letters leave the spiral and build a tower, a campanile like Berkeley's, with a warm light in the belfry: words becoming something built. |
+| 12 | The end | Dawn over the landscape and a slide on two legs that already says thanks. The camera flies into it until it fills the window, the world goes white, and the page is a plain slide again: Arial, blue underlined links, a page number in the corner. |
 
-- `## 1. Claude Dojo` starts a section, and the page finds it by that number and name.
-- `Eyebrow:` is the small label above the big title, which also sits in the top right corner while you're in that section.
-- `Title:` is the big sentence that stays pinned while the 3D scene plays.
-- Plain paragraphs become the reading text.
-- `Numbers: a · b · c` turns into the big amber figures (only Splunk has them right now).
-- `Media:` lines are the captions under the three videos.
-- `Chart data` rows build the Pinecone chart, and the bar whose label starts with "one carefully" gets the amber color.
-- The `- ` lines under "More things I've built" make up the cards, with the first sentence of each card set large.
+The page number in the bottom right counts beats like slides ("17 / 49"). **Play** (or the A key) makes the page present itself at reading pace, and **Overview** (or O) shows every part as a grid, the way a deck's slide sorter does. The arrow keys step one beat at a time. The speaker turns on the score, which is synthesized in code like the deck's: a pad for each scene, a soft tick on each beat, a whoosh between scenes.
 
-The top of `story.md` lays out the house rules: short sentences, plain words, no em dashes, no rhythmic lists of three, no sales words, and no new numbers. Running `node scripts/check-copy.mjs` catches any stray dashes or banned words.
+## How it's put together
 
-That same file also feeds `llms.txt`, `llms-full.txt`, and the social card, so they never drift from the page.
+Think of it as a theater with thirteen sets and the scroll bar as the stage manager.
 
-## How the scroll works
+- **`src/content/story.md`** is still the only place words come from. `src/pages/index.astro` reads it (through `src/lib/story.ts`) and places each line into a section. A paragraph can be cut at a sentence so its halves land on different beats; the `cut()` helper fails the build if a cut would change a single word. Straight quotes become typographer's quotes on the way out, and nothing else changes.
+- **Sections and beats.** Each part of the page is a `<section class="sc" data-scene="pinecone">`. Inside it, each block of words is a `.bt` with `data-b` (the beat it appears on), optional `data-to` (the last beat it stays for), and `data-pos` (where it sits: bottom left, top right, and so on). A section is as tall as its beats (`--beat-h`, about 90% of the window each), and its words are pinned over the world.
+- **`src/scripts/talk/engine.js`** reads the scroll position each frame, works out which scene and beat the reader is on, and does three things: animates each beat from 0 to 1 over time (so a fast scroll still looks deliberate), lifts the beat's words into place one word at a time, and crossfades between scenes with a shader (wipe, iris, dissolve, dip to black). It also watches frame times and lowers the resolution if the machine is struggling.
+- **`src/scripts/talk/scenes/`** holds one file per set. Each is a plain object: its look (background, bloom, grain), its music, how it enters, its beats, and a `create()` that builds the 3D and returns an `update(s)` that poses it every frame. The header of `scenes/index.js` is the contract.
+- **`src/scripts/talk/lib.js`** is the prop shop, mostly from the deck: sky domes that can be dusk or pencil on paper, terrain that can be lit or drawn as contours, water, stars, motes, tubes of light that draw themselves, a glyph atlas for fields of letters, photo prints, voxel boxes.
+- **`src/scripts/talk/ui.js`** wires the keys, Play, Overview, the speaker, and one quiet courtesy: when a keyboard user tabs to a link in a later beat, the talk scrolls to that beat so the focused thing is actually on screen.
 
-Three layers sit on top of each other:
+## Day and night
 
-1. **The 3D world** (`src/scripts/story/world.ts`). One fixed three.js canvas sits behind everything, with a single camera moved by your scroll position. Instead of separate slides, all the scenes share one dusk landscape, close enough together that the next scene is already visible in the fog before you leave the current one:
-   - **Dojo:** 103 chairs rise out of the paper floor, and about 70 of them light up.
-   - **Salesforce:** the camera slides sideways while the pen writes pages out of its nib into an open paper box, which folds shut around them and lights up as the skill, showing docs and trusted knowledge going into the AI.
-   - **Pinecone:** the camera pushes forward to bars rising to 11, 89, 18, and 4, with the large model's bars standing as glass behind them.
-   - **Splunk:** it climbs to 64 small cubes, one per writer taught, which snap into a neat grid and turn teal as they settle.
-   - **Workshop:** a compass rose is drawn in light on the floor, surrounded by 216 lights in rings that light up as ripples move out from the pivot. The pen fades out as it nears the compass so it never lies over the rose, then comes back at the pivot to launch down the last branch toward the side projects while the rose turns slowly with the scroll. (We tried a lamp and then a crossroads first, before I picked the compass. For a while the pen itself was the needle, then a paper boat, and then the rose drew into a needle of light, though I found all of that too busy.)
-   - **Side projects:** the camera slides sideways while paper drifts past.
-2. **The page** (`src/pages/index.astro`). Transparent text sections sit over the canvas. Each act starts with a tall "stage" that pins the title in place while its scene plays, followed by the reading column scrolling up with a dusk shade down the left to keep the type readable.
-3. **The glue** (`src/scripts/story/main.ts`). This script handles the loading bar, smooth scrolling via Lenis, fade-ins, and the sideways card rail, where cards rise and tilt as they move like paper caught in a draft. It measures where every section sits and hands those numbers to the world, turning scroll position into camera position.
+Night is the default for everyone. The half-moon switches to day, and day isn't a different palette: the world is redrawn on paper. Scenes with sky and terrain (the opener, the end, the timeline, Pinecone's sea) switch their shaders to pencil, with contour lines, cross-hatching and a sun drawn as a ring. Night scenes made of light are inverted by the final pass into ink on paper, so a galaxy of glowing letters becomes a galaxy of printed ones.
 
-### The signature move: the page tips over
+## Everyone else
 
-When you reach the end of the opening, `main.ts` takes a snapshot of what's on screen, including the words, the arched portrait, and the dotted path with its amber dot, and draws that onto the 3D paper sheet (`paperPicture`). Right then, the real page hides its copy while the 3D sheet tips backward on its bottom edge with the words still on it. It settles in as the floor, its far edge fading into the dusk just as the chairs rise out of it.
+- **Reduced motion** (a system setting): no loading slide and no pinned beats. The page flows like a normal page over a *still* world: each scene shown finished, its clock stopped, swapping as you scroll into its part.
+- **WebGL without a GPU** (drawn in software, as in some VMs and remote desktops): the same flowing page over a still world, since the moving talk would crawl.
+- **No WebGL or no script:** the same flowing page over plain grounds, with every photo and video player in place.
+- **Phones:** the words sit low and full-width with a soft shade behind them, and every scene reframes its subject into the top half. Particle counts drop on phones and small machines; counts that are facts (595, 34, 734, 60) never do.
+- **Old links** (`/work/the-score-that-lied` and about 30 more) redirect to their part of the page (`/#pinecone`), which skips the opener and lands there.
 
-At the end, the whole trick runs in reverse. A sheet carrying that same dotted path and dot flies in from the distance to fill the screen, and once it covers everything, the page swaps in an identical flat copy so "Where I come from" scrolls up on plain paper.
+## Decisions worth knowing
 
-### The thread: what makes it one trip, and what it spells
+- **Every drawn number is a fact from story.md.** 595 points, 33 rings, 34 gold, 734 lines, 38 kept, 49 lessons, 60 writers, the chart's eight bars at their true heights. Where story.md doesn't give a number, the scene draws no number: the 32 other blocker rings are empty rings, and the with-docs and without-docs runs show no outcome.
+- **The selection box is the joke and the pointer.** It grabs the opening slide, and after that it only ever lands on the one thing that matters in a scene (the memory cluster, the 4% bar).
+- **The ends mirror each other.** The talk starts as a slide that becomes a world and ends as a world that becomes a slide, so the plainest possible page is also the last word.
 
-Early on, the scenes were separate sets the camera flew between, so the page felt choppy. Our reference video, "The Last Boring Slide", flows well because a single object stays with you, turns into everything else, and finally zooms out to show the whole path.
-
-To get that continuity, one teal thread (`world.ts`, "The thread") runs through every set, drawn by a fountain pen (a nod to my English major, after we tried a pencil first) with its nib right on the line. The pen flies like a missile along the line it just drew, aimed from a point two and a half pen lengths back along the thread on screen to the nib so the trail leaves its tail. Its turns are eased and capped at about 150 degrees a second, because a faster missile spun wildly at every kink and turnaround, which I thought was too much rotation. At first it looked a step ahead of the nib, which flipped it backward on the Salesforce cube branch, and then we tried aiming it at the next set, which left the line coming off the pen at an awkward angle until I asked for the missile behavior. The thread itself is a dashed route, brightest right behind the pen. Between sets, the pen moves with your scroll without ever leaving the screen or hiding behind the reading column (`headAt()`), and an automated test walks the whole page to verify that.
-
-The sets sit along the trunk and branches of a tree (`TW()` and the `T_*` points in `world.ts`), so the pen grows an evergreen as you scroll: one trunk rising from the Dojo with branches splitting left and right for Salesforce, Pinecone, Splunk, and the essay at their tips, the compass and its light rings forming the crown at the top, and the side projects sitting out on the last branch. Because the branches droop slightly, the pen travels out to a set and straight back to the trunk, keeping the trunk ahead of the camera. Past the sets, the camera climbs and the fog thins until you see the whole route was growing a tree the entire time, and the pen vanishes the instant the climb starts, with no fade, leaving just the tree. From up high, the route renders as crisp dots spaced a fixed distance apart (`dots` in world.ts), matching the opening's dotted path and the compass rings so it reads like a map route rather than the solid glowing line we had before, which I found too heavy. The tree grows away from the camera (-z) so most trips move forward and the final overview stands upright; before landing on the tree, we tried spelling "AY", along with a knot, a star, and loops. Pointing at any stop in the list lights up its set below, and then the paper flies back in to end the page flat. (We cut a version where the returning paper carried an ink drawing of the tree, since dark mode turned the paper dark and made it look like a stray frame, and I thought the full timeline view was plenty.)
-
-The music follows the thread too (`src/scripts/sound.ts`, muted until you press the speaker), playing soft plucks over each scene's chord, picking up a little at each stop, playing the full run at the overview, and ringing a chime at every new stop.
-
-### Finding your way: the rail and the whole timeline
-
-For a while we had two separate layouts: this vertical story and the same story laid out sideways as a horizontal timeline. I liked both, so on Nov 29 2026 we merged them into one page, archived the sideways version in `_archive/2026-11-timeline/`, and pointed `/timeline` and `/story` back home.
-
-- **The rail** (`src/components/story/Rail.astro`, behavior in `src/scripts/story/rail.ts`). A vertical line of dots sits along the right edge, clear of the reading column, with one dot for each part of the page in scroll order. Your current section's dot turns amber as the line fills down to it, and hovering or tabbing onto the rail brings up a small panel with the names and years. Clicking a dot glides you there smoothly through the scenes in between so it feels like travel instead of a hard cut. On phones and touch screens, the rail folds into a small Timeline button at the bottom right that opens the same list, and it stays hidden on the opening screen so the page starts calm.
-- **The hash follows you.** Scrolling updates the URL to `#pinecone`, `#splunk`, and so on via `replaceState`, meaning the Back button still leaves the page while a copied link drops someone right where you were.
-- **The whole timeline** (`#timeline`, section "7b" in `story.md`). Near the bottom, right after "Where I come from", every stop appears newest first, from Salesforce July 2026 back to Berkeley 2014, with each row linking up to its section. Those stops, their years, and two short lines for Berkeley and Workday live in `story.md` alongside the rest of the prose, and `src/lib/stops.ts` builds both lists while failing the build if a stop names a missing section.
-- **Project cards link out** whenever something public exists (`src/lib/cards.ts`), covering agent-docs-eval, the labs, DocOps Workbench, QuickRamp, Fold, and the agent-loop lesson at `/lesson/agent-loop`. The whole card acts as the link, marked with ↗ to open outside sites in a new tab and → for the lesson, while SAGE and the YouTube pipeline stay plain text since neither has anything public to open.
-
-## What happens on other devices
-
-- **Reduced motion** (a system setting): skips the loading screen, turns off 3D, and stops all animation, placing every section on a still ground of paper or dusk with every word, photo, and video intact.
-- **No WebGL:** matches reduced motion, except the gentle fade-ins and the card rail still work.
-- **Phones:** runs the same scenes with fewer stars and pages, shows one card at a time with its neighbors peeking in on either side, and puts a solid backing behind the reading text.
-- **Old links** (`/work/the-score-that-lied` and about 30 others) redirect to their matching spot on the home page, like `/#pinecone`. Instead of letting the browser jump early and miss the mark, the page waits until the 3D layout settles and then jumps itself, pulling from `src/lib/old-urls.mjs`, which feeds the redirects, llms.txt, and the MCP server.
-
-## The look, in one breath
-
-The site uses one palette of black, teal, white, and grey across light and dark modes, controlled by the half-moon in the masthead after defaulting to your system setting. Light mode pairs white-grey paper (`#F3F5F5`) and near-black ink with a black-teal world. We kept the teal from the old lab-manual site after trying and rolling back a greener shade (`#0B5F69` on paper, a deeper, less milky `#2CB8BD` in the world, and `#3FC6CA` at night), using it to mark people and results like lit chairs, crowd lights, the key bar, and links. Titles are set large and light in Literata, while wide Anybody handles everything else, from small-cap labels to the heavy "Andrew." on the opening that replaced an italic serif on Nov 29 2026. Every route (home, /resume, /404, and the unlisted /for/ pages) shares `src/styles/story.css` with all colors kept in `src/lib/palettes.ts`, while the five earlier themes and theme picker from Nov 28 to 29 sit in `_archive/2026-11-palettes/`.
-
-## How to change things
-
-- **Change a sentence:** edit `src/content/story.md`, and nothing else.
-- **Add a card:** add a `- ` line under section 6 in `story.md`.
-- **Reorder sections:** move them in `story.md`, move the matching `<Act>` blocks in `index.astro`, and update the scene's position in `world.ts` if you want the camera path to stay sensible.
-- **Tweak a 3D scene:** find its block in `world.ts` under its `// ---------- Name ----------` comment, adjust camera angles in `setLayout()` via the `station(...)` lines, and edit scroll animations inside `frame()`.
-- **Change pacing:** open `src/styles/home.css`, where `.gl .act__stage` sets how long titles stay pinned, `.gl .act__body` controls the gap after the reading text, and `.gl .break` plus `.gl .return` time the tip-over and fly-back.
-- **New social card:** run `node scripts/make-og.mjs`, which pulls the opening line straight from `story.md`.
-
-## What not to break
-
-- **Don't type copy into components.** Home page words belong in `story.md`, and the Playwright story test checks that every title shows up in order.
-- **Keep the `.motion` and `.gl` gates.** Every animation depends on those `<html>` classes, which is how reduced motion and no-WebGL stay complete and still.
-- **Keep the section ids** (`dojo`, `salesforce`, `pinecone`, `splunk`, `essay`, `workshop`, `more`, `roots`, `timeline`, `end`), since redirects, the rail, llms.txt, and the MCP server all point to them.
-- **The break overlaps the opening on purpose.** `main.ts` calculates that overlap from the opening's final line so the sheet stays flat on any screen size until the text scrolls under the masthead; earlier versions tipped at mid-screen or a fifth of the way down, which looked to me like the page was squishing too soon.
-- **People in photos:** only me, plus the Claude Dojo group photo I added on Nov 29 2026 right after "About 70 people came". Never add anyone else's face without asking me first, and keep email addresses off the site completely.
-- **Main is iCloud-synced:** always build and test out of `~/portfoliobuild/portfolio`, never inside Main.
-
-## Checks to run before shipping
+## Checking and changing it
 
 ```
-npm run build
-npx tsc --noEmit
-node scripts/check-copy.mjs
-node scripts/check-links.mjs
-npx playwright test                       # needs the dev server on :4321
-MCP_URL=http://localhost:4321/mcp node --test tests/mcp.test.mjs
+node scripts/talk-shots.mjs --out /tmp/shots --scenes pinecone          # every beat, clock stepped
+node scripts/talk-shots.mjs --out /tmp/shots --mobile --day             # phone, day mode
+node scripts/talk-shots.mjs --out /tmp/shots --scenes opener --beats 0 --times 0.5,2,4,6
+node scripts/talk-perf.mjs                                              # frame times, real loop
+node scripts/make-og.mjs                                                # social card from the opener
+npx playwright test                                                     # needs the dev server on :4321
 ```
 
-The Playwright suite also checks these:
-- Old links land on the right section with motion on.
-- The skip link moves keyboard focus.
-- axe passes with the 3D world running.
-- llms.txt never points at a redirect.
+- **Change a sentence:** edit `story.md`. If you add or remove a paragraph in a section, `index.astro` fails the build and tells you which section to update.
+- **Tweak a scene:** open its file in `scenes/`. Every animation reads the beat's progress (`s.e(beat)`) or seconds since the beat began (`s.k(beat, from, to)`), never the wall clock, which is what lets the screenshot tool step through time exactly.
+- **Add a beat:** add a `.bt` block in `index.astro` with the next `data-b`, raise the section's `--n`, and add an entry to the scene's `beats`.
 
-## Lessons from building it
+## Bugs that taught something
 
-- **A 3D sheet tipping over looks like "a grey rectangle" until it carries the page.** Copying the actual words and photo onto the mesh is what sells the illusion of the page falling away.
-- **Empty sky between scenes reads as a cut.** Pulling the sets closer together so the next one already looms in the fog made the camera moves feel like a single trip.
-- **During a fast scroll, a browser can show a frame it hasn't painted yet.** Over a dark scene that flashed white paper, so now the page background switches to dusk whenever the masthead sits over the dusk world.
-- **A crossfade between paper and dusk is grey.** Swapping the masthead's two backgrounds in a single frame avoids that muddy middle state.
-- **Glide with a number, not an element.** Lenis measures elements against its own internal scroll record, which drifted by about 500px on touch screens until we measured the target against `window.scrollY` in `main.ts` and passed the raw number.
-- **Two layouts of one story split attention.** Putting a rail on the single page kept the best part of the timeline, jumping straight to any date, without maintaining a second layout.
-- **Robot-sounding copy hides in labels.** One-word eyebrows like "Leading" and "Speaking", stat bars like "0 compliance incidents", and tidy morals tacked onto the ends of paragraphs all sounded stiff until we replaced them with plain names and words pulled from the prose.
+- **Text that was there and wasn't.** The pinned words were set to `visibility: hidden` in CSS and "unhidden" by clearing the inline style, which simply fell back to the CSS. Nothing showed. An explicit `.is-on` rule fixed it.
+- **A smudge before hello.** The opening block's dark backing showed four seconds before its words did, as a grey blob over the white slide. Blocks now fade in with their first words, and the backing became opt-in, since a dark wash over a bright dusk sky reads as dirt.
+- **Parallel work, one dev server.** Four agents built scenes at once against one dev server, which reloads the page whenever anyone saves. Test runs flaked until everyone had finished. The screenshot tool and the live loop both now survive a scene that throws: it shows empty instead of stopping the page.
+- **The click that missed.** Clicking a stop on the timeline did nothing. Pressing the mouse focused the link, a handler meant for keyboard users moved the page nine pixels to "bring the beat on screen", and by the time the button came up a gap between rows was under the pointer, so the click landed on the list. Focus from a pointer is now left alone.
+- **Hidden means untabbable.** Parts not on screen were `visibility: hidden`, which also takes their links out of the tab order, so a keyboard user could never tab into the next part. They're now only see-through, and focusing a link in one brings its beat on screen.
+- **No GPU, no talk.** The test browser drew WebGL in software at a few frames a second, and since one frame advances the talk's clock by at most a tenth of a second, everything ran in slow motion. Real visitors on a software renderer (some VMs and remote desktops) now get the flowing page over a still world, and the tests run in GPU-backed Chromium.
+- **Twice the same picture.** Two scenes ended in a spiral of letters (the essay and "Where I come from"). The essay's letters now settle into a column of text, and the galaxy builds a tower.
+- **The loud night.** The first livestream scene filled the sky with bright trails over an electric blue no other scene used, with a hard black horizon and a busy screenshot on a desk outdoors. Andrew said it looked weird and didn't flow. It now uses the talk's deep navy, keeps the trails faint and gathered around the pole (away from the words), lets the hills dissolve into haze, and shows the frame as a lit print on an easel like the Dojo's and the workshop's. The frame's burned-in caption is cropped off.
 
-## Loose ends
+## History
 
-- `AGENTS.md`, `CLAUDE.md`, and `README.md` still describe the old lab-manual site, so rewrite them before letting another agent loose in here or it might try to "restore" the old design.
-- `src/pages/404.astro` holds two short hardcoded lines ("Nothing is here." and a link home) that aren't in `story.md`; either sign off on them or give `story.md` a 404 section.
-- Evidence links on the unlisted `/for/` page still use old URLs that rely on redirects, and while its labs links now point to the public repo in `private/unlisted.json`, Vercel's `UNLISTED_PAGES_B64` variable needs to be updated from that file before the next deploy will show them.
-- The portfolio answer on `/for/` still says the labs live "on the Teaching page", which matches the live site (`5d712bc`) right now, so update that line when this branch ships.
-- Unused old components, `global.css`, `tokens.css`, `Base.astro`, and the React and motion packages are still installed, while the retired pages sit in `_archive/2026-11-story/`.
-
-### Each set becomes the next, and what each part means (Nov 29 to 30 2026)
-
-My rule for the transitions was to make it obvious what each part does and how one flows into the next, with the pen standing in for me and the box standing in for the AI.
-
-- **Salesforce.** Pages write out of the pen's nib, lifting in a small arc before settling flat inside an open paper cube net, which then folds shut on six hinges, lid last, and lights up to show docs and trusted knowledge becoming an AI skill.
-- **To Pinecone.** That lit box rides right behind the pen and stretches up to become the 89% bar (the small model given one carefully written file), and whichever condition you pick in the chart above eases to teal, swells slightly, and glows while the other bars dim.
-- **To Splunk.** Those bars break into 64 small cubes, one for each writer I taught, flying behind the pen before scattering and dropping into a neat teal grid.
-- **The workshop is water.** Drops fall onto the compass pivot, sending out ripples that stop at each ring of the crowd to light it up (`RIPPLE_AT`, `ripples`, `drops`).
-
-On Nov 30 I cut several pieces that made the world feel cluttered when combined: light streams between sets (`carriers`, now hidden), sparks flying into the skill, bars toppling into sheets, Splunk's grid folding up into a page, the pen acting as the compass needle, a paper boat, the rose drawing into a needle of light, a plain of thousands of seat lights past the Dojo, nine extra light rings past the workshop, and the ink tree on the returning paper.
-
-## Four things from the reference video (Nov 30 2026)
-
-When I asked what else would bring the site closer to our reference video ("The Last Boring Slide", a three.js presentation) and said "build all", we found four things it did that my site didn't, though we later cut the scale idea of thousands of seat lights and extra rings for being too busy:
-
-- **A world per beat.** Every act gets its own lighting mood within the single teal palette (`MOODS` and `applyMood` in world.ts), blending as you scroll: horizon light brightens toward Pinecone and dims at Splunk, fog thickens around the essay, stars and a moon come out at the workshop, and a clear starry night backs the full tree. We tried a warm dawn and a rose dusk first, then scrapped them because the orange glow right after the opening looked like a rendering bug.
-- **Film.** Bright lights get a soft bloom pass, while wide screens add a bokeh pass (`composer`) that softens anything far from the pen, though bloom stays off whenever the paper fills the screen so its color matches the CSS. If frame rates drop, `degrade` sheds soft focus first, sharpness second, and bloom last.
-- **Sound for each change.** Turning sound on enables one-shot synth effects (`cue` in sound.ts) triggered via `onCue` only during normal forward scrolling, never on jumps: paper folding as the skill box shuts, a whoosh as the Pinecone bars shatter into cubes, a water drip for every drop hitting the compass, and a low swell as the camera climbs over the full tree.
-
-
-## Later on Nov 30 2026
-
-- **Salesforce framing.** Instead of centering on the middle of the set and leaving the box near the edge of the screen, the camera now frames the skill box directly, and the open paper sheet is slightly smaller so it clears the title.
-- **Splunk pages come from the bars.** We swapped the cubes back to the plain grey pages I liked better: about one screen before Splunk's title, the Pinecone bars shorten from the top as pages peel off in proportion to 11, 89, 18, and 4, flying behind the pen before scattering into the grid, all timed from Splunk's section (`tripInto`) so the Pinecone chart stays intact while you're still reading it.
-- **Palette.** Based on a reference image I shared, the palette shifted to blue-teal, mint, black, white, and grey, pairing a deep blue-teal sky with mint highlights on seats, bars, the skill, and the thread, plus `#1f5a69` for teal ink on paper across every page.
-- **The tree points both ways.** Hovering over a set on the tree from the high overview now lights it up and highlights its timeline entry, and clicking jumps straight to that section (`pickStop` in world.ts, wired in main.ts), matching how hovering a list item already lit its 3D set.
-- **Day and night.** The site now opens in dark mode for everyone regardless of system settings, while clicking the toggle switches to a remembered day mode modeled after the reference video's bright look: pale blue-teal sky, mint-white haze, white paper, grey-teal pages, teal highlights, and black type. Because lights can't glow against a bright sky, day mode swaps glow shaders for crisp dots, turns off bloom, hides the moon, limits moods to tinting the haze, and fades out the pale compass floor during the final climb so it doesn't sit there like a white disc.
-- **A traditional compass.** Eight overlapping outlined kites made the old compass rose look too much like a pentagram to me, so now it's drawn like a classic map rose: four long cardinal points and four shorter intercardinal ones split into light and dark halves with north in teal, surrounded by a double ring ticked every 5 degrees and small N, E, S, and W labels that billboard toward the camera instead of turning upside down with the scroll. We also put the needle back on the pivot, where it tracks the pen while visible and then settles along the last branch where the pen relaunches.
+This is the fourth home page. The lab-manual site (teal and pink riso) gave way on Nov 29 2026 to one long scroll through a dusk world with a pen drawing a tree, which gave way on Dec 16 to a restyle in the deck's type and colors, which gave way the same day to this. Each earlier version is in `_archive/` (`2026-11-*`, `2026-12-deck-hybrid/`), including that era's FOR file.

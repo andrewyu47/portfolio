@@ -3,7 +3,7 @@
   "type": "module",
   "version": "2.0.0",
   "private": true,
-  "description": "Andrew Yu's portfolio: a lab manual about teaching AI, with an MCP server built in.",
+  "description": "Andrew Yu's portfolio: a talk you scroll through, with an MCP server built in.",
   "engines": {
     "node": "24.x"
   },

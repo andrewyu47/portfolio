@@ -1,0 +1,1001 @@
+/*
+ * The home page as a talk (src/pages/index.astro, src/scripts/talk/).
+ *
+ * Three states, set on <html> before first paint:
+ *   .talk    motion and WebGL: each section is a stretch of scroll whose words are pinned
+ *            over the 3D world, beat by beat.
+ *   .world   WebGL is there: the canvas is shown. With .talk it moves; without (reduced
+ *            motion) it is a still picture behind a page that flows normally.
+ *   neither  no script or no WebGL: the same sections flow over plain grounds.
+ *
+ * Type, from the Limits of Language deck: H/HX/H2 display (Unbounded light), C reading text
+ * (Geist), Q quotes (Newsreader italic), R labels (Geist Mono caps). Glow lives in the world
+ * only; page elements get no shadows, no rounded cards, no pills.
+ */
+
+:root {
+  --gx: clamp(16px, 5.7vw, 110px);
+  --gy: clamp(56px, 10.4vh, 112px);
+  --beat-h: 92svh;
+  --text: var(--on-dusk);
+  --text-2: color-mix(in srgb, var(--on-dusk) 72%, transparent);
+  --hair: color-mix(in srgb, var(--on-dusk) 22%, transparent);
+  --accent: var(--amber);
+}
+
+html.world,
+html.world body {
+  background: #000;
+}
+html[data-mode='light'].world,
+html[data-mode='light'].world body {
+  background: var(--paper);
+}
+html:not(.world) body {
+  background: var(--dusk);
+}
+body {
+  color: var(--text);
+}
+
+/* ---------- the canvas, chrome and HUD ---------- */
+
+.gl {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100lvh;
+  display: none;
+  z-index: 0;
+  outline: none;
+}
+.world .gl {
+  display: block;
+}
+.fx {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  overflow: hidden;
+  display: none;
+}
+.talk .fx {
+  display: block;
+}
+.fx__scene[hidden] {
+  display: none;
+}
+.sel {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border: 1.5px solid var(--sel);
+  will-change: transform;
+}
+.sel__h {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  background: #fff;
+  border: 1.5px solid var(--sel);
+  transform: translate(-50%, -50%);
+}
+.sel__h--nw { left: 0; top: 0; }
+.sel__h--n { left: 50%; top: 0; }
+.sel__h--ne { left: 100%; top: 0; }
+.sel__h--e { left: 100%; top: 50%; }
+.sel__h--se { left: 100%; top: 100%; }
+.sel__h--s { left: 50%; top: 100%; }
+.sel__h--sw { left: 0; top: 100%; }
+.sel__h--w { left: 0; top: 50%; }
+.sel__rot {
+  position: absolute;
+  left: 50%;
+  top: -28px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #fff;
+  border: 1.5px solid var(--sel);
+  transform: translateX(-50%);
+}
+.sel__rot::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  width: 1.5px;
+  height: 12px;
+  background: var(--sel);
+  transform: translateX(-50%);
+}
+.cur {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 2px 2px;
+}
+.tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font: 500 11.5px/1.2 var(--wide);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--text);
+  translate: -50% -50%;
+}
+.tag--l { translate: 0 -50%; }
+.tag--r { translate: -100% -50%; }
+.tag--chip {
+  padding: 5px 9px 4px;
+  background: color-mix(in srgb, #0a0c12 74%, transparent);
+  border: 1px solid color-mix(in srgb, #fff 22%, transparent);
+  color: #f3f1ec;
+}
+.tag--gold { color: var(--accent); }
+.tag--big {
+  font: 300 clamp(22px, 2.3vw, 44px)/1 var(--display);
+  letter-spacing: -0.02em;
+  text-transform: none;
+}
+html[data-mode='light'] .tag--chip {
+  background: color-mix(in srgb, #fff 80%, transparent);
+  border-color: color-mix(in srgb, #0f1115 25%, transparent);
+  color: #0f1115;
+}
+
+.hud {
+  display: none;
+  position: fixed;
+  right: var(--gx);
+  bottom: max(18px, 3.6vh);
+  z-index: 4;
+  margin: 0;
+  font: 500 12px/1 var(--wide);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+  color: var(--text-2);
+  pointer-events: none;
+}
+.talk .hud {
+  display: block;
+}
+.hud--arial {
+  font: 15px/1 Arial, Helvetica, sans-serif;
+  letter-spacing: 0;
+  color: #7f7f7f;
+}
+
+/* The cue: a hairline at the bottom center with a dot sliding down it, until the first scroll. */
+.cue {
+  display: none;
+}
+.talk .cue {
+  display: block;
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  z-index: 4;
+  width: 1px;
+  height: 40px;
+  background: var(--hair);
+  opacity: 0;
+  transition: opacity 0.8s;
+  pointer-events: none;
+}
+.talk .cue.is-on {
+  opacity: 1;
+}
+.cue i {
+  position: absolute;
+  left: -2px;
+  top: 0;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--text);
+  animation: cue 2.2s cubic-bezier(0.6, 0, 0.3, 1) infinite;
+}
+@keyframes cue {
+  0% { transform: translateY(0); opacity: 0; }
+  20% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { transform: translateY(36px); opacity: 0; }
+}
+
+/* ---------- the opener: the plainest slide there is ---------- */
+
+.loader {
+  display: none;
+}
+.talk .loader {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 2.2vh;
+  background: #fff;
+  color: #000;
+  font-family: Arial, Helvetica, sans-serif;
+  transition: opacity 0.35s linear;
+}
+.talk .loader.is-gone {
+  opacity: 0;
+  pointer-events: none;
+}
+.loader p {
+  margin: 0;
+  letter-spacing: 0;
+}
+.loader__name {
+  font-size: clamp(30px, 5vw, 96px);
+  line-height: 1.1;
+}
+.loader__sub {
+  font-size: clamp(16px, 2.3vw, 44px);
+  color: #7f7f7f;
+}
+.loader__page {
+  position: absolute;
+  right: var(--gx);
+  bottom: max(18px, 3.6vh);
+  font-size: 15px;
+  color: #7f7f7f;
+}
+.loader__track {
+  position: absolute;
+  left: 50%;
+  bottom: 12vh;
+  width: min(320px, 60vw);
+  height: 10px;
+  transform: translateX(-50%);
+  border: 1px solid #9a9a9a;
+  background: #eee;
+}
+.loader__bar {
+  height: 100%;
+  width: 0;
+  background: #3f6fb5;
+  transition: width 0.25s linear;
+}
+
+/* ---------- the masthead over the world ---------- */
+
+.talk .mast::before,
+.talk .mast::after,
+.world .mast::before,
+.world .mast::after {
+  display: none;
+}
+.mast__talk {
+  display: none;
+}
+.talk .mast__talk {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  gap: 4px;
+  margin-left: auto;
+  pointer-events: auto;
+}
+.talk .mast__now {
+  margin-left: auto;
+  margin-right: 18px;
+}
+.talk .mast__now + .mast__talk {
+  margin-left: 0;
+}
+.mast__btn {
+  margin: 0;
+  padding: 5px 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 500 11px/1 var(--wide);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  opacity: 0.78;
+  transition: opacity 0.2s;
+}
+.mast__btn:hover,
+.mast__btn[aria-pressed='true'] {
+  opacity: 1;
+}
+.mast__btn:focus-visible {
+  outline: 2px solid var(--sel);
+  outline-offset: 2px;
+}
+.talk .mast {
+  z-index: 50;
+  transition: opacity 0.4s;
+}
+.talk.is-opening .mast,
+.talk.is-opening .hud {
+  opacity: 0;
+}
+.talk .mast__talk + .tone {
+  margin-left: 10px;
+}
+
+/* ---------- sections ---------- */
+
+.sc {
+  position: relative;
+}
+.sc__pin,
+.sc__flow {
+  position: relative;
+}
+
+/* Flow (no .talk): each section is a page of its own. */
+html:not(.talk) .sc {
+  padding: clamp(96px, 16vh, 180px) var(--gx);
+  border-top: 1px solid var(--hair);
+}
+html:not(.talk) .sc:first-of-type {
+  border-top: 0;
+  padding-top: clamp(110px, 20vh, 220px);
+}
+html:not(.talk) .bt {
+  max-width: 980px;
+  margin: 0 0 clamp(28px, 5vh, 56px);
+}
+html:not(.talk) .bt > * + * {
+  margin-top: 0.8em;
+}
+html.world:not(.talk) .sc {
+  background: linear-gradient(to right, color-mix(in srgb, #000 62%, transparent), color-mix(in srgb, #000 18%, transparent) 70%, transparent);
+}
+html[data-mode='light'].world:not(.talk) .sc {
+  background: linear-gradient(to right, color-mix(in srgb, var(--paper) 86%, transparent), color-mix(in srgb, var(--paper) 30%, transparent) 70%, transparent);
+}
+html:not(.talk) .print {
+  max-width: 720px;
+  margin: 0 0 clamp(28px, 5vh, 56px);
+}
+html:not(.talk) .print img {
+  width: 100%;
+  height: auto;
+}
+html:not(.talk) .print[data-print='portrait'] {
+  max-width: 240px;
+}
+
+/* The talk: each pinned section is tall; its words sit fixed over the world. */
+.talk .sc {
+  height: calc(var(--n) * var(--beat-h));
+}
+.talk .sc--flow {
+  height: auto;
+}
+/* A part not on screen is see-through, not hidden: its links stay in the tab order, and
+   focusing one brings its beat on screen (ui.js). */
+.talk .sc__pin {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  opacity: 0;
+  pointer-events: none;
+}
+.talk .bt {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: clamp(12px, 1.6vh, 22px);
+}
+.talk .bt.is-on {
+  pointer-events: auto;
+}
+/* Words of a part that is not on screen never catch a click meant for the one that is. */
+.talk .sc:not(.is-on) .bt {
+  pointer-events: none;
+}
+/* Photos the world prints: in the talk they are drawn in 3D, so the page keeps them only for screen readers. */
+.talk .print {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Where a block sits, as in the deck: top or bottom, left or right, centered. */
+.talk .bt[data-pos='tl'] { left: var(--gx); top: calc(var(--gy) + 28px); width: min(56vw, 1000px); }
+.talk .bt[data-pos='bl'] { left: var(--gx); bottom: var(--gy); width: min(52vw, 940px); }
+.talk .bt[data-pos='tr'] { right: var(--gx); top: calc(var(--gy) + 28px); width: min(38vw, 640px); align-items: flex-end; }
+.talk .bt[data-pos='br'] { right: var(--gx); bottom: var(--gy); width: min(38vw, 640px); align-items: flex-end; }
+.talk .bt[data-pos='r'] { right: var(--gx); top: 50%; translate: 0 -50%; width: min(44vw, 760px); }
+.talk .bt[data-pos='l'] { left: var(--gx); top: 50%; translate: 0 -50%; width: min(52vw, 940px); }
+.talk .bt[data-pos='c'] { left: 50%; top: 50%; translate: -50% -50%; width: min(80vw, 1400px); align-items: center; text-align: center; }
+
+/* Reading over a picture: a soft shadow under every word. A block over a busy or bright part
+   of a scene can ask for a wash behind it (.bt--scrim); scenes are framed so most do not. */
+.talk .bt {
+  text-shadow: 0 1px 22px rgba(0, 0, 0, 0.5), 0 0 2px rgba(0, 0, 0, 0.3);
+}
+.talk .bt--scrim::before {
+  content: '';
+  position: absolute;
+  inset: -16vh -14vw -12vh -10vw;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0.2) 58%, rgba(0, 0, 0, 0));
+}
+html[data-mode='light'].talk .bt {
+  text-shadow: 0 0 18px color-mix(in srgb, var(--paper) 70%, transparent);
+}
+html[data-mode='light'].talk .bt--scrim::before {
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--paper) 88%, transparent), color-mix(in srgb, var(--paper) 50%, transparent) 58%, transparent);
+}
+
+/* Phones and tall windows: everything sits low, full width, over the bottom of the picture. */
+@media (max-width: 760px), (max-aspect-ratio: 4/5) {
+  :root {
+    --beat-h: 86svh;
+  }
+  .talk .mast__now {
+    display: none;
+  }
+  .talk .bt[data-pos] {
+    left: 16px;
+    right: 16px;
+    top: auto;
+    bottom: calc(46px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    translate: none;
+    align-items: flex-start;
+    text-align: left;
+  }
+  .talk .bt[data-pos='tl'],
+  .talk .bt[data-pos='tr'] {
+    top: 76px;
+    bottom: auto;
+  }
+  .talk .bt--media[data-pos] {
+    top: 76px;
+    bottom: auto;
+  }
+  /* On a phone the words cover part of the picture, so every text block gets a wash. */
+  .talk .bt:not(.bt--media):not(.bt--end)::before {
+    content: '';
+    position: absolute;
+    inset: -9vh -16px -6vh -16px;
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.32) 62%, rgba(0, 0, 0, 0));
+  }
+  .talk .bt[data-pos='tl']::before,
+  .talk .bt[data-pos='tr']::before {
+    background: linear-gradient(to bottom, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.32) 62%, rgba(0, 0, 0, 0));
+  }
+  html[data-mode='light'].talk .bt:not(.bt--media):not(.bt--end)::before {
+    background: linear-gradient(to top, color-mix(in srgb, var(--paper) 92%, transparent), color-mix(in srgb, var(--paper) 60%, transparent) 62%, transparent);
+  }
+}
+
+/* ---------- the four voices ---------- */
+
+.H,
+.HX,
+.H2 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 300;
+  text-wrap: balance;
+}
+.H {
+  font-size: clamp(31px, 4.3vw, 88px);
+  line-height: 1.06;
+  letter-spacing: -0.028em;
+}
+.HX {
+  font-size: clamp(44px, 7.2vw, 148px);
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+.H2 {
+  font-size: clamp(24px, 2.8vw, 56px);
+  line-height: 1.14;
+  letter-spacing: -0.02em;
+}
+/* "Where I come from" sets whole sentences in display type, which on a phone run past the six
+   lines a browser will balance; there "pretty" still keeps a lone last word off its own line. */
+@media (max-width: 760px), (max-aspect-ratio: 4/5) {
+  #roots .H2 {
+    text-wrap: pretty;
+  }
+}
+.H em,
+.HX em,
+.H2 em {
+  font-family: var(--quote);
+  font-style: italic;
+  font-weight: 300;
+  letter-spacing: -0.01em;
+}
+.C {
+  margin: 0;
+  max-width: 34em;
+  font: 400 clamp(16.5px, 1.36vw, 26px)/1.5 var(--serif);
+  text-wrap: pretty;
+  color: color-mix(in srgb, var(--text) 90%, transparent);
+}
+.C--lede {
+  font-size: clamp(18px, 1.72vw, 32px);
+  line-height: 1.4;
+  max-width: 28em;
+  color: var(--text);
+}
+.Q {
+  margin: 0;
+  max-width: 24em;
+  font: italic 300 clamp(24px, 2.7vw, 54px)/1.16 var(--quote);
+  text-wrap: balance;
+}
+.Q--line {
+  color: var(--accent);
+}
+.R {
+  margin: 0;
+  font: 500 clamp(11px, 0.82vw, 14.5px)/1.3 var(--wide);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.C a,
+.links a,
+.Q a {
+  text-decoration-color: color-mix(in srgb, currentColor 55%, transparent);
+}
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 26px;
+  margin: 0;
+  font: 500 clamp(12px, 0.9vw, 15px)/1.3 var(--wide);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.links a {
+  color: var(--text);
+}
+.links a::after {
+  content: ' ↗';
+}
+
+/* A word in its box, rising from below (engine.js splits the words). */
+.w {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  padding: 0 0.05em 0.16em;
+  margin: 0 -0.05em -0.16em;
+}
+.w > span {
+  display: inline-block;
+}
+
+/* ---------- media, numbers, the chart ---------- */
+
+.player {
+  margin: 0;
+  width: 100%;
+}
+.player video {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  background: #000;
+}
+.player figcaption {
+  margin-top: 10px;
+}
+.talk .bt--media .player {
+  border: 1px solid var(--hair);
+  padding: 8px;
+  background: color-mix(in srgb, #05060a 70%, transparent);
+}
+html[data-mode='light'].talk .bt--media .player {
+  background: color-mix(in srgb, var(--paper) 80%, transparent);
+}
+@media (max-width: 760px), (max-aspect-ratio: 4/5) {
+  .talk .bt--media .player {
+    padding: 5px;
+  }
+}
+
+.nums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px clamp(24px, 3.4vw, 64px);
+  margin: 6px 0 0;
+}
+.nums div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 6px;
+}
+.nums dd {
+  margin: 0;
+  font: 300 clamp(36px, 4.4vw, 88px)/1 var(--display);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+.nums dt {
+  font: 500 clamp(10.5px, 0.78vw, 13.5px)/1.3 var(--wide);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-2);
+  max-width: 14em;
+}
+
+.chart {
+  border-collapse: collapse;
+  font: 400 15px/1.4 var(--serif);
+  min-width: min(100%, 520px);
+}
+.chart caption {
+  text-align: left;
+  font: 500 12px/1.3 var(--wide);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-2);
+  padding-bottom: 10px;
+}
+.chart th,
+.chart td {
+  padding: 8px 14px 8px 0;
+  border-bottom: 1px dashed var(--hair);
+  text-align: left;
+  font-weight: 400;
+}
+.chart td {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.chart thead th {
+  font: 500 11.5px/1.3 var(--wide);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+/* In the talk the bars stand in the world; the table stays for screen readers. */
+.talk .bt[data-pos='data'] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* ---------- other things I've made: cards ---------- */
+
+.talk .sc--flow {
+  z-index: 2;
+}
+.talk .sc__flow {
+  padding: 34vh var(--gx) 30vh;
+}
+.talk .sc--flow .bt {
+  position: relative;
+  opacity: 0;
+}
+.talk .sc--flow .bt::before {
+  display: none;
+}
+.talk #more .bt[data-b='0'] {
+  margin-bottom: 9vh;
+}
+.cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: clamp(14px, 1.6vw, 26px);
+}
+.talk .cards {
+  display: grid;
+  width: 100%;
+}
+.card {
+  display: flex;
+}
+.card__in {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-rows: auto auto 1fr;
+  gap: 10px 12px;
+  width: 100%;
+  min-height: 200px;
+  padding: 18px 20px 22px;
+  border: 1px solid var(--hair);
+  background: color-mix(in srgb, #05060a 84%, transparent);
+  color: var(--text);
+  text-decoration: none;
+  transition: border-color 0.25s, background-color 0.25s;
+}
+html[data-mode='light'] .card__in {
+  background: color-mix(in srgb, var(--paper) 92%, transparent);
+}
+.card__no,
+.card__year {
+  font: 500 11px/1 var(--wide);
+  letter-spacing: 0.1em;
+  color: var(--text-2);
+}
+.card__year {
+  grid-column: 2;
+}
+.card__go {
+  grid-column: 3;
+  grid-row: 1;
+  font: 400 15px/1 var(--wide);
+  color: var(--text-2);
+  transition: color 0.2s, transform 0.25s var(--ease);
+}
+.card__lead {
+  grid-column: 1 / -1;
+  font: 300 clamp(17px, 1.3vw, 22px)/1.2 var(--display);
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.card__rest {
+  grid-column: 1 / -1;
+  font: 400 15px/1.5 var(--serif);
+  color: color-mix(in srgb, var(--text) 80%, transparent);
+  text-wrap: pretty;
+}
+/* A linked card answers the pointer the way an editor answers a click: a selection box. */
+a.card__in:hover,
+a.card__in:focus-visible {
+  border-color: var(--sel);
+  background: color-mix(in srgb, var(--sel) 14%, color-mix(in srgb, #05060a 70%, transparent));
+  outline: none;
+}
+html[data-mode='light'] a.card__in:hover,
+html[data-mode='light'] a.card__in:focus-visible {
+  background: color-mix(in srgb, var(--sel) 8%, var(--paper));
+}
+a.card__in::before,
+a.card__in::after {
+  content: '';
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  background: #fff;
+  border: 1.5px solid var(--sel);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+a.card__in::before {
+  left: -5px;
+  top: -5px;
+}
+a.card__in::after {
+  right: -5px;
+  bottom: -5px;
+}
+a.card__in:hover::before,
+a.card__in:hover::after,
+a.card__in:focus-visible::before,
+a.card__in:focus-visible::after {
+  opacity: 1;
+}
+a.card__in:hover .card__go,
+a.card__in:focus-visible .card__go {
+  color: var(--text);
+  transform: translate(2px, -2px);
+}
+
+/* ---------- the whole timeline ---------- */
+
+.stops {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-width: 1100px;
+}
+.talk .stops {
+  margin-top: 8vh;
+}
+.talk .sc--flow .stop {
+  position: relative;
+  display: block;
+  margin: 0 0 22vh;
+}
+.stop a {
+  display: grid;
+  grid-template-columns: minmax(7.5em, auto) 1fr;
+  gap: 6px 28px;
+  padding: 16px 0;
+  border-top: 1px solid var(--hair);
+  color: var(--text);
+  text-decoration: none;
+}
+.stop__when {
+  font: 500 12px/1.6 var(--wide);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-2);
+  grid-row: span 2;
+}
+.stop__name {
+  font: 300 clamp(26px, 3vw, 58px)/1.05 var(--display);
+  letter-spacing: -0.025em;
+}
+.stop__line {
+  font: 400 clamp(15px, 1.15vw, 20px)/1.45 var(--serif);
+  color: color-mix(in srgb, var(--text) 82%, transparent);
+}
+.stop a:hover .stop__name,
+.stop a:focus-visible .stop__name {
+  color: var(--accent);
+}
+.talk .stop a {
+  border-top: 0;
+  text-shadow: 0 1px 22px rgba(0, 0, 0, 0.55);
+}
+html[data-mode='light'].talk .stop a {
+  text-shadow: none;
+}
+@media (max-width: 760px) {
+  .stop a {
+    grid-template-columns: 1fr;
+  }
+  .stop__when {
+    grid-row: auto;
+  }
+}
+
+/* ---------- the end: back on a plain slide ---------- */
+
+.talk .bt[data-pos='end'] {
+  inset: 0;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 3.2vh;
+  padding: 10vh 8vw;
+  color: #000;
+  text-shadow: none;
+  font-family: Arial, Helvetica, sans-serif;
+}
+.end__thanks {
+  margin: 0;
+  font: 400 clamp(30px, 4.6vw, 88px)/1.1 Arial, Helvetica, sans-serif;
+  letter-spacing: 0;
+}
+.end__line {
+  margin: 0;
+  font: 400 clamp(17px, 1.7vw, 32px)/1.45 Arial, Helvetica, sans-serif;
+  max-width: 30em;
+}
+.end__links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: 2.4em;
+  font: 400 clamp(15px, 1.2vw, 22px)/1.4 Arial, Helvetica, sans-serif;
+}
+.talk .bt--end a {
+  color: #0563c1;
+  text-decoration: underline;
+  text-decoration-color: currentColor;
+  text-underline-offset: 0.14em;
+}
+.talk .bt--end a:visited {
+  color: #954f72;
+}
+html:not(.talk) .end__thanks {
+  font: 300 clamp(31px, 4.3vw, 88px)/1.06 var(--display);
+  letter-spacing: -0.028em;
+}
+html:not(.talk) .end__line {
+  font: 400 clamp(17.5px, 1.6vw, 30px)/1.42 var(--serif);
+  margin-top: 0.8em;
+}
+html:not(.talk) .end__links {
+  margin-top: 1.4em;
+  font: 500 13px/1.3 var(--wide);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* ---------- overview: every scene, like a deck's slide grid ---------- */
+
+.ov {
+  width: 100vw;
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: color-mix(in srgb, #08090d 96%, transparent);
+  color: #f3f1ec;
+}
+html[data-mode='light'] .ov {
+  background: color-mix(in srgb, #f7f7f5 97%, transparent);
+  color: #0f1115;
+}
+.ov::backdrop {
+  background: transparent;
+}
+.ov__in {
+  min-height: 100%;
+  padding: clamp(72px, 10vh, 110px) var(--gx) 60px;
+}
+.ov__h {
+  margin: 0 0 28px;
+  font: 300 clamp(26px, 2.6vw, 44px)/1.1 var(--display);
+  letter-spacing: -0.02em;
+}
+.ov__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  gap: 14px;
+}
+.ov__list button {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  width: 100%;
+  min-height: 128px;
+  padding: 16px 18px 18px;
+  border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  cursor: pointer;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+.ov__list button:hover,
+.ov__list button:focus-visible,
+.ov__list button[aria-current='true'] {
+  border-color: var(--sel);
+  background: color-mix(in srgb, var(--sel) 14%, transparent);
+}
+.ov__list b {
+  font: 500 11px/1 var(--wide);
+  letter-spacing: 0.1em;
+  opacity: 0.66;
+}
+.ov__list strong {
+  font: 300 19px/1.2 var(--display);
+  letter-spacing: -0.015em;
+}
+.ov__list span {
+  font: 400 14.5px/1.4 var(--serif);
+  opacity: 0.72;
+}
+.ov__close {
+  position: fixed;
+  top: 18px;
+  right: var(--gx);
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  background: none;
+  color: inherit;
+  font: 500 11px/1 var(--wide);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+}

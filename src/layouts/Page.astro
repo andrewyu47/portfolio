@@ -26,11 +26,17 @@ interface Props {
   ground?: 'paper' | 'dusk';
   /** Show the section name at the right of the masthead (home page only). */
   now?: boolean;
-  /** Offer the speaker toggle in the masthead (the page's script wires it: src/scripts/sound.ts). */
+  /** Offer the speaker toggle in the masthead (the page's script wires it). */
   sound?: boolean;
+  /**
+   * The home page's talk (src/scripts/talk): before first paint the page is marked `world`
+   * when WebGL is there, and `talk` too when motion is allowed, so the layout never jumps.
+   * Adds Overview and Play to the masthead.
+   */
+  talk?: boolean;
 }
 
-const { title, description = profile.oneLine, noindex = false, image = '/og.png', jsonLd, ground = 'paper', now = false, sound = false } = Astro.props;
+const { title, description = profile.oneLine, noindex = false, image = '/og.png', jsonLd, ground = 'paper', now = false, sound = false, talk = false } = Astro.props;
 const fullTitle = title ? `${title} · ${profile.name}` : profile.name;
 const canonical = new URL(Astro.url.pathname.replace(/\/$/, '') || '/', Astro.site);
 const imageUrl = new URL(image, Astro.site);
@@ -97,6 +103,18 @@ const faces = `
         if (!matchMedia('(prefers-reduced-motion: reduce)').matches) root.classList.add('motion');
       })();
     </script>
+    {
+      talk && (
+        <script is:inline>
+          (() => {
+            const root = document.documentElement;
+            if (!window.WebGLRenderingContext || /[?&]flat\b/.test(location.search)) return;
+            root.classList.add('world');
+            if (root.classList.contains('motion')) root.classList.add('talk');
+          })();
+        </script>
+      )
+    }
     <script is:inline set:html={pick}></script>
     <slot name="head" />
   </head>
@@ -107,6 +125,14 @@ const faces = `
       <div class="shell mast__row">
         {isHome ? <a class="mast__name" href="#top">{profile.name}</a> : <a class="mast__name" href="/">{profile.name}</a>}
         {now && <span class="mast__now" data-now aria-hidden="true"></span>}
+        {
+          talk && (
+            <div class="mast__talk">
+              <button type="button" class="mast__btn" data-ov-open aria-haspopup="dialog">Overview</button>
+              <button type="button" class="mast__btn" data-play aria-pressed="false">Play</button>
+            </div>
+          )
+        }
         <div class="tone" data-tone>
           <button type="button" class="tone__mode" aria-pressed="false" data-mode-toggle>
             <span class="sr-only">Dark mode</span>

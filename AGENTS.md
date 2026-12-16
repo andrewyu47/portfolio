@@ -2,7 +2,16 @@
 
 Andrew Yu's portfolio. The reader who matters most is someone who owns demos, hands-on labs, and technical curriculum for developers. In ten seconds the site has to show that Andrew can teach AI to a live room and build the labs himself. After that it has to let them check every claim.
 
-Since Dec 16 2026 (branch `deck-style`) the site takes the look of Andrew's Limits of Language talk deck: a night stage with a 3D world, light display type, and editor chrome as a visual joke. The section "Design system (deck style)" below is current. The older riso lab-manual sections after it describe the earlier system and are kept only for reference; where they conflict, the deck-style section wins.
+Since Dec 16 2026 (branch `talk`) the home page is a talk, built the way Andrew's Limits of Language deck is built: thirteen 3D scenes, scroll as the clicker, words rising beat by beat. The section "The talk (home page)" below is current for the home page; "Design system (deck style)" still governs the other pages. The older riso lab-manual sections describe the earlier system and are kept only for reference; where they conflict, the newer section wins.
+
+## The talk (home page)
+
+- **Where things live.** `src/pages/index.astro` places every word from `src/content/story.md` into sections (`<section class="sc" data-scene>`), one per scene, with `.bt` blocks for beats (`data-b` the beat, `data-to` the last beat it stays, `data-pos` where it sits: tl, bl, tr, br, l, r, c). `src/styles/talk.css` styles it. The engine is in `src/scripts/talk/`: `engine.js` (scroll to beat, word reveal, transitions, day mode, adaptive resolution), `lib.js` (sky, terrain, water, stars, glyphs, prints), `audio.js` (synthesized score), `ui.js` (keys, Play, Overview, sound), `main.js` (boot). Each scene is one file in `src/scripts/talk/scenes/`; the header of `scenes/index.js` documents the scene contract.
+- **Words.** Only story.md speaks. A paragraph may be cut at a sentence so its halves land on different beats (`cut()` in index.astro checks that no word changes). Labels drawn in a scene (tags like "595 ISSUES") use story.md's numbers and words and nothing else.
+- **Three states.** `html.talk` (motion and WebGL: pinned beats over the world), `html.world` without `.talk` (reduced motion: the page flows over a still world), and neither (no WebGL or no script: the page flows over plain grounds, every photo and player in place). Keep all three complete.
+- **Photos** a scene prints into the world are `<figure class="print" data-print data-src>` in the section, hidden from sight in the talk but kept for screen readers and for the flow layouts.
+- **Day mode** draws the world on paper: scenes with `day: 'pencil'` redraw their sky and terrain in pencil (`setDay`), scenes with `day: 'ink'` are turned to ink on paper by the grade pass.
+- **Checking a scene.** `node scripts/talk-shots.mjs --out <dir> --scenes <ids>` screenshots every beat with the clock stepped (add `--mobile`, `--day`, `--times 0.5,2,4`). `node scripts/talk-perf.mjs` measures frame times with the real loop running.
 
 ## Design system (deck style)
 

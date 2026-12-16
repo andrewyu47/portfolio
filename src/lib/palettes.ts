@@ -78,9 +78,11 @@ export const palettes: Palette[] = [
     name: 'Deck',
     light: {
       // Day: the plain white slide before it pulls back into the world. Near-white paper,
-      // near-black type, the editor's selection blue for what is lit or chosen.
+      // near-black type, the editor's selection blue for what is lit or chosen. Small blue
+      // text uses a deeper blue (#1f4ae0) so it clears 4.5:1 on both papers; #2b5cff fell
+      // just short on paper2 (Dec 16 2026).
       css: {
-        paper: '#f7f7f5', paper2: '#ebebe8', ink: '#0f1115', ink2: '#5b606b', amberInk: '#2b5cff',
+        paper: '#f7f7f5', paper2: '#ebebe8', ink: '#0f1115', ink2: '#5b606b', amberInk: '#1f4ae0',
         dusk: '#e9ecf2', dusk2: '#dde2ea', onDusk: '#0f1115', mist: '#4a505c', amber: '#2b5cff',
       },
       world: {

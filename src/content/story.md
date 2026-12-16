@@ -200,7 +200,7 @@ Two short paragraphs, no timeline grid:
 
 This started for me in 2014, when I graduated from UC Berkeley in English.
 
-Over the years I've found that people from the humanities, if they're willing to build with agents, are in the best spot to do well with AI.
+Over the years I've found that people from the humanities, if they're willing to build with agents, are best positioned to do well with AI.
 
 ---
 
