@@ -45,7 +45,7 @@ function layout(tall) {
 
 export default {
   id: 'splunk', title: 'Splunk',
-  look: { bg: '#020306', tone: 1, exp: 1, bloom: [0.62, 0.55, 0.68], grain: 0.03, vig: 0.42 },
+  look: { bg: '#020306', tone: 1, exp: 1, bloom: [0.62, 0.55, 0.68], vig: 0.42 },
   music: 'tense', enterWith: 'dissolve', enterDur: 1.4, day: 'ink',
   beats: [
     { dur: 3 },

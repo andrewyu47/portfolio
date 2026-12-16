@@ -4,7 +4,7 @@
  *
  * Writing a scene. Export one object:
  *   id          the section's data-scene
- *   look        { bg, tone (0 flat to 1 filmic), exp, bloom: [strength, radius, threshold], grain, vig }
+ *   look        { bg, tone (0 flat to 1 filmic), exp, bloom: [strength, radius, threshold], vig }
  *   music       a pad from audio.js MUSIC; enterWith: fade | wipe | iris | dip | flash | dissolve | zoom
  *   day         'ink' (the grade pass draws night as ink on paper) or 'pencil' (the scene redraws itself in setDay)
  *   beats       one { dur, delay, sfx, sfxo, music, hud, auto } per beat; the section's .bt blocks say which words show when

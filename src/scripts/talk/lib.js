@@ -85,7 +85,7 @@ void main(){vec3 d=normalize(vD);float y=d.y;
  if(uStars>0.){vec3 g=d*190.;vec3 ip=floor(g);float r=h13(ip);vec3 fp=fract(g)-.5;float tw=.6+.4*sin(uTime*1.7+r*91.);
   c+=vec3(.9,.95,1.)*smoothstep(.22,0.,length(fp))*step(.982,r)*(r-.982)*55.*tw*uStars*smoothstep(-.05,.2,y);}
  float ang=acos(clamp(dot(d,uSun),-1.,1.));float ring=smoothstep(.0035,0.,abs(ang-.055))*step(.0001,uSunSize);
- float paperN=fbm(d.xz*40.+d.y*13.)*.05;vec3 pen=mix(uPaper*(1.-paperN),uInk,ring*.75);
+ vec3 pen=mix(uPaper,uInk,ring*.75);
  c=mix(c,pen,uPencil);c=mix(vec3(1.),c,uReveal);gl_FragColor=vec4(c,1.);}`;
 export function makeSky(o = {}) {
   const u = {
@@ -116,10 +116,10 @@ void main(){vec3 n=normalize(vN);float slope=1.-n.y,h=vH,hh=h/uHi;
  float dist=length(vW-cameraPosition);float fog=1.-exp(-dist*uFogD);lit=mix(lit,uFog,fog);
  float k=h*uContour;float fk=fract(k);float wk=fwidth(k)*1.1;float cl=1.-smoothstep(0.,wk,min(fk,1.-fk));
  float k5=h*uContour*.2;float f5=fract(k5);float w5=fwidth(k5)*1.6;cl=max(cl,1.-smoothstep(0.,w5,min(f5,1.-f5)));
- float sh=1.-dif;vec2 sp=gl_FragCoord.xy;float h1=step(.55,fract((sp.x+sp.y)*.11))*smoothstep(.3,.8,sh);float h2=step(.55,fract((sp.x-sp.y)*.11))*smoothstep(.6,.95,sh);
  float drawn=smoothstep(uDraw,uDraw-60.,length(vW.xz-uDrawC.xz));
- float ink=clamp(cl*.8+h1*.3+h2*.28,0.,1.)*(1.-fog*.9)*drawn;float grain=fbm(sp*.35)*.06;
- vec3 pen=mix(uPaper*(1.-grain),uInk,ink);
+ // Contour lines only: no cross-hatching, which read as a texture and shimmered in motion.
+ float ink=clamp(cl*.8,0.,1.)*(1.-fog*.9)*drawn;
+ vec3 pen=mix(uPaper,uInk,ink);
  vec3 o=mix(lit,pen,uPencil);o=mix(vec3(1.),o,uReveal);gl_FragColor=vec4(o,1.);}`;
 export function makeTerrain(o = {}) {
   const S = o.size || 1600, N = o.seg || 220, amp = o.amp || 60, sc = o.scale || 0.005, n = noise2(o.seed || 7);

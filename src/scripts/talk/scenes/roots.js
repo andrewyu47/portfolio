@@ -12,7 +12,7 @@ const GREEK = 'αβγδεζηθικλμνξοπρστυφχψωΑΒΓΔΘΛΞΠ�
 
 export default {
   id: 'roots', title: 'Where I come from',
-  look: { bg: '#020309', bloom: [0.55, 0.5, 0.7], grain: 0.03, vig: 0.42 },
+  look: { bg: '#020309', bloom: [0.55, 0.5, 0.7], vig: 0.42 },
   music: 'rosetta', enterWith: 'dissolve', enterDur: 1.4, day: 'ink',
   beats: [
     { dur: 3, sfx: 'bell', sfxo: { n: 79 } },

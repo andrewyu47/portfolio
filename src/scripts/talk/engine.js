@@ -21,6 +21,7 @@ import { THREE, E, clamp, lerp, range, $, U, GU, RENDER, REDUCED, COARSE } from 
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { Pass, FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 
 // ---------- view mapping ----------
@@ -182,7 +183,7 @@ class Words {
 // ---------- grade + transition pass ----------
 const FSV = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
 const GRADE_FS = `
-uniform sampler2D tA,tB;uniform float p,toneA,toneB,expA,expB,whA,whB,inkA,inkB,uTime,grain,vig,day,dim;uniform int mode;uniform vec2 res;uniform vec3 paper;varying vec2 vUv;
+uniform sampler2D tA,tB;uniform float p,toneA,toneB,expA,expB,whA,whB,inkA,inkB,vig,day,dim;uniform int mode;uniform vec2 res;uniform vec3 paper;varying vec2 vUv;
 vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
 vec3 inkify(vec3 c){float l=dot(c,vec3(.299,.587,.114));vec3 g=mix(vec3(1.-l),1.-c,.55);return paper*mix(vec3(1.),g,.93);}
 vec3 grade(vec3 c,float tn,float ex,float wh,float ink){c*=ex;c=mix(clamp(c,0.,1.),aces(c),tn);c=mix(c,vec3(1.),wh);return mix(c,inkify(c),day*ink);}
@@ -204,7 +205,6 @@ void main(){
   }
   c*=1.-dim*.62;
   vec2 q=uv-.5;q.x*=asp*.5625;c*=1.-vig*mix(1.,.35,day)*dot(q,q)*1.7;
-  c+=(h21(uv*res+fract(uTime*7.31)*91.7)-.5)*grain;
   gl_FragColor=vec4(max(c,0.),1.);
 }`;
 export const TR = { fade: 0, wipe: 1, iris: 2, dip: 3, flash: 4, dissolve: 5, zoom: 6 };
@@ -216,7 +216,7 @@ class TalkPass extends Pass {
     const o = { type: THREE.HalfFloatType, samples };
     this.rtA = new THREE.WebGLRenderTarget(1, 1, o); this.rtB = new THREE.WebGLRenderTarget(1, 1, o);
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { tA: U(null), tB: U(null), p: U(0), mode: U(0), toneA: U(1), toneB: U(1), expA: U(1), expB: U(1), whA: U(0), whB: U(0), inkA: U(1), inkB: U(1), uTime: U(0), grain: U(0.03), vig: U(0.35), day: U(0), dim: U(0), paper: U(new THREE.Color('#f5f3ee')), res: U(new THREE.Vector2(1, 1)) },
+      uniforms: { tA: U(null), tB: U(null), p: U(0), mode: U(0), toneA: U(1), toneB: U(1), expA: U(1), expB: U(1), whA: U(0), whB: U(0), inkA: U(1), inkB: U(1), vig: U(0.35), day: U(0), dim: U(0), paper: U(new THREE.Color('#f5f3ee')), res: U(new THREE.Vector2(1, 1)) },
       vertexShader: FSV, fragmentShader: GRADE_FS, depthTest: false, depthWrite: false,
     });
     this.q = new FullScreenQuad(this.mat);
@@ -227,16 +227,15 @@ class TalkPass extends Pass {
     const t = this.talk, tr = t.tr, u = this.mat.uniforms, A = t.R[tr ? tr.from : t.cur];
     this.draw(r, A, this.rtA);
     u.tA.value = this.rtA.texture; u.toneA.value = A.look.tone; u.expA.value = A.look.exp; u.whA.value = A.look.white; u.inkA.value = A.look.ink;
-    let g = A.look.grain, v = A.look.vig;
+    let v = A.look.vig;
     if (tr) {
       const B = t.R[tr.to], pp = E.io(tr.p);
       this.draw(r, B, this.rtB);
       u.tB.value = this.rtB.texture; u.toneB.value = B.look.tone; u.expB.value = B.look.exp; u.whB.value = B.look.white; u.inkB.value = B.look.ink;
       u.p.value = tr.p; u.mode.value = tr.mode;
-      g = lerp(g, B.look.grain, pp); v = lerp(v, B.look.vig, pp);
+      v = lerp(v, B.look.vig, pp);
     } else u.p.value = 0;
-    u.grain.value = RENDER ? 0 : g * (view.tier === 'low' ? 0.6 : 1);
-    u.vig.value = v; u.uTime.value = t.clock; u.day.value = t.day; u.dim.value = t.dimNow;
+    u.vig.value = v; u.day.value = t.day; u.dim.value = t.dimNow;
     r.setRenderTarget(this.renderToScreen ? null : rb);
     this.q.render(r);
   }
@@ -259,7 +258,7 @@ class Run {
       cross(i, v) { return this.pp[i] < v && this.p[i] >= v; },
       crossT(i, v) { return this.beat >= i && this.since[i] >= v && this.since[i] - this.dt < v && this.dt > 0; },
     };
-    this.look = { bg: new THREE.Color(def.look?.bg || '#000'), tone: def.look?.tone ?? 1, exp: def.look?.exp ?? 1, white: 0, bloom: (def.look?.bloom || [0.6, 0.5, 0.75]).slice(), grain: def.look?.grain ?? 0.03, vig: def.look?.vig ?? 0.38, ink: def.day === 'pencil' ? 0 : 1 };
+    this.look = { bg: new THREE.Color(def.look?.bg || '#000'), tone: def.look?.tone ?? 1, exp: def.look?.exp ?? 1, white: 0, bloom: (def.look?.bloom || [0.6, 0.5, 0.75]).slice(), vig: def.look?.vig ?? 0.38, ink: def.day === 'pencil' ? 0 : 1 };
     this.words = new Words(el, n, this.flow);
     const dom = el.querySelectorAll('.bt').length;
     if (!this.flow && dom && Math.max(...[...el.querySelectorAll('.bt')].map((b) => +(b.dataset.to ?? b.dataset.b))) > n - 1) console.warn(`talk: section #${el.id} has text for more beats than scene "${def.id}" defines`);
@@ -316,6 +315,13 @@ export class Talk {
     this.composer.addPass(this.pass);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
+    // No film grain. Instead, after the colors are final, a fixed dither of half a brightness
+    // step keeps smooth dark skies from banding; it never moves and is too small to see.
+    this.composer.addPass(new ShaderPass({
+      uniforms: { tDiffuse: { value: null } },
+      vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader: 'uniform sampler2D tDiffuse;varying vec2 vUv;float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}void main(){vec4 c=texture2D(tDiffuse,vUv);c.rgb+=(ign(gl_FragCoord.xy)-.5)/255.;gl_FragColor=c;}',
+    }));
     this.frameMs = 16; this.lastPRChange = 0;
   }
   /** Pixel ratio within a pixel budget, so a large high-density screen does not draw five million pixels a frame. */

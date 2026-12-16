@@ -17,7 +17,7 @@ import { softPoints, Rig, key, Follow, panel, segments, rectAround, screenOf, in
 
 export default {
   id: 'salesforce', title: 'Salesforce',
-  look: { bg: '#020409', tone: 1, exp: 1, bloom: [0.8, 0.55, 0.55], grain: 0.03, vig: 0.4 },
+  look: { bg: '#020409', tone: 1, exp: 1, bloom: [0.8, 0.55, 0.55], vig: 0.4 },
   music: 'cool', enterWith: 'iris', enterDur: 1.3, day: 'ink',
   beats: [{ dur: 4 }, { dur: 6 }, { dur: 5 }],
   create(ctx) {

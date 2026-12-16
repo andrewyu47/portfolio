@@ -32,7 +32,7 @@ function aboutFace(g, W, H, k, img) {
 
 export default {
   id: 'opener', title: 'Hello',
-  look: { bg: '#ffffff', tone: 0, bloom: [0, 0.5, 0.85], grain: 0, vig: 0 },
+  look: { bg: '#ffffff', tone: 0, bloom: [0, 0.5, 0.85], vig: 0 },
   music: 'dusk', day: 'pencil',
   beats: [
     { dur: 7, sfx: 'click', sfxo: {} },

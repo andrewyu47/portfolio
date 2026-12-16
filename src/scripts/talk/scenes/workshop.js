@@ -18,7 +18,7 @@ const SPAN = (60 * Math.PI) / 180;
 
 export default {
   id: 'workshop', title: 'The workshop',
-  look: { bg: '#070403', tone: 1, exp: 1, bloom: [0.6, 0.5, 0.8], grain: 0.035, vig: 0.42 },
+  look: { bg: '#070403', tone: 1, exp: 1, bloom: [0.6, 0.5, 0.8], vig: 0.42 },
   music: 'warm', enterWith: 'iris', enterDur: 1.3, day: 'ink',
   beats: [
     { dur: 4.5 },

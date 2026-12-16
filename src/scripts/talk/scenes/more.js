@@ -22,7 +22,7 @@ function thumbTex() {
 
 export default {
   id: 'more', title: 'Other things I have made',
-  look: { bg: '#03050c', bloom: [0.62, 0.5, 0.74], grain: 0.03, vig: 0.4 },
+  look: { bg: '#03050c', bloom: [0.62, 0.5, 0.74], vig: 0.4 },
   music: 'shed', enterWith: 'fade', enterDur: 1.1, day: 'ink',
   beats: [{ dur: 3, sfx: 'chime', sfxo: { notes: [74, 79, 83] } }, { dur: 2 }],
   create(ctx) {

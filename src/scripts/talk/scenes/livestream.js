@@ -59,7 +59,7 @@ const GREEK = 'ΑΒΓΔΕΘΛΞΠΣΦΨΩαβγδεζηθικλμνξοπρστ�
 
 export default {
   id: 'livestream', title: 'The livestream',
-  look: { bg: '#020309', tone: 1, exp: 1, bloom: [0.42, 0.5, 0.78], grain: 0.03, vig: 0.42 },
+  look: { bg: '#020309', tone: 1, exp: 1, bloom: [0.42, 0.5, 0.78], vig: 0.42 },
   music: 'longing', enterWith: 'dip', enterDur: 1.6, day: 'ink',
   beats: [
     { dur: 8 },

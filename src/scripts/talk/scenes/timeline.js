@@ -14,7 +14,7 @@ const when = (t) => { const m = /(?:(\w+)\s)?(\d{4})/.exec(t); return m ? +m[2] 
 
 export default {
   id: 'timeline', title: 'The whole timeline',
-  look: { bg: '#03040a', bloom: [0.72, 0.55, 0.72], grain: 0.03, vig: 0.42 },
+  look: { bg: '#03040a', bloom: [0.72, 0.55, 0.72], vig: 0.42 },
   music: 'roads', enterWith: 'fade', enterDur: 1.2, day: 'pencil',
   beats: Array.from({ length: 10 }, (_, i) => ({ dur: i ? 1.8 : 3, sfx: i ? 'tick' : undefined })),
   create(ctx) {

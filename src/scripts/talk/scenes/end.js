@@ -11,7 +11,7 @@ import { slideWorld, faceFromDom, SLIDE_Y } from './slideworld.js';
 
 export default {
   id: 'end', title: 'Thanks',
-  look: { bg: '#ffffff', tone: 1, bloom: [0.55, 0.5, 0.8], grain: 0.03, vig: 0.38 },
+  look: { bg: '#ffffff', tone: 1, bloom: [0.55, 0.5, 0.8], vig: 0.38 },
   music: 'close', enterWith: 'fade', enterDur: 1.9, day: 'pencil',
   beats: [{ dur: 4, hud: 'arial', sfx: 'bell', sfxo: { n: 76 } }],
   create(ctx) {

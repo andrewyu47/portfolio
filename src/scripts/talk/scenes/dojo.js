@@ -129,7 +129,7 @@ void main(){float x=1.-vUv.x;if(x>uP)discard;vec4 t=texture2D(map,vUv);float hea
 
 export default {
   id: 'dojo', title: 'Claude Dojo',
-  look: { bg: '#070509', tone: 1, exp: 1.05, bloom: [0.72, 0.55, 0.72], grain: 0.03, vig: 0.42 },
+  look: { bg: '#070509', tone: 1, exp: 1.05, bloom: [0.72, 0.55, 0.72], vig: 0.42 },
   music: 'warm', enterWith: 'wipe', enterDur: 1.3, day: 'pencil',
   beats: [
     { dur: 3 },

@@ -22,7 +22,7 @@ const COOL = [0.55, 0.69, 1.0], GOLD = [1.0, 0.74, 0.42];
 
 export default {
   id: 'recent', title: 'Builder Signal',
-  look: { bg: '#020409', tone: 1, exp: 1, bloom: [0.78, 0.5, 0.6], grain: 0.03, vig: 0.4 },
+  look: { bg: '#020409', tone: 1, exp: 1, bloom: [0.78, 0.5, 0.6], vig: 0.4 },
   music: 'build', enterWith: 'dip', enterDur: 1.4, day: 'ink',
   beats: [
     { dur: 3 },

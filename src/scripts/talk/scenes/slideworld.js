@@ -103,7 +103,7 @@ export function slideWorld(ctx, o = {}) {
     frameM.color.copy(white).lerp(dark, rv * 0.92);
     face.uniforms.uLit.value = 1 - 0.28 * rv;
     motes.u.uA.value = rv;
-    look.tone = rv; look.bloom[0] = 0.55 * rv; look.grain = 0.03 * rv; look.vig = 0.38 * rv;
+    look.tone = rv; look.bloom[0] = 0.55 * rv; look.vig = 0.38 * rv;
   };
   const setDay = (on) => { sky.u.uPencil.value = terrain.u.uPencil.value = on ? 1 : 0; motes.visible = !on; };
   return { scene, camera, sky, terrain, motes, slide, face, corners, fillDist, setReveal, setDay, SW, tA, tB, frameM };

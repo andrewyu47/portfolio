@@ -55,7 +55,7 @@ const REFL_F = `uniform vec3 uCol;uniform float uA,uT;varying float vD;void main
 
 export default {
   id: 'pinecone', title: 'Pinecone',
-  look: { bg: '#03060d', tone: 1, exp: 1, bloom: [0.5, 0.5, 0.74], grain: 0.03, vig: 0.4 },
+  look: { bg: '#03060d', tone: 1, exp: 1, bloom: [0.5, 0.5, 0.74], vig: 0.4 },
   // Day is drawn, not inverted: an inverted chart would swap its series colors away from its labels.
   music: 'glass', enterWith: 'wipe', enterDur: 1.3, day: 'pencil',
   beats: [

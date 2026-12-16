@@ -44,7 +44,7 @@ function lettersLike(n, r) {
 
 export default {
   id: 'essay', title: 'The essay',
-  look: { bg: '#020306', tone: 1, exp: 1, bloom: [0.72, 0.55, 0.62], grain: 0.03, vig: 0.4 },
+  look: { bg: '#020306', tone: 1, exp: 1, bloom: [0.72, 0.55, 0.62], vig: 0.4 },
   music: 'word', enterWith: 'dip', enterDur: 1.5, day: 'ink',
   beats: [
     { dur: 5 },
