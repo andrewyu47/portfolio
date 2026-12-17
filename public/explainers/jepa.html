@@ -1,0 +1,1571 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex, nofollow">
+<title>Predicting the World</title>
+<meta name="description" content="A plain-language guide to JEPA: AI that learns by watching instead of reading.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Geist:wght@300;400;500&family=Geist+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;1,6..72,300;1,6..72,400&family=Unbounded:wght@300;500&display=swap">
+<style>
+/* One full-window picture. Text lives on a 1920x1080 stage scaled to fit; chrome appears only when asked for. */
+:root{
+  --sel:#2b5cff;            /* editor selection blue */
+  --panel:rgba(12,13,18,.94);
+  --txt:#f2f1ed;
+  --dim:#a3a8b4;
+  --ink-dark:#f3f1ec;       /* text on dark scenes */
+  --f-display:Unbounded,"Arial Black",system-ui,sans-serif;
+  --f-body:Geist,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"Geist Mono",ui-monospace,Menlo,monospace;
+  --f-serif:Newsreader,Georgia,"Times New Roman",serif;
+  --f-poster:Anton,Impact,"Arial Narrow",sans-serif;
+  color-scheme:dark
+}
+html,body{height:100%;margin:0;overflow:hidden;background:#000}
+body{font:15px/1.5 var(--f-body);color:var(--txt)}
+body.idle{cursor:none}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:manipulation}
+#stage{position:fixed;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;pointer-events:none;overflow:visible}
+.layer{position:absolute;inset:0;color:var(--ink-dark)}
+.blk{position:absolute;display:flex;flex-direction:column;gap:22px;align-items:flex-start}
+.it{margin:0;max-width:100%}
+.w{display:inline-block;overflow:hidden;vertical-align:top;padding:0 .04em .14em;margin:0 -.04em -.14em}
+.w>span{display:inline-block;will-change:transform}
+.H{font:300 86px/1.06 var(--f-display);letter-spacing:-.025em;text-wrap:balance}
+.HX{font:300 142px/1 var(--f-display);letter-spacing:-.035em}
+.H2{font:300 56px/1.12 var(--f-display);letter-spacing:-.02em;text-wrap:balance}
+.C{font:400 29px/1.42 var(--f-body);max-width:860px;text-wrap:pretty}
+.Q{font:italic 300 60px/1.16 var(--f-serif);text-wrap:balance}
+.QS{font:italic 300 46px/1.22 var(--f-serif);text-wrap:balance;max-width:1200px}
+.R{font:500 19px/1.3 var(--f-mono);letter-spacing:.09em;text-transform:uppercase}
+.M{font:500 22px/1.3 var(--f-mono);letter-spacing:.06em;text-transform:uppercase}
+.A{font:400 230px/.88 var(--f-poster);text-transform:uppercase}
+.L{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:18px 34px;align-items:baseline;max-width:1120px}
+.L .lk{font:500 21px/1.35 var(--f-mono);letter-spacing:.06em;text-transform:uppercase;opacity:.72;white-space:nowrap}
+.L .lv{font:400 30px/1.32 var(--f-body);text-wrap:pretty}
+.L.big{gap:20px 40px}.L.big .lk{font-size:23px}.L.big .lv{font-size:36px}
+.it.scrim{position:relative}.it.scrim::before{content:"";position:absolute;left:-180px;top:-140px;width:calc(100% + 520px);height:calc(100% + 420px);background:radial-gradient(closest-side,rgba(0,0,0,.52),rgba(0,0,0,.28) 55%,rgba(0,0,0,0));z-index:-1;pointer-events:none}
+.layer .it{text-shadow:0 1px 22px rgba(0,0,0,.42),0 0 2px rgba(0,0,0,.25)}
+.blk[style*="text-align: center"] .L{text-align:left}
+/* editor chrome drawn on the stage */
+.fxl{position:absolute;inset:0}
+.sel{position:absolute;border:2px solid var(--sel);box-sizing:border-box;opacity:0}
+.sel .hd{position:absolute;width:15px;height:15px;background:#fff;border:2px solid var(--sel);box-sizing:border-box;transform:translate(-50%,-50%)}
+.hd.nw{left:0;top:0}.hd.n{left:50%;top:0}.hd.ne{left:100%;top:0}.hd.e{left:100%;top:50%}
+.hd.se{left:100%;top:100%}.hd.s{left:50%;top:100%}.hd.sw{left:0;top:100%}.hd.w{left:0;top:50%}
+.sel .rot{position:absolute;left:50%;top:-44px;width:15px;height:15px;border-radius:50%;background:#fff;border:2px solid var(--sel);box-sizing:border-box;transform:translateX(-50%)}
+.sel .rot::after{content:"";position:absolute;left:50%;top:13px;width:2px;height:16px;background:var(--sel);transform:translateX(-50%)}
+.cur{position:absolute;width:30px;height:44px;opacity:0;transform-origin:2px 2px}
+.menu{position:absolute;background:#fff;color:#1d1d1f;border:1px solid #c8c8cc;box-shadow:0 10px 30px rgba(0,0,0,.35);padding:6px 0;font:22px/1.2 Arial,Helvetica,sans-serif;opacity:0;min-width:330px}
+.menu div{padding:9px 26px}
+.menu div.on{background:var(--sel);color:#fff}
+.menu hr{border:0;border-top:1px solid #ddd;margin:6px 0}
+.tag{position:absolute;font:500 18px/1.2 var(--f-mono);letter-spacing:.07em;text-transform:uppercase;white-space:nowrap;opacity:0;transform:translate(-50%,-50%)}
+.tag.l{transform:translate(0,-50%)}.tag.r{transform:translate(-100%,-50%)}
+.chip{padding:8px 14px;background:rgba(10,12,18,.72);border:1px solid rgba(255,255,255,.22)}
+.arial{font-family:Arial,Helvetica,sans-serif!important;letter-spacing:0!important;text-transform:none!important}
+#hud{display:none;position:absolute;right:60px;bottom:40px;font:500 22px/1 var(--f-mono);font-variant-numeric:tabular-nums;letter-spacing:.02em;color:rgba(243,241,236,.72)}
+#hud.arial{font:22px/1 Arial,Helvetica,sans-serif}
+/* window chrome */
+#ui{position:fixed;inset:0;pointer-events:none}
+#ui>*{pointer-events:auto}
+#black{position:fixed;inset:0;background:#000;display:none}
+.notes{position:absolute;left:0;right:0;bottom:0;padding:18px max(24px,env(safe-area-inset-right,0px)) calc(18px + env(safe-area-inset-bottom,0px)) max(24px,env(safe-area-inset-left,0px));background:var(--panel);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 32px;align-items:start;max-height:42vh;overflow:auto}
+.notes p{margin:0 0 .6em;max-width:78ch;font-size:19px;line-height:1.5}
+.notes .meta{color:var(--dim);font:14px/1.5 var(--f-mono);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.over{position:absolute;inset:0;background:rgba(10,11,15,.97);overflow:auto;padding:48px max(40px,env(safe-area-inset-right,0px)) 48px max(40px,env(safe-area-inset-left,0px));display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:16px;align-content:start}
+.over h2{grid-column:1/-1;margin:0 0 8px;font:300 30px/1.2 var(--f-display);letter-spacing:-.01em}
+.over button{all:unset;cursor:pointer;display:grid;gap:8px;padding:18px 20px 20px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.03);min-height:120px;align-content:start}
+.over button:hover,.over button:focus-visible,.over button[aria-current=true]{border-color:var(--sel);background:rgba(43,92,255,.12)}
+.over b{font:500 13px var(--f-mono);letter-spacing:.08em;color:var(--dim)}
+.over strong{font:500 21px/1.25 var(--f-body)}
+.over span{color:var(--dim);font-size:15px;line-height:1.4}
+.help{position:absolute;right:max(24px,env(safe-area-inset-right,0px));bottom:calc(24px + env(safe-area-inset-bottom,0px));background:var(--panel);padding:20px 24px;display:grid;grid-template-columns:auto auto;gap:6px 22px;max-width:calc(100vw - 48px);font-size:15px}
+.help b{font:500 14px var(--f-mono);color:#fff}.help span{color:var(--dim)}
+.toast{position:absolute;left:50%;bottom:calc(34px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--panel);padding:10px 18px;font-size:15px;transition:opacity .5s;max-width:calc(100vw - 48px);text-align:center}
+.load{position:absolute;inset:0;background:#fff;color:#404040;display:grid;place-content:center;gap:14px;font:18px Arial,Helvetica,sans-serif}
+.load p{margin:0;text-align:center}
+.load div{width:min(320px,70vw);height:14px;border:1px solid #9a9a9a;background:#eee}
+.load i{display:block;height:100%;width:0;background:#3f6fb5}
+.script{position:absolute;inset:0;background:#0e0f14;overflow:auto;padding:56px max(20px,env(safe-area-inset-right,0px)) 80px max(20px,env(safe-area-inset-left,0px))}
+.script article{max-width:760px;margin:0 auto}
+.script h1{font:300 44px/1.1 var(--f-display);letter-spacing:-.02em;margin:0 0 10px}
+.script h2{font:300 26px/1.2 var(--f-display);margin:56px 0 14px;padding-top:18px;border-top:1px solid rgba(255,255,255,.12)}
+.script .lede{color:var(--dim);font-size:17px;margin:0 0 8px}
+.script .beat{margin:22px 0}
+.script .scr{font:13px/1.5 var(--f-mono);color:#9fb3ff;letter-spacing:.02em;margin:0 0 8px}
+.script .say p{font:18px/1.62 var(--f-body);margin:0 0 .7em}
+.script .x{position:fixed;top:calc(16px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));all:unset;cursor:pointer;position:fixed;padding:8px 14px;background:var(--panel);border:1px solid rgba(255,255,255,.2);font:14px var(--f-mono)}
+.rotate{position:absolute;left:16px;right:16px;top:calc(16px + env(safe-area-inset-top,0px));background:var(--panel);padding:10px 14px;font-size:14px;text-align:center}
+body.render .toast,body.render .help,body.render .notes{display:none!important}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+<canvas id="gl" tabindex="0" aria-label="Predicting the World, a presentation. Press the right arrow to advance, or S to read the full script."></canvas>
+<div id="stage"><div id="layers"></div><div id="hud"></div></div>
+<div id="ui"><div id="black"></div></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+// ===== engine.js : utilities, text, stage chrome, deck core, grade/transition pass =====
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+
+const QP = new URLSearchParams(location.search);
+const RENDER = QP.has('render');
+const FPS = +QP.get('fps') || 30;
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const SW = 1920, SH = 1080;
+const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
+const lerp = (a, b, t) => a + (b - a) * t;
+const range = (x, a, b) => clamp((x - a) / (b - a));
+const E = {
+  lin: t => clamp(t),
+  io: t => { t = clamp(t); return t * t * (3 - 2 * t); },
+  io3: t => { t = clamp(t); return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; },
+  io5: t => { t = clamp(t); return t < .5 ? 16 * t ** 5 : 1 - Math.pow(-2 * t + 2, 5) / 2; },
+  out2: t => 1 - (1 - clamp(t)) ** 2,
+  out3: t => 1 - (1 - clamp(t)) ** 3,
+  out5: t => 1 - (1 - clamp(t)) ** 5,
+  in2: t => clamp(t) ** 2,
+  in3: t => clamp(t) ** 3,
+};
+function rng(seed) { let s = (Math.imul(seed | 0 || 1, 2654435761)) >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
+const $ = (t, c, p) => { const e = document.createElement(t); if (c) e.className = c; if (p) p.append(e); return e; };
+const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const col = h => new THREE.Color(h);
+const U = v => ({ value: v });
+const GU = { uPR: U(1), uTime: U(0) };           // shared uniforms (pixel ratio, deck clock)
+const ADD = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, transparent: true, depthWrite: false };
+const PRE = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, transparent: true, depthWrite: false };
+
+// ---------- text items ----------
+const T = k => (t, o = {}) => ({ k, t, ...o });
+const H = T('H'), HX = T('HX'), H2 = T('H2'), C = T('C'), Q = T('Q'), QS = T('QS'), R = T('R'), M = T('M'), A = T('A');
+const L = (rows, o = {}) => ({ k: 'L', rows, ...o });
+const KIND = { H: { st: .055, wd: .95 }, HX: { st: .08, wd: 1.1 }, H2: { st: .045, wd: .9 }, C: { st: .012, wd: .7, op: .82 },
+  Q: { st: .04, wd: 1 }, QS: { st: .03, wd: .9 }, R: { st: .02, wd: .6, op: .68 }, M: { st: .02, wd: .6, op: .9 }, A: { st: .09, wd: 1 }, L: { st: .3, wd: .8 } };
+const POS = { tl: { l: 110, t: 100, w: 1240 }, tr: { l: 1010, t: 100, w: 800 }, bl: { l: 110, b: 112, w: 1240 }, br: { l: 1010, b: 112, w: 800 },
+  l: { l: 110, m: 1, w: 1120 }, r: { l: 1010, m: 1, w: 800 }, c: { cx: 1, m: 1, w: 1560 }, t: { cx: 1, t: 100, w: 1560 }, b: { cx: 1, b: 112, w: 1560 } };
+const nWords = s => s.trim().split(/\s+/).filter(Boolean).length;
+
+function placeBlock(el, pos) {
+  const p = typeof pos === 'string' ? POS[pos] : pos, s = el.style;
+  s.width = (p.w || 1200) + 'px';
+  if (p.l != null) s.left = p.l + 'px';
+  if (p.cx) { s.left = ((p.x ?? 960) - (p.w || 1200) / 2) + 'px'; s.textAlign = 'center'; s.alignItems = 'center'; }
+  if (p.t != null) s.top = p.t + 'px';
+  if (p.b != null) s.bottom = p.b + 'px';
+  if (p.m) { s.top = (p.y ?? 540) + 'px'; s.transform = 'translateY(-50%)'; }
+  if (p.al === 'right') { s.textAlign = 'right'; s.alignItems = 'flex-end'; }
+  if (p.gap != null) s.gap = p.gap + 'px';
+}
+function splitWords(el, text) {
+  const parts = [];
+  text.split('\n').forEach((line, li) => {
+    if (li) el.append(document.createElement('br'));
+    const ws = line.split(/\s+/).filter(Boolean);
+    ws.forEach((w, wi) => { const o = $('span', 'w', el), i = $('span', null, o); i.textContent = w; parts.push(i); if (wi < ws.length - 1) el.append(' '); });
+  });
+  return parts;
+}
+const itemText = it => it.k === 'L' ? it.rows.map(r => r.join(': ')).join(' / ') : it.t;
+
+class TextLayer {
+  constructor(def, root) {
+    this.el = $('div', 'layer', root); this.el.style.display = 'none';
+    if (def.ink) this.el.style.color = def.ink;
+    this.items = []; this.info = def.beats.map(() => ({ end: 0, words: 0, tokens: 0, quote: false }));
+    const n = def.beats.length; let open = [];
+    def.beats.forEach((bt, i) => {
+      const say = bt.say || [];
+      if ((say.length && !bt.add) || bt.clear) { open.forEach(b => b.e = i); open = []; }
+      if (!say.length) return;
+      let blk = open[open.length - 1];
+      if (!blk || (bt.add && bt.pos)) { blk = { el: $('div', 'blk', this.el), e: n }; placeBlock(blk.el, bt.pos || def.pos || 'tl'); open.push(blk); }
+      let d = bt.td || 0, first = true; const info = this.info[i];
+      say.forEach(it => {
+        const el = $('div', 'it ' + it.k, blk.el), K = KIND[it.k];
+        if (it.c) el.style.color = it.c; if (it.sz) el.style.fontSize = it.sz + 'px'; if (it.w) el.style.maxWidth = it.w + 'px';
+        if (it.mt != null) el.style.marginTop = it.mt + 'px'; if (it.cls) el.classList.add(...it.cls.split(' ')); if (it.cols) el.style.gridTemplateColumns = it.cols; if (bt.scrim && first) el.classList.add('scrim'); first = false;
+        let units;
+        if (it.k === 'L') units = it.rows.map(([a, b]) => { const k = $('div', 'lk', el); k.textContent = a; const v = $('div', 'lv', el); v.textContent = b; return [k, v]; });
+        else units = splitWords(el, it.t);
+        const dd = it.d ?? d, item = { el, units, b: i, blk, K, d: dd, k: it.k, op: it.op ?? K.op ?? 1, vis: 1, src: it };
+        this.items.push(item);
+        const txt = itemText(it), w = nWords(txt);
+        info.end = Math.max(info.end, dd + units.length * K.st + K.wd); info.words += w; info.tokens += Math.ceil(txt.length / 4);
+        if (it.k === 'Q' || it.k === 'QS') info.quote = true;
+        d = dd + .25 + units.length * K.st * .8;
+      });
+    });
+    this.fx = $('div', 'fxl', this.el);
+  }
+  update(s) {
+    for (const it of this.items) {
+      const b = it.b, e = it.blk.e;
+      if (s.beat < b) { if (it.vis) { it.el.style.visibility = 'hidden'; it.vis = 0; } continue; }
+      if (!it.vis) { it.el.style.visibility = ''; it.vis = 1; }
+      const ex = (e < s.n && s.beat >= e) ? E.io(range(s.since[e], 0, .42)) : 0;
+      if (ex >= 1) { it.el.style.opacity = 0; continue; }
+      it.el.style.opacity = it.op * (1 - ex);
+      it.el.style.transform = ex ? `translateY(${-ex * 26}px)` : '';
+      const tau = s.since[b] - it.d, st = it.K.st, wd = it.K.wd;
+      if (it.k === 'L') it.units.forEach(([k, v], j) => {
+        const r = E.out3((tau - j * st) / wd); if (k._r === r) return; k._r = r;
+        k.style.opacity = v.style.opacity = r; k.style.transform = v.style.transform = r >= 1 ? '' : `translateY(${(1 - r) * 28}px)`;
+      });
+      else for (let j = 0; j < it.units.length; j++) {
+        const u = it.units[j], r = E.out3((tau - j * st) / wd); if (u._r === r) continue; u._r = r;
+        u.style.transform = r >= 1 ? '' : `translateY(${(1 - r) * 108}%)`; u.style.opacity = r >= 1 ? '' : Math.min(1, r * 1.5);
+      }
+    }
+  }
+}
+
+// ---------- stage chrome: selection boxes, cursor, menus, tags ----------
+class SelBox {
+  constructor(p) { this.el = $('div', 'sel', p); for (const c of ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']) $('i', 'hd ' + c, this.el); $('i', 'rot', this.el); this.a = -1; this.alpha(0); }
+  set(x, y, w, h) { const s = this.el.style; s.left = x + 'px'; s.top = y + 'px'; s.width = Math.max(2, w) + 'px'; s.height = Math.max(2, h) + 'px'; return this; }
+  rect(r, pad = 12) { return this.set(r.x - pad, r.y - pad, r.w + pad * 2, r.h + pad * 2); }
+  alpha(a) { if (a !== this.a) { this.a = a; this.el.style.opacity = a; } return this; }
+}
+class Cursor {
+  constructor(p) {
+    this.el = $('div', 'cur', p);
+    this.el.innerHTML = '<svg viewBox="0 0 30 44" width="30" height="44"><path d="M2 2 L2 34 L10 27 L16 41 L22 38 L16 25 L27 25 Z" fill="#fff" stroke="#111" stroke-width="2" stroke-linejoin="round"/></svg>';
+    this.a = -1; this.alpha(0);
+  }
+  set(x, y, press = 0) { this.el.style.transform = `translate(${x}px,${y}px) scale(${1 - press * .12})`; return this; }
+  alpha(a) { if (a !== this.a) { this.a = a; this.el.style.opacity = a; } return this; }
+}
+class Menu {
+  constructor(p, items) { this.el = $('div', 'menu', p); this.rows = items.map(t => { if (t === '-') { $('hr', null, this.el); return null; } const d = $('div', null, this.el); d.textContent = t; return d; }).filter(Boolean); this.a = -1; this.alpha(0); this.h = -1; }
+  set(x, y) { this.el.style.left = x + 'px'; this.el.style.top = y + 'px'; return this; }
+  alpha(a) { if (a !== this.a) { this.a = a; this.el.style.opacity = a; } return this; }
+  hi(i) { if (i !== this.h) { this.rows.forEach((r, k) => r.classList.toggle('on', k === i)); this.h = i; } return this; }
+}
+class Tag {
+  constructor(p, text, cls = '') { this.el = $('div', 'tag ' + cls, p); this.el.textContent = text; this.a = -1; this.alpha(0); }
+  set(x, y) { this.el.style.left = x + 'px'; this.el.style.top = y + 'px'; return this; }
+  alpha(a) { if (a !== this.a) { this.a = a; this.el.style.opacity = a; } return this; }
+  text(t) { if (t !== this._t) { this._t = t; this.el.textContent = t; } return this; }
+}
+
+// ---------- view mapping ----------
+const view = { k: 1, ox: 0, oy: 0, W: SW, H: SH };
+const _pv = new THREE.Vector3();
+function toStage(v, cam) { _pv.copy(v).project(cam); return { x: ((_pv.x * .5 + .5) * view.W - view.ox) / view.k, y: ((-_pv.y * .5 + .5) * view.H - view.oy) / view.k, z: _pv.z }; }
+function rectOf(pts, cam) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const p of pts) { const q = toStage(p, cam); x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); } return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; }
+function fitCam(cam) {
+  const asp = view.W / view.H; cam.aspect = asp; const base = cam.userData.fov0 ?? (cam.userData.fov0 = cam.fov);
+  cam.fov = asp < 16 / 9 ? THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(base / 2)) * (16 / 9) / asp)) : base;
+  cam.updateProjectionMatrix();
+}
+function setFov(cam, f) { if (cam.userData.fov0 !== f) { cam.userData.fov0 = f; fitCam(cam); } }
+
+// ---------- grade + transition pass ----------
+const FSV = `varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`;
+const GRADE_FS = `
+uniform sampler2D tA,tB;uniform float p,toneA,toneB,expA,expB,whA,whB,uTime,grain,vig;uniform int mode;uniform vec2 res;varying vec2 vUv;
+vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
+vec3 grade(vec3 c,float tn,float ex,float wh){c*=ex;c=mix(clamp(c,0.,1.),aces(c),tn);return mix(c,vec3(1.),wh);}
+float h21(vec2 q){return fract(sin(dot(q,vec2(12.9898,78.233)))*43758.5453);}
+float vn(vec2 q){vec2 i=floor(q),f=fract(q);vec2 u=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),u.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),u.x),u.y);}
+void main(){
+  vec2 uv=vUv;float asp=res.x/res.y;
+  vec3 a=grade(texture2D(tA,uv).rgb,toneA,expA,whA);vec3 c=a;
+  if(p>0.){
+    vec2 ub=uv; if(mode==6){float s=mix(1.08,1.,smoothstep(0.,1.,p));ub=(uv-.5)/s+.5;}
+    vec3 b=grade(texture2D(tB,ub).rgb,toneB,expB,whB);float m=smoothstep(0.,1.,p);
+    if(mode==1){float d=dot(uv-.5,normalize(vec2(1.,.45)))+.62;m=smoothstep(d-.07,d+.07,p*1.38);}
+    else if(mode==2){float r=length((uv-.5)*vec2(asp,1.));m=1.-smoothstep(p*1.25-.05,p*1.25,r);}
+    else if(mode==5){float n=vn(uv*vec2(asp,1.)*7.)*.7+vn(uv*vec2(asp,1.)*23.)*.3;m=smoothstep(n-.06,n+.06,p*1.15-.05);}
+    if(mode==3){c=p<.5?a*(1.-smoothstep(0.,.5,p)):b*smoothstep(.5,1.,p);}
+    else if(mode==4){c=p<.5?mix(a,vec3(1.),smoothstep(0.,.5,p)):mix(vec3(1.),b,smoothstep(.5,1.,p));}
+    else c=mix(a,b,m);
+  }
+  vec2 q=uv-.5;q.x*=asp*.5625;c*=1.-vig*dot(q,q)*1.7;
+  c+=(h21(uv*res+fract(uTime*7.31)*91.7)-.5)*grain;
+  gl_FragColor=vec4(max(c,0.),1.);
+}`;
+const TR = { fade: 0, wipe: 1, iris: 2, dip: 3, flash: 4, dissolve: 5, zoom: 6 };
+
+class DeckPass extends Pass {
+  constructor(deck) {
+    super(); this.deck = deck; this.needsSwap = false;
+    const o = { type: THREE.HalfFloatType, samples: 4 };
+    this.rtA = new THREE.WebGLRenderTarget(1, 1, o); this.rtB = new THREE.WebGLRenderTarget(1, 1, o);
+    this.mat = new THREE.ShaderMaterial({ uniforms: { tA: U(null), tB: U(null), p: U(0), mode: U(0), toneA: U(1), toneB: U(1), expA: U(1), expB: U(1), whA: U(0), whB: U(0), uTime: U(0), grain: U(.03), vig: U(.35), res: U(new THREE.Vector2(1, 1)) }, vertexShader: FSV, fragmentShader: GRADE_FS, depthTest: false, depthWrite: false });
+    this.q = new FullScreenQuad(this.mat);
+  }
+  setSize(w, h) { this.rtA.setSize(w, h); this.rtB.setSize(w, h); this.mat.uniforms.res.value.set(w, h); }
+  draw(r, run, rt) { const L = run.look; r.setRenderTarget(rt); r.setClearColor(L.bg, 1); r.clear(); r.render(run.inst.scene, run.inst.camera); }
+  render(r, wb, rb) {
+    const d = this.deck, tr = d.tr, u = this.mat.uniforms, A = d.R[tr ? tr.from : d.cur];
+    this.draw(r, A, this.rtA); u.tA.value = this.rtA.texture; u.toneA.value = A.look.tone; u.expA.value = A.look.exp; u.whA.value = A.look.white;
+    let g = A.look.grain, v = A.look.vig;
+    if (tr) {
+      const B = d.R[tr.to], pp = E.io(tr.p); this.draw(r, B, this.rtB); u.tB.value = this.rtB.texture;
+      u.toneB.value = B.look.tone; u.expB.value = B.look.exp; u.whB.value = B.look.white; u.p.value = tr.p; u.mode.value = tr.mode;
+      g = lerp(g, B.look.grain, pp); v = lerp(v, B.look.vig, pp);
+    } else u.p.value = 0;
+    u.grain.value = RENDER ? 0 : g; u.vig.value = v; // grain is random per frame and bloats video files u.uTime.value = d.clock;
+    r.setRenderTarget(this.renderToScreen ? null : rb); this.q.render(r);
+  }
+}
+
+// ---------- deck ----------
+class Run {
+  constructor(def, i) {
+    this.def = def; this.i = i; const n = def.beats.length;
+    this.s = { t: 0, dt: 0, beat: 0, n, dir: 1, p: new Float32Array(n), pp: new Float32Array(n), since: new Float32Array(n),
+      e(i, a = 0, b = 1, f = E.io3) { return f(range(this.p[i], a, b)); },
+      k(i, a, b, f = E.io3) { return this.beat < i ? 0 : f(range(this.since[i], a, b)); },
+      cross(i, v) { return this.pp[i] < v && this.p[i] >= v; },
+      crossT(i, v) { return this.beat >= i && this.since[i] >= v && this.since[i] - this.dt < v && this.dt > 0; } };
+    this.look = { bg: col(def.bg || '#000'), tone: def.tone ?? 1, exp: def.exp ?? 1, white: 0, bloom: (def.bloom || [.6, .5, .75]).slice(), grain: def.grain ?? .03, vig: def.vig ?? .38 };
+  }
+  reset(beat = 0) { const s = this.s; s.t = 0; s.beat = beat; for (let i = 0; i < s.n; i++) { const d = i < beat; s.p[i] = s.pp[i] = d ? 1 : 0; s.since[i] = d ? 30 : 0; } }
+  step(dt) {
+    const s = this.s, B = this.def.beats; s.dt = dt; s.t += dt;
+    for (let i = 0; i < s.n; i++) {
+      s.pp[i] = s.p[i]; const b = B[i], dur = b.dur || 1.5, del = b.delay || 0;
+      if (i <= s.beat) { s.since[i] += dt; if (s.since[i] >= del) s.p[i] = Math.min(1, s.p[i] + dt / dur * (i < s.beat ? 3 : 1)); }
+      else { s.since[i] = 0; s.p[i] = Math.max(0, s.p[i] - dt / dur * 2.4); }
+    }
+    this.inst.update(s); this.text.update(s);
+  }
+}
+
+class Deck {
+  constructor(defs, audio) { this.defs = defs; this.audio = audio; this.R = defs.map((d, i) => new Run(d, i)); this.cur = -1; this.tr = null; this.auto = RENDER; this.clock = 0; this.ls = {}; this.done = false; this.hudKey = ''; }
+  on(e, f) { (this.ls[e] = this.ls[e] || []).push(f); return this; }
+  emit(e) { (this.ls[e] || []).forEach(f => f(this)); }
+  sfx(n, o) { this.audio.sfx(n, o); }
+  async init(renderer, progress) {
+    this.renderer = renderer;
+    const layers = document.getElementById('layers'); this.hudEl = document.getElementById('hud');
+    for (const r of this.R) {
+      r.text = new TextLayer(r.def, layers);
+      const fx = r.text.fx, ctx = { THREE, renderer, look: r.look, run: r, deck: this,
+        sel: () => new SelBox(fx), cursor: () => new Cursor(fx), menu: it => new Menu(fx, it), tag: (t, c) => new Tag(fx, t, c),
+        sfx: (n, o) => this.sfx(n, o), toStage, rectOf };
+      r.inst = r.def.create(ctx);
+      fitCam(r.inst.camera);
+      try { r.reset(0); r.inst.update(r.s); renderer.compile(r.inst.scene, r.inst.camera); } catch (e) { console.warn('warm', r.def.id, e); }
+      progress && progress((r.i + 1) / this.R.length);
+      await new Promise(f => setTimeout(f, 0));
+    }
+    let acc = 0; this.tok = this.R.map(r => r.text.info.map(inf => (acc += inf.tokens)));
+    this.total = acc;
+  }
+  autoTime(r, b) {
+    const bt = r.def.beats[b], inf = r.text.info[b]; if (bt.auto) return bt.auto;
+    const anim = (bt.delay || 0) + (bt.dur || 1.5), read = bt.hold ?? (1 + inf.words * (inf.quote ? .26 : .21));
+    return Math.max(anim, inf.end) + Math.max(1.2, read);
+  }
+  musicKey(r) { const B = r.def.beats; for (let i = r.s.beat; i >= 0; i--) if (B[i].music !== undefined) return B[i].music; return r.def.music ?? 'off'; }
+  music() { const r = this.R[this.tr ? this.tr.to : this.cur]; this.audio.music(this.musicKey(r)); }
+  beatEnter(r, dir) { const bt = r.def.beats[r.s.beat]; r.s.dir = dir; if (dir > 0) this.sfx(bt.sfx || 'tick', bt.sfxo || {}); this.music(); this.emit('move'); }
+  advance() {
+    if (this.tr) { this.tr.speed = 3.5; return; }
+    const r = this.R[this.cur], s = r.s;
+    if (s.beat < s.n - 1) { s.beat++; s.since[s.beat] = 0; this.beatEnter(r, 1); }
+    else if (this.cur < this.R.length - 1) this.go(this.cur + 1);
+  }
+  back() {
+    if (this.tr) { this.tr.speed = 3.5; return; }
+    const r = this.R[this.cur], s = r.s;
+    if (s.beat > 0) { s.beat--; this.beatEnter(r, -1); }
+    else if (this.cur > 0) this.go(this.cur - 1, { beat: this.R[this.cur - 1].s.n - 1, reverse: true });
+  }
+  jump(i, beat = 0) {
+    if (typeof i === 'string') i = this.R.findIndex(r => r.def.id === i);
+    if (i < 0 || i >= this.R.length) return;
+    if (this.tr) this.finishTr();
+    if (i === this.cur) { this.R[i].reset(beat); this.R[i].inst.enter?.(this.R[i].s); this.music(); this.emit('move'); return; }
+    this.go(i, { beat, mode: 0, dur: .6 });
+  }
+  go(i, { beat = 0, reverse = false, instant = false, mode, dur } = {}) {
+    if (i === this.cur || i < 0 || i >= this.R.length) return;
+    const to = this.R[i], def = to.def; to.reset(beat); to.inst.enter?.(to.s); to.text.el.style.display = ''; to.text.el.style.opacity = 0;
+    if (this.cur < 0 || instant) {
+      if (this.cur >= 0) this.R[this.cur].text.el.style.display = 'none';
+      this.cur = i; to.text.el.style.opacity = 1; this.music(); this.emit('move'); return;
+    }
+    const m = mode ?? (reverse ? 0 : (TR[def.enterWith || 'fade'] ?? 0));
+    this.tr = { from: this.cur, to: i, p: 0, t: 0, dur: dur ?? (reverse ? .55 : (def.enterDur || 1.3)), mode: m, speed: 1 };
+    if (!reverse && mode == null) { this.sfx(def.enterSfx || 'whoosh', { dur: this.tr.dur + .6 }); if (def.beats[0].sfx) this.sfx(def.beats[0].sfx, def.beats[0].sfxo || {}); }
+    this.music(); this.emit('move');
+  }
+  finishTr() {
+    const { from, to } = this.tr, A = this.R[from];
+    A.text.el.style.display = 'none'; A.text.el.style.opacity = 1; this.R[to].text.el.style.opacity = 1;
+    A.inst.exit?.(); this.cur = to; this.tr = null; this.emit('move');
+  }
+  step(dt) {
+    this.clock += dt; GU.uTime.value = this.clock;
+    if (this.tr) {
+      const tr = this.tr; tr.t += dt * tr.speed; tr.p = Math.min(1, tr.t / tr.dur);
+      this.R[tr.from].step(dt); this.R[tr.to].step(dt);
+      this.R[tr.from].text.el.style.opacity = 1 - E.io(range(tr.p, 0, .5));
+      this.R[tr.to].text.el.style.opacity = E.io(range(tr.p, .35, 1));
+      if (tr.p >= 1) this.finishTr();
+    } else {
+      const r = this.R[this.cur], s = r.s; r.step(dt);
+      if (this.auto && s.since[s.beat] >= this.autoTime(r, s.beat)) {
+        if (this.cur === this.R.length - 1 && s.beat === s.n - 1) this.done = true; else this.advance();
+      }
+    }
+    this.hud();
+  }
+  hud() {
+    const r = this.R[this.tr && this.tr.p > .5 ? this.tr.to : this.cur], s = r.s, bt = r.def.beats[s.beat], key = r.i + ':' + s.beat;
+    if (key === this.hudKey) return; this.hudKey = key;
+    const arial = bt.hud === 'arial', el = this.hudEl;
+    el.className = arial ? 'arial' : '';
+    el.textContent = arial ? (bt.page === 'total' ? this.total.toLocaleString('en-US') : String(bt.page ?? s.beat + 1)) : this.tok[r.i][s.beat].toLocaleString('en-US');
+    el.style.color = arial ? (r.def.hudColor || '#7f7f7f') : (r.def.hudInk || '');
+  }
+  info() { const r = this.R[this.tr ? this.tr.to : this.cur]; return { id: r.def.id, i: r.i, beat: r.s.beat, n: r.s.n, title: r.def.title }; }
+}
+
+// ===== audio.js : synthesized score and effects; every sound takes (graph, when, opts) so it can replay offline =====
+const mf = n => 440 * Math.pow(2, (n - 69) / 12);
+const MUSIC = {
+  dusk: { n: [38, 45, 52, 54, 61, 64], cut: 1400, g: 1 },
+  tense: { n: [33, 40, 48, 52, 55, 59], cut: 950, g: .85, pulse: 3 },
+  airy: { n: [40, 47, 54, 57, 62, 66], cut: 1900, g: .8, sh: 1 },
+  warm: { n: [41, 48, 52, 57, 60, 64], cut: 1500, g: .9 },
+  cool: { n: [37, 44, 49, 52, 56, 61], cut: 1100, g: .85, sh: 1 },
+  cool2: { n: [37, 44, 49, 53, 56, 61, 65], cut: 1500, g: .9, sh: 1 },
+  night: { n: [38, 45, 50, 54, 57, 66], cut: 1000, g: .8, sh: 1 },
+  glass: { n: [34, 41, 46, 50, 53, 57], cut: 1200, g: .8 },
+  dark: { n: [38, 45, 50, 53, 57], cut: 650, g: .9 },
+  bloom: { n: [41, 48, 53, 57, 60, 64, 69], cut: 2300, g: 1, sh: 1 },
+  ambig: { n: [36, 43, 48, 50, 55, 62], cut: 1100, g: .8 },
+  shed: { n: [39, 46, 51, 55, 58], cut: 800, g: .8 },
+  shedbright: { n: [39, 46, 51, 55, 58, 62, 67], cut: 2400, g: 1, sh: 1 },
+  trap: { n: [33, 40, 45, 48, 52], cut: 850, g: .85, pulse: 2 },
+  longing: { n: [37, 44, 49, 53, 56, 60, 65], cut: 1700, g: 1, sh: 1 },
+  kuhn: { n: [35, 42, 47, 50, 54, 59], cut: 1200, g: .9 },
+  rosetta: { n: [43, 50, 55, 59, 62, 66], cut: 1400, g: .8 },
+  build: { n: [40, 47, 52, 56, 59, 62], cut: 1500, g: .85, pulse: 4 },
+  mirror: { n: [42, 49, 54, 57, 61], cut: 900, g: .85 },
+  mirror2: { n: [45, 52, 57, 61, 64, 69], cut: 2000, g: 1, sh: 1 },
+  word: { n: [36, 43, 48, 52, 55, 59, 62], cut: 1200, g: .9, sh: 1 },
+  word2: { n: [38, 45, 50, 54, 57, 62, 66, 69], cut: 2700, g: 1.05, sh: 1 },
+  roads: { n: [43, 50, 55, 59, 62, 67], cut: 1800, g: .95, sh: 1 },
+  close: { n: [38, 45, 52, 54, 61, 64, 69], cut: 2000, g: 1, sh: 1 },
+};
+function noiseBuf(ac, sec, seed = 9) { const r = rng(seed), b = ac.createBuffer(2, Math.ceil(sec * ac.sampleRate), ac.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = r() * 2 - 1; } return b; }
+function irBuf(ac, sec = 3.4, decay = 2.6) { const r = rng(77), n = Math.ceil(sec * ac.sampleRate), b = ac.createBuffer(2, n, ac.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) { const t = i / n; d[i] = (r() * 2 - 1) * Math.pow(1 - t, decay) * (i < 80 ? i / 80 : 1); } } return b; }
+
+function makeGraph(ac, dest) {
+  const g = { ac, voices: [] };
+  g.master = ac.createGain(); g.master.gain.value = .9;
+  const comp = ac.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 14; comp.ratio.value = 3.5; comp.attack.value = .008; comp.release.value = .3;
+  comp.connect(g.master); g.master.connect(dest);
+  g.bus = ac.createGain(); g.bus.connect(comp);
+  const verb = ac.createConvolver(); verb.buffer = irBuf(ac); const ret = ac.createGain(); ret.gain.value = .5; verb.connect(ret); ret.connect(comp);
+  g.send = ac.createGain(); g.send.connect(verb);
+  g.noise = noiseBuf(ac, 3);
+  g.out = (node, dry = 1, wet = .3) => { if (dry) { const d = ac.createGain(); d.gain.value = dry; node.connect(d); d.connect(g.bus); } if (wet) { const w = ac.createGain(); w.gain.value = wet; node.connect(w); w.connect(g.send); } };
+  g.music = (key, t) => {
+    for (const v of g.voices) { v.gain.gain.cancelScheduledValues(t); v.gain.gain.setValueAtTime(v.gain.gain.value, t); v.gain.gain.setTargetAtTime(0, t, 1.1); v.stops.forEach(o => { try { o.stop(t + 7); } catch (e) {} }); }
+    g.voices = [];
+    const P = MUSIC[key]; if (!P) return;
+    const bus = ac.createGain(); bus.gain.value = 0; bus.gain.setValueAtTime(0, t); bus.gain.linearRampToValueAtTime(1, t + 3.2);
+    const v = { gain: bus, stops: [] }; g.out(bus, .85, .55);
+    let tgt = bus;
+    if (P.pulse) { const pg = ac.createGain(); pg.gain.value = .75; const lfo = ac.createOscillator(); lfo.frequency.value = P.pulse; const ld = ac.createGain(); ld.gain.value = .25; lfo.connect(ld); ld.connect(pg.gain); lfo.start(t); v.stops.push(lfo); pg.connect(bus); tgt = pg; }
+    P.n.forEach((n, i) => {
+      const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = P.cut * (n < 45 ? .7 : 1); f.Q.value = .5;
+      const lf = ac.createOscillator(); lf.frequency.value = .05 + i * .013; const lg = ac.createGain(); lg.gain.value = P.cut * .22; lf.connect(lg); lg.connect(f.frequency); lf.start(t); v.stops.push(lf);
+      const pan = ac.createStereoPanner(); pan.pan.value = ((i % 2 ? 1 : -1) * (.15 + .5 * i / P.n.length));
+      const vg = ac.createGain(); vg.gain.value = .02 * P.g * (n < 45 ? 1.25 : 1);
+      [-6, 6].forEach(dt => { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = mf(n); o.detune.value = dt; o.connect(f); o.start(t); v.stops.push(o); });
+      f.connect(vg); vg.connect(pan); pan.connect(tgt);
+      if (i === 0) { const s = ac.createOscillator(); s.frequency.value = mf(n - 12); const sg = ac.createGain(); sg.gain.value = .05 * P.g; s.connect(sg); sg.connect(tgt); s.start(t); v.stops.push(s); }
+      if (P.sh && i > 1) { const s = ac.createOscillator(); s.frequency.value = mf(n + 24); const sg = ac.createGain(); sg.gain.value = 0; const tl = ac.createOscillator(); tl.frequency.value = .11 + i * .07; const tg = ac.createGain(); tg.gain.value = .006; tl.connect(tg); tg.connect(sg.gain); s.connect(sg); sg.connect(pan); s.start(t); tl.start(t); v.stops.push(s, tl); }
+    });
+    g.voices.push(v);
+  };
+  return g;
+}
+function env(ac, t, a, d, peak = 1) { const g = ac.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.setTargetAtTime(0, t + a, d); return g; }
+function nz(g, t, dur, rate = 1) { const s = g.ac.createBufferSource(); s.buffer = g.noise; s.loop = true; s.playbackRate.value = rate; s.start(t, (t * 7.13) % 1.5, dur + .1); return s; }
+function tone(g, t, f, type, a, d, peak, dry = 1, wet = .3, len) { const ac = g.ac, o = ac.createOscillator(); o.type = type; o.frequency.value = f; const e = env(ac, t, a, d, peak); o.connect(e); g.out(e, dry, wet); o.start(t); o.stop(t + (len || a + d * 7)); return o; }
+function pianoNote(g, t, n, v = 1, dur = 3.5) {
+  const ac = g.ac, f0 = mf(n), out = ac.createGain(); out.gain.value = .05 * v; g.out(out, 1, .35);
+  for (let k = 1; k <= 6; k++) { const f = f0 * k * Math.sqrt(1 + .0004 * k * k); if (f > 9000) break; const o = ac.createOscillator(); o.frequency.value = f; const tau = dur * Math.pow(220 / f0, .35) / (k * .8); const e = env(ac, t, .004, tau, 1 / Math.pow(k, 1.25)); o.connect(e); e.connect(out); o.start(t); o.stop(t + tau * 7 + .1); }
+  const h = nz(g, t, .05, 1), hf = ac.createBiquadFilter(); hf.type = 'lowpass'; hf.frequency.value = 2400; const he = env(ac, t, .002, .012, .25 * v); h.connect(hf); hf.connect(he); he.connect(out);
+}
+function orchChord(g, t, notes, dur) {
+  const ac = g.ac;
+  notes.forEach((n, i) => {
+    const f = mf(n), bus = ac.createGain(); bus.gain.setValueAtTime(0, t); bus.gain.linearRampToValueAtTime(1, t + .7); bus.gain.setValueAtTime(1, t + dur); bus.gain.linearRampToValueAtTime(0, t + dur + 1.6); g.out(bus, 1, .5);
+    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2200; lp.connect(bus);
+    const vib = ac.createOscillator(); vib.frequency.value = 5.2 + i * .13; const vd = ac.createGain(); vd.gain.value = 6; vib.connect(vd); vib.start(t); vib.stop(t + dur + 2);
+    [-9, 0, 8].forEach(dt => { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = dt; vd.connect(o.detune); const og = ac.createGain(); og.gain.value = .011; o.connect(og); og.connect(lp); o.start(t); o.stop(t + dur + 2); });
+    if (n < 60) { const b = ac.createOscillator(); b.type = 'sawtooth'; b.frequency.value = f; const bf = ac.createBiquadFilter(); bf.type = 'lowpass'; bf.frequency.setValueAtTime(300, t); bf.frequency.linearRampToValueAtTime(1500, t + .5); const bg = ac.createGain(); bg.gain.value = .016; b.connect(bf); bf.connect(bg); bg.connect(bus); b.start(t); b.stop(t + dur + 2); }
+    if (i === notes.length - 1) { const fl = ac.createOscillator(); fl.frequency.value = f * 2; const fg = ac.createGain(); fg.gain.value = .03; vd.connect(fl.detune); fl.connect(fg); fg.connect(bus); fl.start(t); fl.stop(t + dur + 2); }
+  });
+  const tp = ac.createOscillator(); tp.frequency.setValueAtTime(90, t); tp.frequency.exponentialRampToValueAtTime(52, t + .5); const te = env(ac, t, .005, .5, .5); tp.connect(te); g.out(te, 1, .4); tp.start(t); tp.stop(t + 3);
+}
+const CH1 = [48, 55, 60, 64, 67, 72, 76], CH2 = [45, 52, 57, 60, 64, 69, 72];
+const SFX = {
+  tick(g, t, o) { const s = nz(g, t, .03, 1.6), f = g.ac.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 3500; const e = env(g.ac, t, .001, .012, o.soft ? .05 : .12); s.connect(f); f.connect(e); g.out(e, 1, .15); },
+  key(g, t, o) { const s = nz(g, t, .03, 1 + (o.i || 0) % 3 * .2), f = g.ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2200 + (o.i || 0) % 5 * 300; const e = env(g.ac, t, .001, .01, .14); s.connect(f); f.connect(e); g.out(e, 1, .1); },
+  click(g, t) { SFX.tick(g, t, {}); SFX.tick(g, t + .07, {}); },
+  pop(g, t, o) { const ac = g.ac, x = ac.createOscillator(); const f = o.hi ? 980 : 720; x.frequency.setValueAtTime(f, t); x.frequency.exponentialRampToValueAtTime(f * 1.5, t + .05); const e = env(ac, t, .003, .06, .09); x.connect(e); g.out(e, 1, .25); x.start(t); x.stop(t + .5); },
+  type(g, t, o) { const n = 46, D = o.dur || 5; for (let i = 0; i < n; i++) { const u = i / n; SFX.key(g, t + D * (u * .55 + u * u * .45), { i }); if (i % 6 === 5) SFX.pop(g, t + D * u + .03, { hi: i % 12 === 5 }); } },
+  shutter(g, t) { const ac = g.ac; [0, .085].forEach((dt, i) => { const s = nz(g, t + dt, .06, 1.2), f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = i ? 1800 : 3200; f.Q.value = 1.2; const e = env(ac, t + dt, .001, .025, .45); s.connect(f); f.connect(e); g.out(e, 1, .3); }); tone(g, t, 140, 'sine', .002, .06, .25, 1, .2); },
+  whoosh(g, t, o) { const ac = g.ac, D = o.dur || 1.6, s = nz(g, t, D + .5, .8), f = ac.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = .9; f.frequency.setValueAtTime(220, t); f.frequency.exponentialRampToValueAtTime(2600, t + D * .55); f.frequency.exponentialRampToValueAtTime(500, t + D); const e = ac.createGain(); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(.16, t + D * .5); e.gain.linearRampToValueAtTime(0, t + D + .3); s.connect(f); f.connect(e); g.out(e, .8, .6); },
+  boom(g, t) { const ac = g.ac, o = ac.createOscillator(); o.frequency.setValueAtTime(78, t); o.frequency.exponentialRampToValueAtTime(34, t + 1.4); const e = env(ac, t, .01, .9, .6); o.connect(e); g.out(e, 1, .5); o.start(t); o.stop(t + 6); const s = nz(g, t, .8, .5), f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 260; const se = env(ac, t, .005, .35, .35); s.connect(f); f.connect(se); g.out(se, 1, .5); },
+  bell(g, t, o) { const f = mf(o.n || 81); [[1, .5], [2.0, .2], [2.76, .14], [5.4, .05]].forEach(([k, a]) => tone(g, t, f * k, 'sine', .004, 1.6 / k, a * .22, .6, .9)); },
+  rise(g, t, o) { const ac = g.ac, D = o.dur || 3, s = nz(g, t, D, 1), f = ac.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 2; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(5200, t + D); const e = ac.createGain(); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(.14, t + D * .9); e.gain.linearRampToValueAtTime(0, t + D + .4); s.connect(f); f.connect(e); g.out(e, .7, .7); const x = ac.createOscillator(); x.type = 'triangle'; x.frequency.setValueAtTime(110, t); x.frequency.exponentialRampToValueAtTime(440, t + D); const xe = ac.createGain(); xe.gain.setValueAtTime(0, t); xe.gain.linearRampToValueAtTime(.05, t + D); xe.gain.linearRampToValueAtTime(0, t + D + .5); x.connect(xe); g.out(xe, 1, .6); x.start(t); x.stop(t + D + 1); },
+  swell(g, t, o) { const ac = g.ac, D = o.dur || 4; SFX.rise(g, t, { dur: D }); [62, 69, 74, 78, 81].forEach((n, i) => { const x = ac.createOscillator(); x.frequency.value = mf(n); const e = ac.createGain(); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(.03, t + D); e.gain.setTargetAtTime(0, t + D + .2, 2.5); x.connect(e); g.out(e, .6, 1); x.start(t); x.stop(t + D + 14); }); SFX.boom(g, t + D); },
+  glitch(g, t) { const r = rng(5); for (let i = 0; i < 16; i++) { const tt = t + r() * .9; tone(g, tt, 200 + r() * 1800, 'square', .001, .02, .045, 1, .1, .12); } },
+  heart(g, t) { for (let k = 0; k < 3; k++) [0, .27].forEach((dt, j) => { const ac = g.ac, x = ac.createOscillator(), tt = t + k * 1.05 + dt; x.frequency.setValueAtTime(j ? 58 : 66, tt); x.frequency.exponentialRampToValueAtTime(38, tt + .18); const e = env(ac, tt, .005, .09, j ? .35 : .5); x.connect(e); g.out(e, 1, .3); x.start(tt); x.stop(tt + .8); }); },
+  pencil(g, t, o) { const ac = g.ac, r = rng(12), D = o.dur || 3; for (let i = 0; i < 18; i++) { const tt = t + i * D / 18 + r() * .05, s = nz(g, tt, .25, 1.4), f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2600 + r() * 2200; f.Q.value = 1.5; const e = env(ac, tt, .03, .06, .05 + r() * .04); s.connect(f); f.connect(e); g.out(e, 1, .2); } },
+  orch(g, t) { orchChord(g, t, CH1, 3.2); orchChord(g, t + 3.4, CH2, 3.4); },
+  piano(g, t) { CH1.forEach(n => pianoNote(g, t, n)); CH2.forEach(n => pianoNote(g, t + 3.2, n)); [57, 60, 64, 69, 72, 76].forEach((n, i) => pianoNote(g, t + 4.6 + i * .22, n, .7)); },
+  piano1(g, t) { CH2.forEach(n => pianoNote(g, t, n, .8)); },
+  pianoUp(g, t) { for (let k = 0; k < 6; k++) { const v = .45 + k * .35; CH1.forEach(n => pianoNote(g, t + k * 1.05, n, v, 2.4)); pianoNote(g, t + k * 1.05, 36, v * 1.2, 2.4); } },
+};
+
+class Sound {
+  constructor() { this.ac = null; this.g = null; this.muted = false; this.log = []; this.key = null; this.clock = () => 0; }
+  unlock() {
+    if (RENDER) return;
+    try { if (!this.ac) { this.ac = new (window.AudioContext || window.webkitAudioContext)(); this.g = makeGraph(this.ac, this.ac.destination); if (this.key) this.g.music(this.key, this.ac.currentTime + .05); } if (this.ac.state !== 'running') this.ac.resume(); } catch (e) { console.warn('audio', e); }
+  }
+  sfx(name, o = {}) { if (!SFX[name]) return; this.log.push({ t: this.clock(), k: 's', name, o }); if (this.ac && !this.muted) try { SFX[name](this.g, this.ac.currentTime + .01, o); } catch (e) { console.warn(name, e); } }
+  music(key) { if (key === this.key) return; this.key = key; this.log.push({ t: this.clock(), k: 'm', key }); if (this.g) this.g.music(key, this.ac.currentTime + .02); }
+  mute(m) { this.muted = m; if (this.g) this.g.master.gain.setTargetAtTime(m ? 0 : .9, this.ac.currentTime, .05); }
+  async renderWav(total, sr = 44100) {
+    const ac = new OfflineAudioContext(2, Math.ceil((total + 6) * sr), sr), g = makeGraph(ac, ac.destination);
+    for (const ev of this.log) { const t = ev.t + .02; if (ev.k === 's') SFX[ev.name](g, t, ev.o); else g.music(ev.key, t); }
+    const buf = await ac.startRendering(), n = buf.length, L = buf.getChannelData(0), Rr = buf.getChannelData(1);
+    const out = new DataView(new ArrayBuffer(44 + n * 4)), w = (o, s) => [...s].forEach((c, i) => out.setUint8(o + i, c.charCodeAt(0)));
+    w(0, 'RIFF'); out.setUint32(4, 36 + n * 4, true); w(8, 'WAVE'); w(12, 'fmt '); out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 2, true);
+    out.setUint32(24, sr, true); out.setUint32(28, sr * 4, true); out.setUint16(32, 4, true); out.setUint16(34, 16, true); w(36, 'data'); out.setUint32(40, n * 4, true);
+    for (let i = 0, o = 44; i < n; i++, o += 4) { out.setInt16(o, Math.max(-1, Math.min(1, L[i])) * 32767, true); out.setInt16(o + 2, Math.max(-1, Math.min(1, Rr[i])) * 32767, true); }
+    return new Uint8Array(out.buffer);
+  }
+}
+
+// ===== lib.js : shared builders (sky, terrain, water, stars, glyphs, glow) =====
+const GLN = `
+float h12(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
+float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.-2.*f);return mix(mix(h12(i),h12(i+vec2(1,0)),u.x),mix(h12(i+vec2(0,1)),h12(i+vec2(1,1)),u.x),u.y);}
+float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*vnoise(p);p=p*2.03+17.1;a*=.5;}return v;}
+float h13(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
+`;
+function noise2(seed) {
+  const r = rng(seed), P = new Uint16Array(512), G = new Float32Array(256);
+  for (let i = 0; i < 256; i++) { P[i] = i; G[i] = r() * 2 - 1; }
+  for (let i = 255; i > 0; i--) { const j = (r() * (i + 1)) | 0; [P[i], P[j]] = [P[j], P[i]]; }
+  for (let i = 0; i < 256; i++) P[i + 256] = P[i];
+  const f = t => t * t * t * (t * (t * 6 - 15) + 10);
+  return (x, y) => { const X = Math.floor(x), Y = Math.floor(y), xf = x - X, yf = y - Y, xi = X & 255, yi = Y & 255;
+    const a = G[P[P[xi] + yi]], b = G[P[P[xi + 1] + yi]], c = G[P[P[xi] + yi + 1]], d = G[P[P[xi + 1] + yi + 1]], u = f(xf), v = f(yf);
+    return lerp(lerp(a, b, u), lerp(c, d, u), v); };
+}
+const fbm2 = (n, x, y, o = 5) => { let v = 0, a = .5, f = 1; for (let i = 0; i < o; i++) { v += a * n(x * f + i * 7.7, y * f - i * 3.1); f *= 2.03; a *= .5; } return v; };
+const smat = o => new THREE.ShaderMaterial(o);
+function cam(fov, p, look, near = .1, far = 4000) { const c = new THREE.PerspectiveCamera(fov, 16 / 9, near, far); c.position.copy(p); if (look) c.lookAt(look); c.userData.fov0 = fov; c.updateMatrixWorld(); return c; }
+function aim(c, p, look) { c.position.copy(p); c.lookAt(look); c.updateMatrixWorld(); }
+const vlerp = (a, b, t) => new THREE.Vector3().lerpVectors(a, b, t);
+
+function canvasTex(w, h, draw) { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'); draw(g, w, h); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.cv = cv; t.g = g; return t; }
+let _glow; function glowTex() { return _glow || (_glow = canvasTex(256, 256, g => { g.fillStyle = '#000'; g.fillRect(0, 0, 256, 256); const r = g.createRadialGradient(128, 128, 0, 128, 128, 128); [[0, 255], [.1, 170], [.3, 60], [.6, 14], [1, 0]].forEach(([o, v]) => r.addColorStop(o, `rgb(${v},${v},${v})`)); g.fillStyle = r; g.fillRect(0, 0, 256, 256); })); }
+function glowSprite(color, size) { const m = new THREE.SpriteMaterial({ map: glowTex(), color: col(color), ...ADD }); const s = new THREE.Sprite(m); s.scale.setScalar(size); return s; }
+
+// ---- sky dome (follows the camera) ----
+const SKY_F = `${GLN}
+varying vec3 vD;uniform vec3 uTop,uMid,uBot,uSun,uSunCol,uPaper,uInk;uniform float uSunSize,uGlow,uReveal,uPencil,uStars,uTime,uHaze;
+void main(){vec3 d=normalize(vD);float y=d.y;
+ vec3 c=y>0.?mix(uMid,uTop,pow(clamp(y+uHaze,0.,1.),.5)):mix(uMid,uBot,clamp(-y*5.,0.,1.));
+ float sd=max(dot(d,uSun),0.);c+=uSunCol*(pow(sd,uGlow)*.55+pow(sd,90.)*.8);c+=uSunCol*5.*smoothstep(1.-uSunSize,1.-uSunSize*.4,sd);
+ if(uStars>0.){vec3 g=d*190.;vec3 ip=floor(g);float r=h13(ip);vec3 fp=fract(g)-.5;float tw=.6+.4*sin(uTime*1.7+r*91.);
+  c+=vec3(.9,.95,1.)*smoothstep(.22,0.,length(fp))*step(.982,r)*(r-.982)*55.*tw*uStars*smoothstep(-.05,.2,y);}
+ float ang=acos(clamp(dot(d,uSun),-1.,1.));float ring=smoothstep(.0035,0.,abs(ang-.055));
+ float paperN=fbm(d.xz*40.+d.y*13.)*.05;vec3 pen=mix(uPaper*(1.-paperN),uInk,ring*.75);
+ c=mix(c,pen,uPencil);c=mix(vec3(1.),c,uReveal);gl_FragColor=vec4(c,1.);}`;
+function makeSky(o = {}) {
+  const u = { uTop: U(col(o.top || '#0b1a3a')), uMid: U(col(o.mid || '#e9895a')), uBot: U(col(o.bot || '#1a1410')), uSun: U((o.sun || V3(0, .05, -1)).clone().normalize()),
+    uSunCol: U(col(o.sunCol || '#ffb070')), uSunSize: U(o.sunSize ?? .0011), uGlow: U(o.glow ?? 6), uReveal: U(1), uPencil: U(0), uPaper: U(col('#f4f1e8')), uInk: U(col('#2b2b30')),
+    uStars: U(o.stars ?? 0), uTime: GU.uTime, uHaze: U(o.haze ?? 0) };
+  const m = new THREE.Mesh(new THREE.SphereGeometry(o.r || 1500, 48, 24), smat({ uniforms: u, side: THREE.BackSide, depthWrite: false, depthTest: false,
+    vertexShader: `varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, fragmentShader: SKY_F }));
+  m.renderOrder = -100; m.frustumCulled = false; m.u = u; m.follow = c => m.position.copy(c.position); return m;
+}
+
+// ---- terrain: colored, pencil-drawn, or white ----
+const TER_V = `varying vec3 vW,vN;varying float vH;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vN=normalize(mat3(modelMatrix)*normal);vH=position.y;gl_Position=projectionMatrix*viewMatrix*w;}`;
+const TER_F = `${GLN}
+varying vec3 vW,vN;varying float vH;
+uniform vec3 uSun,uSunCol,uAmbTop,uAmbBot,uFog,uPaper,uInk,uDrawC;uniform float uFogD,uPencil,uReveal,uSea,uHi,uDraw,uDark,uContour;
+void main(){vec3 n=normalize(vN);float slope=1.-n.y,h=vH,hh=h/uHi;
+ vec3 grass=vec3(.16,.27,.09),dry=vec3(.42,.37,.2),rock=vec3(.3,.27,.25),snow=vec3(.9,.92,.96),sand=vec3(.6,.53,.38);
+ float nz=fbm(vW.xz*.03);vec3 c=mix(grass,dry,smoothstep(.2,.55,hh+nz*.3-.1));
+ c=mix(c,rock,smoothstep(.32,.58,slope*1.5+hh*.25));c=mix(c,snow,smoothstep(.74,.86,hh+nz*.12)*smoothstep(.6,.3,slope));
+ c=mix(sand,c,smoothstep(uSea+.4,uSea+2.2,h));
+ float dif=max(dot(n,uSun),0.);vec3 lit=c*(uSunCol*dif*1.25+mix(uAmbBot,uAmbTop,n.y*.5+.5))*(1.-uDark);
+ float dist=length(vW-cameraPosition);float fog=1.-exp(-dist*uFogD);lit=mix(lit,uFog,fog);
+ float k=h*uContour;float fk=fract(k);float wk=fwidth(k)*1.1;float cl=1.-smoothstep(0.,wk,min(fk,1.-fk));
+ float k5=h*uContour*.2;float f5=fract(k5);float w5=fwidth(k5)*1.6;cl=max(cl,1.-smoothstep(0.,w5,min(f5,1.-f5)));
+ float sh=1.-dif;vec2 sp=gl_FragCoord.xy;float h1=step(.55,fract((sp.x+sp.y)*.11))*smoothstep(.3,.8,sh);float h2=step(.55,fract((sp.x-sp.y)*.11))*smoothstep(.6,.95,sh);
+ float drawn=smoothstep(uDraw,uDraw-60.,length(vW.xz-uDrawC.xz));
+ float ink=clamp(cl*.8+h1*.3+h2*.28,0.,1.)*(1.-fog*.9)*drawn;float grain=fbm(sp*.35)*.06;
+ vec3 pen=mix(uPaper*(1.-grain),uInk,ink);
+ vec3 o=mix(lit,pen,uPencil);o=mix(vec3(1.),o,uReveal);gl_FragColor=vec4(o,1.);}`;
+function makeTerrain(o = {}) {
+  const S = o.size || 1600, N = o.seg || 220, amp = o.amp || 60, sc = o.scale || .005, n = noise2(o.seed || 7);
+  const hf = (x, z) => { let h = fbm2(n, x * sc, z * sc, 6); const rd = 1 - Math.abs(n(x * sc * .45 + 9, z * sc * .45 - 3)); h = (h * .75 + rd * rd * .5) * amp; return o.shape ? o.shape(x, z, h) : h; };
+  const g = new THREE.PlaneGeometry(S, S, N, N); g.rotateX(-Math.PI / 2);
+  const P = g.attributes.position; let hi = 1;
+  for (let i = 0; i < P.count; i++) { const h = hf(P.getX(i), P.getZ(i)); P.setY(i, h); hi = Math.max(hi, h); }
+  g.computeVertexNormals();
+  const u = { uSun: U((o.sun || V3(-.3, .25, -1)).clone().normalize()), uSunCol: U(col(o.sunCol || '#ffd2a0')), uAmbTop: U(col(o.ambTop || '#4c5f88')), uAmbBot: U(col(o.ambBot || '#2a2018')),
+    uFog: U(col(o.fog || '#c98a6a')), uFogD: U(o.fogD ?? .003), uPencil: U(0), uReveal: U(1), uSea: U(o.sea ?? -999), uHi: U(hi), uPaper: U(col('#f4f1e8')), uInk: U(col('#34343a')),
+    uDraw: U(1e6), uDrawC: U(V3()), uDark: U(o.dark ?? 0), uContour: U(o.contour ?? .22) };
+  const m = new THREE.Mesh(g, smat({ uniforms: u, vertexShader: TER_V, fragmentShader: TER_F }));
+  m.u = u; m.h = hf; m.hi = hi; return m;
+}
+
+// ---- water ----
+const WAT_F = `${GLN}
+varying vec3 vW;uniform vec4 uSpec;uniform vec3 uSun,uSunCol,uSkyHi,uSkyLo,uDeep,uFog;uniform float uFogD,uTime,uReveal,uPencil,uAmp;uniform vec3 uPaper,uInk;
+float hgt(vec2 p){float t=uTime;return (fbm(p*.05+vec2(t*.04,t*.02))*1.2+fbm(p*.19-vec2(t*.07,-t*.05))*.45+vnoise(p*.9+t*.3)*.12)*uAmp;}
+void main(){vec2 p=vW.xz;float e=.35;float hx=hgt(p+vec2(e,0))-hgt(p-vec2(e,0)),hz=hgt(p+vec2(0,e))-hgt(p-vec2(0,e));
+ vec3 n=normalize(vec3(-hx/(2.*e),1.,-hz/(2.*e)));vec3 v=normalize(cameraPosition-vW);float fr=pow(1.-max(dot(n,v),0.),4.)*.85+.05;
+ vec3 r=reflect(-v,n);vec3 sky=mix(uSkyLo,uSkyHi,clamp(r.y*2.2,0.,1.));float sp=pow(max(dot(r,uSun),0.),uSpec.x)*uSpec.y+pow(max(dot(r,uSun),0.),uSpec.z)*uSpec.w;
+ vec3 c=mix(uDeep,sky,fr)+uSunCol*sp;float dist=length(vW-cameraPosition);c=mix(c,uFog,1.-exp(-dist*uFogD));
+ float stroke=step(.86,fract(vW.z*.4+fbm(vW.xz*.1)*2.))*.4*(1.-smoothstep(200.,500.,dist));vec3 pen=mix(uPaper,uInk,stroke);
+ c=mix(c,pen,uPencil);c=mix(vec3(1.),c,uReveal);gl_FragColor=vec4(c,1.);}`;
+function makeWater(o = {}) {
+  const u = { uSun: U((o.sun || V3(0, .1, -1)).clone().normalize()), uSunCol: U(col(o.sunCol || '#ffc890')), uSkyHi: U(col(o.skyHi || '#33508a')), uSkyLo: U(col(o.skyLo || '#e8a070')),
+    uDeep: U(col(o.deep || '#061420')), uSpec: U(new THREE.Vector4(...(o.spec || [220, 9, 18, .35]))), uFog: U(col(o.fog || '#c98a6a')), uFogD: U(o.fogD ?? .003), uTime: GU.uTime, uReveal: U(1), uPencil: U(0), uAmp: U(o.amp ?? 1),
+    uPaper: U(col('#f4f1e8')), uInk: U(col('#34343a')) };
+  const g = new THREE.PlaneGeometry(o.size || 4000, o.size || 4000, 1, 1); g.rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(g, smat({ uniforms: u, vertexShader: `varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`, fragmentShader: WAT_F }));
+  m.position.y = o.level ?? 0; m.u = u; return m;
+}
+
+// ---- star points ----
+function makeStars(n, o = {}) {
+  const r = rng(o.seed || 3), R = o.r || 900, pos = new Float32Array(n * 3), sz = new Float32Array(n), cl = new Float32Array(n * 3), ph = new Float32Array(n);
+  const band = o.band, bn = band ? band.clone().normalize() : null;
+  for (let i = 0; i < n; i++) {
+    let v = V3(r() * 2 - 1, r() * 2 - 1, r() * 2 - 1); while (v.lengthSq() > 1 || v.lengthSq() < .01) v.set(r() * 2 - 1, r() * 2 - 1, r() * 2 - 1);
+    v.normalize(); if (bn && r() < (o.bandAmt ?? .6)) { const d = v.dot(bn); v.addScaledVector(bn, -d * (1 - Math.pow(r(), 1.6) * (o.spread ?? .35))).normalize(); }
+    if (o.upper) v.y = Math.abs(v.y) * .95 + .02;
+    v.multiplyScalar(R * (o.depth ? (.4 + r() * .6) : 1)); pos.set([v.x, v.y, v.z], i * 3);
+    sz[i] = (Math.pow(r(), 7) * 3.2 + .55) * (o.size || 1); const t = r(); const c = t < .15 ? [.7, .8, 1] : t > .9 ? [1, .85, .65] : [1, .97, .93]; cl.set(c, i * 3); ph[i] = r() * 100;
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aSize', new THREE.BufferAttribute(sz, 1)); g.setAttribute('aCol', new THREE.BufferAttribute(cl, 3)); g.setAttribute('aPh', new THREE.BufferAttribute(ph, 1));
+  const u = { uA: U(1), uPR: GU.uPR, uTime: GU.uTime, uTw: U(o.twinkle ?? 1) };
+  const m = new THREE.Points(g, smat({ uniforms: u, ...ADD, vertexShader: `attribute float aSize,aPh;attribute vec3 aCol;uniform float uPR,uTime,uA,uTw;varying vec3 vC;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;float tw=1.-uTw*.35*(.5+.5*sin(uTime*(1.1+fract(aPh)*2.)+aPh));gl_PointSize=aSize*uPR*2.;vC=aCol*tw*uA;}`,
+    fragmentShader: `varying vec3 vC;void main(){vec2 q=gl_PointCoord-.5;float d=length(q);float a=smoothstep(.5,0.,d);a*=a;gl_FragColor=vec4(vC*a,a);}` }));
+  m.frustumCulled = false; m.u = u; return m;
+}
+
+// ---- floating motes / petals (points drifting in a box) ----
+function makeMotes(n, o = {}) {
+  const r = rng(o.seed || 11), box = o.box || V3(20, 10, 20), pos = new Float32Array(n * 3), sd = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) { pos.set([(r() - .5) * box.x, (r() - .5) * box.y, (r() - .5) * box.z], i * 3); sd.set([r(), r(), r(), r()], i * 4); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aS', new THREE.BufferAttribute(sd, 4));
+  const u = { uA: U(1), uPR: GU.uPR, uTime: GU.uTime, uBox: U(box), uC: U(col(o.color || '#ffe2b0')), uC2: U(col(o.color2 || o.color || '#ffe2b0')), uSize: U(o.size || 3), uFall: U(o.fall ?? .2), uSwirl: U(o.swirl ?? .4), uBeam: U(o.beam || V3(0, 0, 0)), uBeamA: U(o.beamA || V3(0, 1, 0)), uBeamR: U(o.beamR ?? 0) };
+  const m = new THREE.Points(g, smat({ uniforms: u, ...ADD, vertexShader: `attribute vec4 aS;uniform float uPR,uTime,uA,uSize,uFall,uSwirl,uBeamR;uniform vec3 uBox,uC,uC2,uBeam,uBeamA;varying vec3 vC;
+void main(){vec3 p=position;float t=uTime;p.y=mod(p.y-t*uFall*(.4+aS.x)+uBox.y*.5,uBox.y)-uBox.y*.5;p.x+=sin(t*.3*uSwirl+aS.y*40.)*1.2*uSwirl;p.z+=cos(t*.27*uSwirl+aS.z*40.)*1.2*uSwirl;
+ vec4 w=modelMatrix*vec4(p,1.);float lit=1.;if(uBeamR>0.){vec3 d=w.xyz-uBeam;float along=dot(d,uBeamA);float rad=length(d-uBeamA*along);lit=smoothstep(uBeamR,uBeamR*.4,rad)*step(0.,along)+.04;}
+ vec4 mv=viewMatrix*w;gl_Position=projectionMatrix*mv;gl_PointSize=uSize*(.5+aS.w)*uPR*30./max(1.,-mv.z);vC=mix(uC,uC2,aS.z)*uA*lit*(.6+.4*sin(t*2.+aS.x*30.));}`,
+    fragmentShader: `varying vec3 vC;void main(){float d=length(gl_PointCoord-.5);float a=smoothstep(.5,.05,d);gl_FragColor=vec4(vC*a,a);}` }));
+  m.frustumCulled = false; m.u = u; return m;
+}
+
+// ---- glowing tube that draws itself along a curve ----
+function glowTube(curve, o = {}) {
+  const g = new THREE.TubeGeometry(curve, o.seg || 300, o.r || .35, 8, false);
+  const u = { uP: U(0), uC: U(col(o.color || '#ffffff')), uI: U(o.i ?? 1.4), uTime: GU.uTime };
+  const m = new THREE.Mesh(g, smat({ uniforms: u, ...ADD, vertexShader: `varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader: `uniform float uP,uI,uTime;uniform vec3 uC;varying vec2 vUv;void main(){float x=vUv.x;if(x>uP)discard;float head=exp(-abs(x-uP)*70.)*step(uP,.999);float pulse=.65+.35*sin(x*90.-uTime*5.);float edge=pow(sin(vUv.y*3.14159),.6);gl_FragColor=vec4(uC*((.4+.6*pulse)*uI*edge+head*5.),1.);}` }));
+  m.u = u; return m;
+}
+
+// ---- glyph atlas + instanced glyph fields ----
+const GLYPHS = ` !"'(),-.:;?ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789ΑΒΓΔΕΘΛΞΠΣΦΨΩαβγδεζηθικλμνξοπρστυφχψωάέήίόύώἀἐἦὁῇἘ`;
+let _atlas;
+function glyphAtlas() {
+  if (_atlas) return _atlas; const Cn = 16, cs = 64, chars = [...GLYPHS], map = {};
+  const tex = canvasTex(Cn * cs, Cn * cs, g => { g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '400 46px Newsreader, Georgia, "Times New Roman", serif';
+    chars.forEach((ch, i) => { g.fillText(ch, (i % Cn + .5) * cs, (Math.floor(i / Cn) + .56) * cs); map[ch] = i; }); });
+  tex.colorSpace = THREE.NoColorSpace; return _atlas = { tex, map, Cn };
+}
+function glyphField(n, o) {
+  const At = glyphAtlas(), r = rng(o.seed || 1), q = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry();
+  g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv);
+  const base = new Float32Array(n * 3), cell = new Float32Array(n), seed = new Float32Array(n), cl = new Float32Array(n * 3), src = [...(o.text || 'abcdefghijklmnopqrstuvwxyz')];
+  for (let i = 0; i < n; i++) { base.set(o.base(i, r), i * 3); const ch = src[o.seq ? i % src.length : (r() * src.length) | 0]; cell[i] = At.map[ch] ?? At.map['?']; seed[i] = r(); cl.set(o.color ? o.color(i, r) : [1, 1, 1], i * 3); }
+  g.setAttribute('iBase', new THREE.InstancedBufferAttribute(base, 3)); g.setAttribute('iCell', new THREE.InstancedBufferAttribute(cell, 1));
+  g.setAttribute('iSeed', new THREE.InstancedBufferAttribute(seed, 1)); g.setAttribute('iCol', new THREE.InstancedBufferAttribute(cl, 3)); g.instanceCount = n;
+  const u = { map: U(At.tex), uCols: U(At.Cn), uT: GU.uTime, uP: U(0), uP2: U(0), uP3: U(0), uSize: U(o.size || 1), uA: U(1), ...(o.uniforms || {}) };
+  const m = new THREE.Mesh(g, smat({ uniforms: u, ...(o.normal ? PRE : ADD),
+    vertexShader: `attribute vec3 iBase;attribute float iCell,iSeed;attribute vec3 iCol;uniform float uCols,uT,uP,uP2,uP3,uSize,uA;${o.decl || ''}varying vec2 vUv;varying vec3 vCol;varying float vA;${GLN}
+void main(){vec3 b=iBase;float s=iSeed;vec3 p=b;float sz=uSize;float a=uA;vec3 tint=iCol;${o.pos || ''}
+ vec4 mv=modelViewMatrix*vec4(p,1.);mv.xy+=position.xy*sz;gl_Position=projectionMatrix*mv;float cx=mod(iCell,uCols),cy=floor(iCell/uCols);
+ vUv=vec2((cx+position.x+.5)/uCols,1.-(cy+.5-position.y)/uCols);vCol=tint;vA=a;}`,
+    fragmentShader: `uniform sampler2D map;varying vec2 vUv;varying vec3 vCol;varying float vA;void main(){float a=texture2D(map,vUv).a*vA;if(a<.004)discard;gl_FragColor=vec4(vCol*a,a);}` }));
+  m.frustumCulled = false; m.u = u; return m;
+}
+
+// ===== ui.js : loader, keys, notes, presenter window, overview, script view =====
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const paras = t => t ? t.split(/\n\n+/).map(p => `<p>${esc(p)}</p>`).join('') : '';
+function loader() {
+  const el = $('div', 'load', document.getElementById('ui')); el.innerHTML = '<p>Opening presentation</p><div><i></i></div>';
+  const i = el.querySelector('i'); return { set: p => i.style.width = Math.round(p * 100) + '%', done: () => el.remove() };
+}
+function attachUI(deck, audio) {
+  const root = document.getElementById('ui'), black = document.getElementById('black');
+  let notesEl = null, overEl = null, helpEl = null, scriptEl = null, pw = null, t0 = null;
+  const toast = (msg, ms = 2400) => { const t = $('div', 'toast', root); t.textContent = msg; t.setAttribute('role', 'status'); setTimeout(() => { t.style.opacity = 0; setTimeout(() => t.remove(), 600); }, ms); };
+  const noteOf = () => { const i = deck.info(); return (NOTES[i.id] || [])[i.beat] || ''; };
+  const fmt = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  const clock = () => t0 ? fmt((performance.now() - t0) / 1000) : '0:00';
+  const nextText = () => { const r = deck.R[deck.cur], s = r.s, bt = s.beat < s.n - 1 ? r.def.beats[s.beat + 1] : deck.R[deck.cur + 1]?.def.beats[0]; return bt ? (bt.say || []).map(itemText).join(' / ').replace(/\n/g, ' ').slice(0, 180) : ''; };
+  function renderNotes() { if (!notesEl) return; const i = deck.info(); notesEl.innerHTML = `<div>${paras(noteOf()) || '<p>No notes for this moment.</p>'}</div><div class="meta">${String(i.i + 1).padStart(2, '0')} / ${deck.R.length}  ${esc(i.title)}<br>beat ${i.beat + 1} of ${i.n}<br><span id="clk">${clock()}</span></div>`; }
+  const toggleNotes = () => { if (notesEl) { notesEl.remove(); notesEl = null; } else { notesEl = $('div', 'notes', root); renderNotes(); } };
+  function toggleOver() {
+    if (overEl) { overEl.remove(); overEl = null; return; }
+    overEl = $('div', 'over', root); $('h2', null, overEl).textContent = 'All scenes';
+    deck.R.forEach((r, i) => { const b = $('button', null, overEl); b.setAttribute('aria-current', String(i === deck.cur)); const first = r.def.beats.flatMap(bt => bt.say || []).find(it => it.t)?.t || '';
+      b.innerHTML = `<b>${String(i + 1).padStart(2, '0')}</b><strong>${esc(r.def.title)}</strong><span>${esc(first.replace(/\n/g, ' ').slice(0, 96))}</span>`; b.onclick = () => { deck.jump(i); toggleOver(); }; });
+    overEl.querySelector('button[aria-current=true]')?.focus();
+  }
+  function toggleHelp() {
+    if (helpEl) { helpEl.remove(); helpEl = null; return; } helpEl = $('div', 'help', root);
+    [['→  Space  click', 'Next'], ['←  right-click', 'Back'], ['A', 'Play by itself'], ['N', 'Speaker notes'], ['P', 'Presenter window'], ['S', 'Full script'], ['O', 'All scenes'], ['M', 'Sound on or off'], ['F', 'Full screen'], ['B', 'Black screen'], ['Home  End', 'First or last scene']]
+      .forEach(([k, v]) => { $('b', null, helpEl).textContent = k; $('span', null, helpEl).textContent = v; });
+  }
+  function scriptHTML() {
+    let h = '<article><h1>Predicting the World</h1><p class="lede">The full talk. Blue lines are what appears on screen; the paragraphs under them are what to say.</p>';
+    deck.R.forEach((r, i) => { h += `<h2>${String(i + 1).padStart(2, '0')}  ${esc(r.def.title)}</h2>`;
+      r.def.beats.forEach((bt, b) => { const scr = (bt.say || []).map(it => esc(itemText(it).replace(/\n/g, ' '))).join('  /  '); h += `<div class="beat">${scr ? `<p class="scr">${scr}</p>` : ''}<div class="say">${paras((NOTES[r.def.id] || [])[b] || '')}</div></div>`; }); });
+    return h + '</article>';
+  }
+  function toggleScript() { if (scriptEl) { scriptEl.remove(); scriptEl = null; return; } scriptEl = $('div', 'script', root); scriptEl.innerHTML = scriptHTML(); const x = $('button', 'x', scriptEl); x.textContent = 'Close (S)'; x.onclick = toggleScript; }
+  function openPW() {
+    try { pw = window.open('', 'lol-presenter', 'width=980,height=720'); } catch (e) { pw = null; }
+    if (!pw) { toast('The presenter window is blocked here. Press N for notes instead.'); return; }
+    pw.document.title = 'Presenter: Predicting the World';
+    pw.document.body.innerHTML = '<style>body{margin:0;background:#0e0f14;color:#f2f1ed;font:24px/1.5 system-ui,sans-serif;padding:32px;display:grid;gap:18px}#m{color:#a3a8b4;font:16px ui-monospace,monospace}#nx{color:#9fb3ff;font-size:18px}p{margin:0 0 .7em}</style><div id="m"></div><div id="n"></div><div id="nx"></div>';
+    pw.document.onkeydown = key; syncPW();
+  }
+  function syncPW() { if (!pw || pw.closed) return; const i = deck.info(), d = pw.document; d.getElementById('m').textContent = `${i.i + 1}/${deck.R.length}  ${i.title}  ·  beat ${i.beat + 1}/${i.n}  ·  ${clock()}`; d.getElementById('n').innerHTML = paras(noteOf()); const nx = nextText(); d.getElementById('nx').textContent = nx ? 'Next: ' + nx : ''; }
+  setInterval(() => { const c = document.getElementById('clk'); if (c) c.textContent = clock(); syncPW(); }, 1000);
+  deck.on('move', () => { renderNotes(); syncPW(); const i = deck.info(); try { history.replaceState(null, '', '#' + i.id + (i.beat ? '-' + (i.beat + 1) : '')); } catch (e) {} });
+  function key(e) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return; const k = e.key; audio.unlock(); if (!t0) t0 = performance.now();
+    if (scriptEl && !['s', 'S', 'Escape'].includes(k)) return;
+    if (['ArrowRight', 'ArrowDown', ' ', 'PageDown', 'Enter'].includes(k)) { e.preventDefault(); if (!e.repeat) deck.advance(); }
+    else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(k)) { e.preventDefault(); if (!e.repeat) deck.back(); }
+    else if (k === 'Home') deck.jump(0); else if (k === 'End') deck.jump(deck.R.length - 1);
+    else if (k === 'a' || k === 'A') { deck.auto = !deck.auto; toast(deck.auto ? 'Playing by itself' : 'Manual'); }
+    else if (k === 'm' || k === 'M') { audio.mute(!audio.muted); toast(audio.muted ? 'Sound off' : 'Sound on'); }
+    else if (k === 'n' || k === 'N') toggleNotes(); else if (k === 'p' || k === 'P') openPW(); else if (k === 'o' || k === 'O') toggleOver(); else if (k === 's' || k === 'S') toggleScript();
+    else if (k === 'f' || k === 'F') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => toast('Full screen is not available here.')); }
+    else if (k === 'b' || k === 'B' || k === '.') black.style.display = black.style.display === 'block' ? 'none' : 'block';
+    else if (k === '?' || k === 'h' || k === 'H') toggleHelp();
+    else if (k === 'Escape') { if (overEl) toggleOver(); if (helpEl) toggleHelp(); if (scriptEl) toggleScript(); }
+  }
+  addEventListener('keydown', key);
+  const cv = document.getElementById('gl');
+  cv.addEventListener('pointerup', e => { if (e.button === 2) return; audio.unlock(); if (!t0) t0 = performance.now(); if (e.clientX < innerWidth * .18) deck.back(); else deck.advance(); });
+  cv.addEventListener('contextmenu', e => { e.preventDefault(); deck.back(); });
+  let idle; const wake = () => { document.body.classList.remove('idle'); clearTimeout(idle); idle = setTimeout(() => document.body.classList.add('idle'), 2200); }; addEventListener('pointermove', wake); wake();
+  addEventListener('hashchange', () => { const m = /^#([a-z]+)(?:-(\d+))?$/.exec(location.hash); if (m) { const i = deck.info(), b = m[2] ? +m[2] - 1 : 0; if (m[1] !== i.id || b !== i.beat) deck.jump(m[1], b); } });
+  toast('Click or press → to advance. A plays it by itself. S opens the script. ? shows every key.', 6500);
+  if (innerHeight > innerWidth) { const r = $('div', 'rotate', root); r.textContent = 'Turn your phone sideways for the best view.'; addEventListener('resize', () => { if (innerWidth > innerHeight) r.remove(); }); }
+}
+
+// ===== notes.js : the spoken script, plain language (one string per beat; blank line = new paragraph) =====
+const NOTES = {
+  open: [
+    `Here's how chatbots like ChatGPT learn. They read some words and guess the next one. "The ball rolls off the table and..." It thinks "falls" is the most likely next word. (The percentages are made up to show the idea.)`,
+    `Now watch what really happens. The ball rolls, drops, bounces, and stops. The chatbot has only ever read sentences about moments like this. It has never watched one.`,
+    `Tonight is a simple guide to a different kind of AI, called JEPA, that tries to learn by watching instead of reading. And to a claim this week that someone has "completely solved" it.`,
+  ],
+  chatbot: [
+    `A chatbot learns with one guessing game. Read some words. Guess the next word. Check the real answer. Adjust a little. Then do that billions of times.`,
+    `Each bar here is a word it might pick next. The taller the bar, the more sure it is. This works well because there's a fixed list of words to choose from, so it can rate every one.`,
+    `That's why chatbots are so good with words. But everything they know about the world, they learned by reading about it. They've never seen anything happen.`,
+  ],
+  pixels: [
+    `So why not train the same way on video? Show it a video and ask it to guess the next frame, every single dot.`,
+    `The problem: most of those dots are details nobody could predict. Which way every leaf blows. Every ripple on the water. There are endless possibilities.`,
+    `So its guesses come out as a smeary average, like mush. It spends all its effort on details it can't know, and loses track of the thing you cared about: where the ball goes.`,
+  ],
+  watching: [
+    `Yann LeCun, one of the most famous AI scientists, has a different idea. He points out that kids learn mostly by watching. By age four, a child has taken in roughly as much through their eyes as the biggest chatbots have read. (It's his rough estimate.)`,
+    `Words are a trickle. Seeing is a river. A baby understands that things fall long before it can say the word "fall."`,
+    `So his idea is: let AI learn by watching. But don't make it guess every detail. Make it guess the big picture.`,
+  ],
+  jepa: [
+    `Here's how that works, with a game. Put a sticky note over part of a picture. Could you draw exactly what's under it? No. But you could guess "probably a ball on the grass." That's the whole idea of JEPA: guess the gist, not the details.`,
+    `Step one. The AI looks at the part it can see and writes a short summary of it. For a computer, a summary is just a list of numbers. Those bars are that list.`,
+    `Step two. It guesses what the summary of the hidden part should be. Not a picture. Just the gist.`,
+    `Step three. Now we peek under the sticky note, and the AI writes a summary of what was really there.`,
+    `Step four. Compare the guess to the real answer. Adjust. Repeat millions of times, and the guesses keep getting closer. Notice it never has to draw a single dot. That's the trick.`,
+  ],
+  versus: [
+    `So here are the two kinds of AI side by side.`,
+    `A chatbot learns from reading. It guesses the next word. It's good at talking and writing.`,
+    `A JEPA learns from watching. It guesses the gist of what happens next. It's good at understanding how things move.`,
+    `Put simply: a chatbot learns how we talk about the world. A JEPA learns how the world works.`,
+  ],
+  ahead: [
+    `Why are people excited? Because if an AI knows what usually happens next, it can picture the result of a move before it makes it. That's exactly what a robot needs.`,
+    `And it's already working a little. In 2025, Meta built a version that watched over a million hours of video. Then, with a small amount of extra robot video, it moved real robot arms to pick things up, in rooms it had never seen before.`,
+    `But there was a slow part. To choose each move, it pictured lots of possible moves and kept the best one.`,
+  ],
+  search: [
+    `Here's the robot and its goal. Its AI can answer "what happens if I do this?" But it can't directly answer the question the robot actually has: "what should I do?"`,
+    `So it tries moves in its head. It's like trying every key on a giant key ring. It pictures 300 moves, keeps the best few, then tries again near those. It repeats that 30 times. (Let the counter climb.)`,
+    `That's 9,000 pictured tries, for every single move. That's slow.`,
+  ],
+  shortcut: [
+    `A paper this July, called INTACT, found a shortcut. While the AI is practicing, it also learns: "to get from here to there, do this."`,
+    `It's like knowing your way home. You don't check every street on a map each time. You just know which way to turn.`,
+    `So now you show it the goal, and it tells you the move. No 9,000 tries. One quick answer.`,
+  ],
+  results: [
+    `Did it work? On the same set of robot tests, the old way, with 9,000 tries per move, succeeded about 66 percent of the time. The new shortcut, with no tries, succeeded about 91 percent of the time.`,
+    `And it was around 300 times faster at choosing a move.`,
+    `One catch. Most of these were simple tests in computer simulations, like pushing a block across a table. They did try some real robots too, and it succeeded about 60 percent of the time there. (Some posts online say it was never tried on a real robot. That's not right.)`,
+  ],
+  claim: [
+    `Then, on December 13, Junhan Sun, the lead author of that shortcut paper, posted online: "I have completely solved JEPA."`,
+    `This is a newer, bigger claim. It's about being able to tell a robot what to do in plain words. He says he'll share it. As of now, he hasn't.`,
+    `So other people tried to rebuild it from his earlier work. Their copy is unofficial, not his. But they show all their results, the good and the bad.`,
+  ],
+  words: [
+    `Here's the clever part of their copy. To an AI that reads sentences, "open the box" and "close the box" look almost the same. Only one word is different, so it puts them in nearly the same spot.`,
+    `Their trick is to link words to movement. Start from where things are right now. "Open" means things move one way.`,
+    `And then "close" naturally points the other way. Their copy figured out "close" and "pull" even though it was never told they were opposites. It got them right about 75 percent of the time.`,
+  ],
+  copy: [
+    `So how good is the copy? On 40 robot tasks, it succeeded about half the time. The best big robot AIs succeed almost every time. But to be fair, those are hundreds of times bigger and got a lot more practice.`,
+    `And the copy is honest about where it gets stuck. Long tasks: it forgets what it already did. Some word pairs, like "raise" and "lower," confuse it. And messy tables: add a second block that looks the same, and it fails every time.`,
+  ],
+  possible: [
+    `So why does any of this look more possible now? For years, JEPAs had a cheating problem. If the model gives every picture the same summary, its guess always matches, and it learns nothing at all. Keeping it from doing that took fiddly tricks that often broke.`,
+    `In 2025, LeCun and Balestriero added real math here. It's called LeJEPA. It checks that the summaries spread out into an even, round cloud, so the model can't cheat. That made training a lot less fragile. The INTACT group says a follow-up method took them from 28 to 96 percent after one round of training, though nobody else has checked that yet.`,
+    `Two more ideas from this story help. INTACT uses one shared skill for both small moves and reaching goals, which is how 9,000 tries become one answer. And the copy treats words as directions, a bit like the old discovery that king minus man plus woman lands near queen.`,
+  ],
+  missing: [
+    `What's still missing? The biggest one: long jobs need planning at two levels. Pick the big steps first, then work out the small moves between them. LeCun proposed this years ago, but nobody has made it work well yet. It's why the copy only managed 23 percent on long tasks.`,
+    `There are other gaps. Memory: it reacts to what it sees right now and forgets what it already did. Separate objects: two look-alike blocks confuse it, because it sees the whole scene as one blob. Words: the copy borrowed a word reader that never learned "raise" and "lower" are opposites. And action labels: robot recordings that say what the arm did are rare, while internet video is endless but has no labels. Learning moves from plain video may be the biggest lever of all.`,
+    `So the new math mostly made JEPAs steady to train and fast to use. What's left is bigger structure, not one missing equation. That's real progress, and it's also why "completely solved" is a stretch.`,
+  ],
+  verdict: [
+    `So, is the chatbot the wrong path, like the post says? That's not proven. These are robots doing simple tasks, mostly in simulations. No JEPA can chat or write like a chatbot. "Solved" is a big word.`,
+    `But some things look really promising. Guess the gist and skip the details nobody can predict. Take the shortcut, one answer instead of 9,000 tries. And treat words as motion.`,
+    `My take: chatbots are good with words. JEPAs are learning how things move. The robots of the future will probably need both.`,
+  ],
+  sources: [
+    `(Sources on screen.) The shortcut numbers come from the INTACT paper and its official results. The copy's numbers come from its own write-up, which is unofficial.`,
+    `Questions?`,
+  ],
+};
+
+// ===== eli1.js : helpers + opener, chatbot, pixels, watching, sticky note =====
+const sstep = (a, b, x) => E.io((x - a) / (b - a));
+const ADDB = { blending: THREE.AdditiveBlending, transparent: true, depthWrite: false };
+const _N2 = noise2(7), pn = (x, y, t) => _N2(x + t * .9, y - t * .7);
+const K_LLM = '#ffb45e', K_CTX = '#5fe3d2', K_TGT = '#b593ff', K_PRED = '#f4f6ff', K_BAD = '#ff7a6b', K_NOTE = '#ffe066';
+const COLL = { l: 110, t: 104, w: 760 }, COLM = { l: 110, m: 1, w: 820 }, COLB = { l: 110, b: 96, w: 1500 };
+
+function label(text, o = {}) {
+  const px = o.px || 64, f = o.font || `500 ${px}px "Geist Mono", Menlo, monospace`;
+  const m0 = document.createElement('canvas').getContext('2d'); m0.font = f;
+  const w = Math.ceil(m0.measureText(text).width + px * (o.tile ? 1.1 : .5)), h = Math.ceil(px * 1.6);
+  const t = canvasTex(w, h, g => {
+    if (o.tile) { g.fillStyle = o.tile; g.beginPath(); g.roundRect(4, 6, w - 8, h - 12, h * .22); g.fill(); }
+    g.font = f; g.fillStyle = o.color || '#fff'; g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillText(text, w / 2, h / 2 + px * .06);
+  });
+  const H0 = o.h || 1, mesh = new THREE.Mesh(new THREE.PlaneGeometry(w / h * H0, H0), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
+  mesh.userData.w = w / h * H0; return mesh;
+}
+function dots(n, place, color, size = 1) {
+  const g = new THREE.BufferGeometry(), p = new Float32Array(n * 3), c = new Float32Array(n * 3), cc = col(color);
+  for (let i = 0; i < n; i++) { const v = place(i); p.set([v.x, v.y, v.z], i * 3); c.set([cc.r, cc.g, cc.b], i * 3); }
+  g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  const m = new THREE.Points(g, new THREE.PointsMaterial({ map: glowTex(), size, sizeAttenuation: true, vertexColors: true, ...ADDB }));
+  m.frustumCulled = false; return m;
+}
+// a summary drawn as a row of bars ("a list of numbers")
+function vecBars(n, color, seed, o = {}) {
+  const r = rng(seed), grp = new THREE.Group(), vals = [], bars = [], w = o.w || .16, gap = o.gap || .07;
+  for (let i = 0; i < n; i++) {
+    const v = r() * 2 - 1; vals.push(v);
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w, 1, w), new THREE.MeshBasicMaterial({ color: col(color), transparent: true }));
+    b.position.x = (i - (n - 1) / 2) * (w + gap); grp.add(b); bars.push(b);
+  }
+  grp.vals = vals; grp.bars = bars;
+  grp.set = (vs, a = 1, s = 1) => bars.forEach((b, i) => { const v = vs[i] * (o.amp || .7) * s; b.scale.y = Math.max(.02, Math.abs(v)); b.position.y = v / 2; b.material.opacity = a; b.visible = a > .003; });
+  grp.set(vals, 0); return grp;
+}
+function ring(color, r = 1.1) {
+  const g = new THREE.Group();
+  const t = new THREE.Mesh(new THREE.TorusGeometry(r, .055, 12, 96), new THREE.MeshBasicMaterial({ color: col(color), transparent: true }));
+  const glow = glowSprite(color, r * 4.2); glow.material.color.multiplyScalar(.35);
+  g.add(t, glow); g.t = t; g.glow = glow; g.base = col(color);
+  g.alpha = a => { t.material.opacity = a; t.visible = a > .003; glow.material.color.copy(g.base).multiplyScalar(.35 * a); };
+  g.alpha(0); return g;
+}
+const fade = (m, a) => { m.material.opacity = a; m.visible = a > .003; };
+const curve = (...pts) => new THREE.CatmullRomCurve3(pts);
+const tagC = (ctx, text, c, big) => { const g = ctx.tag(text); g.el.style.color = c; if (big) g.el.style.fontSize = big + 'px'; return g; };
+
+// ---------- 1. guess the next word, then watch the world ----------
+const opener = {
+  id: 'open', title: 'The next word', music: 'night', bloom: [.55, .5, .7], pos: 'bl',
+  beats: [
+    { dur: 6, say: [M('How chatbots learn', { c: K_LLM }), H2('They guess the next word.')], hold: 4 },
+    { dur: 5.5, say: [H('But the real world doesn’t happen in words.')], sfx: 'click' },
+    { dur: 4, say: [HX('Predicting\nthe World'), C('A plain-language guide to JEPA, a different way to build AI.')], pos: 'tl', sfx: 'bell', sfxo: { n: 74 }, music: 'dusk' },
+  ],
+  create(ctx) {
+    const scene = new THREE.Scene(), camera = cam(38, V3(0, 3, 15), V3(0, 1.4, 0));
+    const stars = makeStars(2600, { r: 500, seed: 5 }); stars.u.uA.value = .4; scene.add(stars);
+    scene.add(new THREE.AmbientLight('#6b7894', 1.1)); const sun = new THREE.DirectionalLight('#ffe6c8', 2.2); sun.position.set(-4, 9, 6); scene.add(sun);
+    const grid = new THREE.GridHelper(80, 80, '#24344d', '#141d2b'); grid.position.y = -3; scene.add(grid);
+    const wood = new THREE.MeshStandardMaterial({ color: '#2c3648', roughness: .8 });
+    const top = new THREE.Mesh(new THREE.BoxGeometry(8, .25, 3.4), wood); scene.add(top);
+    [[-3.7, -1.4], [3.7, -1.4], [-3.7, 1.4], [3.7, 1.4]].forEach(([x, z]) => { const l = new THREE.Mesh(new THREE.BoxGeometry(.18, 3, .18), wood); l.position.set(x, -1.5, z); scene.add(l); });
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(.36, 40, 24), new THREE.MeshStandardMaterial({ color: '#e0523f', roughness: .45 })); scene.add(ball);
+    const TR = []; { let x = -2.4, y = .485, vx = 0, vy = 0; for (let i = 0; i < 600; i++) { const dt = 1 / 60, t = i * dt; if (x < 4.05 && y >= .48) { vx = Math.min(3.2, t * 2.6); x += vx * dt; } else { vy -= 9.8 * dt; x += vx * dt; y += vy * dt; if (y < -2.64) { y = -2.64; vy = -vy * .48; vx *= .7; } } TR.push([x, y]); } }
+    const words = ['The', 'ball', 'rolls', 'off', 'the', 'table', 'and'];
+    const toks = words.map(w => { const m = label(w, { tile: K_LLM, color: '#2a1a05', px: 58, h: .62 }); scene.add(m); return m; });
+    let x = -7.4; const tx = toks.map(m => { const c = x + m.userData.w / 2; x += m.userData.w + .14; return c; });
+    const CAND = [['falls', .71], ['drops', .12], ['bounces', .07], ['stops', .04], ['flies', .01]];
+    const cand = CAND.map(([w, p], i) => { const m = label(w, { tile: i ? '#3b3020' : K_LLM, color: i ? '#ffd9a8' : '#2a1a05', px: 58, h: .62 }); const pr = label(Math.round(p * 100) + '%', { color: '#ffd9a8', px: 44, h: .45 });
+      const bar = new THREE.Mesh(new THREE.PlaneGeometry(1, .16), new THREE.MeshBasicMaterial({ color: col(K_LLM), transparent: true })); scene.add(m, pr, bar); return { m, pr, bar, p }; });
+    const cx = x + .6, Y0 = 4.4, p = V3(), l = V3();
+    return { scene, camera, update(s) {
+      const t0 = s.since[0], gone = s.e(2, 0, .5);
+      toks.forEach((m, i) => { const k = E.out3((t0 - .3 - i * .42) / .5); m.position.set(tx[i], Y0 + (1 - k) * .4, 0); fade(m, k * (1 - gone)); });
+      cand.forEach((c, i) => { const k = E.out3((t0 - 3.5 - i * .2) / .6), pick = s.e(1, 0, .5), y = Y0 - .95 - i * .78, fx = cx + c.m.userData.w / 2, fy = i === 0 ? lerp(y, Y0, pick) : y;
+        c.m.position.set(fx, fy, 0); fade(c.m, k * (i === 0 ? 1 : 1 - pick) * (1 - gone));
+        c.bar.scale.x = Math.max(.01, c.p * 2.4 * k); c.bar.position.set(cx + 1.9 + c.bar.scale.x / 2, y, 0); fade(c.bar, k * (1 - pick) * .9);
+        c.pr.position.set(cx + 2.2 + c.p * 2.4 + .3, y, 0); fade(c.pr, k * (1 - pick)); });
+      const rt = s.beat >= 1 ? Math.min(599, Math.floor(Math.max(0, s.since[1] - .6) * 60)) : 0, q = TR[rt];
+      ball.position.set(q[0], q[1], 0); ball.rotation.z = -q[0] / .36;
+      const back = s.e(2, 0, 1, E.io3);
+      p.set(0, 3, 15).lerp(V3(-5, 9, 30), back); l.set(0, 1.4, 0).lerp(V3(1, -1, 0), back);
+      p.x += Math.sin(s.t * .12) * .5; aim(camera, p, l);
+    } };
+  },
+};
+
+// ---------- 2. how a chatbot learns ----------
+const chatbot = {
+  id: 'chatbot', title: 'How a chatbot learns', music: 'cool', enterWith: 'fade', bloom: [.5, .5, .7], pos: COLL,
+  beats: [
+    { dur: 4, say: [M('Chatbots', { c: K_LLM }), H2('A chatbot plays one guessing game.'), C('Read some words. Guess the next one. Check the answer. Do it billions of times.')] },
+    { dur: 4, say: [H2('Each bar is a word it could pick.'), C('The tallest bar is its best guess. This works because there’s a fixed list of words to choose from.')] },
+    { dur: 3, say: [H2('That makes it great with words.'), C('But it has only ever read about the world. It has never watched anything happen.')] },
+  ],
+  create(ctx) {
+    const scene = new THREE.Scene(), camera = cam(40, V3(-3, 2.5, 17), V3(-1.2, .8, 0));
+    const stars = makeStars(2000, { r: 400, seed: 9 }); stars.u.uA.value = .3; scene.add(stars);
+    const N = 96, bars = new THREE.InstancedMesh(new THREE.BoxGeometry(.11, 1, .11), new THREE.MeshBasicMaterial({ color: '#ffffff' }), N); scene.add(bars);
+    const mtx = new THREE.Matrix4(), c0 = col(K_LLM), c1 = col('#fff7e8'), cdim = col('#5a4630'), tmp = new THREE.Color();
+    const SENT = 'The sky is blue because sunlight bounces off the air and the blue light spreads out the most , so we see blue in every direction'.split(' ');
+    const stream = SENT.map(w => { const m = label(w, { tile: K_LLM, color: '#2a1a05', px: 54, h: .56 }); scene.add(m); fade(m, 0); return m; });
+    const STEP = 1.1, base = V3(5.2, -2.4, 0), cum = [0]; stream.forEach((m, i) => cum.push(cum[i] + m.userData.w + .2));
+    const dist = k => { const r = rng(1000 + k), pk = Math.floor(r() * N), out = []; let sum = 0; for (let i = 0; i < N; i++) { const d = Math.abs(i - pk), v = Math.exp(-d * d / 6) * 3 + r() * r() * .9 + (i === pk ? 1.5 : 0); out.push(v); sum += v; } return { pk, v: out.map(v => v / sum) }; };
+    const best = tagC(ctx, 'best guess', '#fff7e8', 24);
+    return { scene, camera, update(s) {
+      const k = Math.floor(s.t / STEP), f = (s.t % STEP) / STEP, A = dist(k), B = dist(k + 1), on = s.e(0, 0, .6), wide = s.e(1, 0, 1);
+      let pkPos = null;
+      for (let i = 0; i < N; i++) {
+        const v = lerp(A.v[i], B.v[i], E.io(range(f, .55, .9))), h = .05 + v * (22 + 8 * wide) * on, a = i / (N - 1) * Math.PI * .9 - .45 * Math.PI;
+        const x = base.x + Math.sin(a) * 7, z = -Math.cos(a) * 3.2 + 1.6;
+        mtx.makeScale(1, h, 1).setPosition(x, base.y + h / 2, z); bars.setMatrixAt(i, mtx);
+        const top = i === A.pk && f < .55; if (i === A.pk) pkPos = V3(x, base.y + h + .5, z);
+        tmp.copy(cdim).lerp(c0, Math.min(1, v * 14)); if (top) tmp.lerp(c1, sstep(.1, .4, f)); bars.setColorAt(i, tmp);
+      }
+      bars.instanceMatrix.needsUpdate = true; bars.instanceColor.needsUpdate = true;
+      const q = toStage(pkPos, camera); best.set(q.x, q.y).alpha(wide * (1 - s.e(2, 0, .5)));
+      const shown = Math.min(SENT.length, k + 1), kk = Math.min(k, SENT.length - 1), off = lerp(cum[kk], cum[Math.min(kk + 1, SENT.length)], E.io(range(f, .55, 1)));
+      stream.forEach((m, i) => { const xx = 8 + cum[i] - off + stream[i].userData.w / 2, edge = sstep(-1.5, .5, xx) * sstep(11, 8, xx); m.position.set(xx, 4.1, 0); fade(m, (i < shown ? 1 : 0) * edge * on); });
+      aim(camera, V3(-3 + Math.sin(s.t * .1) * .6, 2.5, 17), V3(-1.2, .8, 0));
+    } };
+  },
+};
+
+// ---------- 3. why guessing video dot by dot fails ----------
+const pixels = {
+  id: 'pixels', title: 'Guessing every dot', music: 'tense', enterWith: 'dip', bloom: [.35, .5, .8], pos: { l: 110, t: 104, w: 600 },
+  beats: [
+    { dur: 3, say: [H2('Why not teach it with video?'), C('Show it a video. Have it guess the next frame, dot by dot.')] },
+    { dur: 3, say: [H2('There are too many tiny details.'), C('Which way will every leaf blow? Every ripple? Nobody can know that.')] },
+    { dur: 4, say: [H2('So its guesses turn to mush.'), C('It wastes effort on details it can’t know, and loses what matters: where the ball goes.')] },
+  ],
+  create(ctx) {
+    const scene = new THREE.Scene(), camera = cam(36, V3(6, 1, 22), V3(3.2, 0, 0));
+    const W = 48, Hh = 27, S = .22, N = W * Hh;
+    const cubes = new THREE.InstancedMesh(new THREE.BoxGeometry(S * .9, S * .9, S * .9), new THREE.MeshBasicMaterial({ color: '#fff' }), N); scene.add(cubes);
+    const mtx = new THREE.Matrix4(), c = new THREE.Color(), grey = col('#5d6470'), prev = new Float32Array(N * 3);
+    const sky = col('#29436e'), sky2 = col('#7fa3c9'), leaf = col('#2f7a3d'), leaf2 = col('#9ccc52'), ground = col('#4a3a2a'), water = col('#2a5f8a'), water2 = col('#9fd3f0'), ballC = col('#e0523f'), trunk = col('#3a2a1c');
+    return { scene, camera, update(s) {
+      const chaos = s.e(1, 0, 1), blur = s.e(2, 0, 1), t = s.t;
+      const bx = 8 + ((t * 4.5) % 34), by = 18 - Math.abs(Math.sin(t * 2.2)) * 6;
+      for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) {
+        const n = j * W + i, y = j; let wild = 0;
+        if (y < 14) c.copy(sky).lerp(sky2, y / 14); else if (y < 21) c.copy(ground).lerp(trunk, .3); else c.copy(water);
+        const tx = i - 9, ty = y - 8; if (tx * tx / 40 + ty * ty / 26 < 1) { const fl = pn(i * .7, y * .7, t * (2 + 6 * chaos)); c.copy(leaf).lerp(leaf2, clamp(.5 + fl * (.8 + chaos))); wild = 1; }
+        if (Math.abs(i - 9) < 1 && y >= 14 && y < 21) c.copy(trunk);
+        if (y >= 21) { const rp = pn(i * .5, y * 1.3, t * (1.5 + 5 * chaos)); c.lerp(water2, clamp(.25 + rp * (.6 + chaos * .8))); wild = 1; }
+        if (Math.hypot(i - bx, j - by) < 1.6) c.copy(ballC);
+        if (blur > 0) { const o = n * 3; c.lerp(grey, blur * (.55 + .3 * wild)); c.r = lerp(c.r, prev[o], blur * .6); c.g = lerp(c.g, prev[o + 1], blur * .6); c.b = lerp(c.b, prev[o + 2], blur * .6); }
+        prev[n * 3] = c.r; prev[n * 3 + 1] = c.g; prev[n * 3 + 2] = c.b;
+        const z = wild * chaos * (1 - blur) * pn(i * .3, j * .3, t * 3) * 1.6;
+        mtx.makeTranslation((i - W / 2) * S + 6.4, (Hh / 2 - j) * S, z); cubes.setMatrixAt(n, mtx); cubes.setColorAt(n, c);
+      }
+      cubes.instanceMatrix.needsUpdate = true; cubes.instanceColor.needsUpdate = true;
+      aim(camera, V3(6 + Math.sin(s.t * .08) * 3, 1 + chaos * 2 - blur * 1.5, 22 - chaos * 3), V3(3.2, 0, 0));
+    } };
+  },
+};
+
+// ---------- 4. kids learn by watching ----------
+const watching = {
+  id: 'watching', title: 'Learning by watching', music: 'airy', enterWith: 'fade', bloom: [.8, .6, .55], pos: COLL,
+  beats: [
+    { dur: 4, say: [M('Yann LeCun, a top AI scientist', { c: K_CTX }), H2('Kids learn mostly by watching.'), C('By age four, a child has taken in about as much through their eyes as the biggest chatbots have read.')] },
+    { dur: 4, say: [H2('Words are a trickle. Seeing is a river.'), C('A baby knows things fall long before it can say the word “fall.”')] },
+    { dur: 4, say: [H('His idea: learn by watching, and guess the big picture instead of every detail.')], pos: COLM },
+  ],
+  create(ctx) {
+    const scene = new THREE.Scene(), camera = cam(50, V3(4, 1, 14), V3(5, 0, -40));
+    const NT = 500, NV = 9000, rT = rng(3), rV = rng(4), FAR = 260;
+    const thin = dots(NT, () => V3((rT() - .5) * .5 + 2.2, (rT() - .5) * .5 - 1.4, -rT() * FAR), K_LLM, .55);
+    const river = dots(NV, () => { const a = rV() * 6.283, r = Math.sqrt(rV()) * 5; return V3(9 + Math.cos(a) * r * 1.5, Math.sin(a) * r - .2, -rV() * FAR); }, K_CTX, .5);
+    scene.add(thin, river);
+    const tW = tagC(ctx, 'words', K_LLM, 26), tS = tagC(ctx, 'seeing', K_CTX, 26);
+    const hubs = [V3(7.6, 2.2, -14), V3(10.5, -1.6, -18), V3(12.6, 1.4, -24), V3(8.6, -3.1, -26)].map(v => { const g = glowSprite('#bff6ee', 1); g.position.copy(v); scene.add(g); return g; });
+    const PT = thin.geometry.attributes.position, PV = river.geometry.attributes.position, home = PV.array.slice();
+    return { scene, camera, update(s) {
+      const a0 = s.e(0, 0, .8), a1 = s.e(1, 0, 1.2), conv = s.e(2, 0, 1, E.io3), dt = s.dt;
+      for (let i = 0; i < NT; i++) { let z = PT.array[i * 3 + 2] + dt * 14; if (z > 12) z -= FAR; PT.array[i * 3 + 2] = z; }
+      for (let i = 0; i < NV; i++) { const o = i * 3; let z = home[o + 2] + dt * (10 + 18 * a1); if (z > 12) z -= FAR; home[o + 2] = z;
+        const h = hubs[i & 3].position, k = conv * (z > -40 ? .85 : .25); PV.array[o] = lerp(home[o], h.x, k); PV.array[o + 1] = lerp(home[o + 1], h.y, k); PV.array[o + 2] = lerp(z, h.z, k * .7); }
+      PT.needsUpdate = PV.needsUpdate = true;
+      thin.material.opacity = a0; river.material.opacity = a0 * (.25 + .75 * a1) * (1 - .4 * conv);
+      hubs.forEach((h, i) => { h.scale.setScalar(conv * (5 + Math.sin(s.t * 2 + i) * .6)); h.material.color.setScalar(conv * .9); });
+      const qw = toStage(V3(2.2, -2.6, -4), camera), qs = toStage(V3(11, 4.6, -10), camera);
+      tW.set(qw.x, qw.y).alpha(a1 * (1 - conv)); tS.set(qs.x, qs.y).alpha(a1 * (1 - conv));
+      aim(camera, V3(4 + Math.sin(s.t * .1), 1 + Math.cos(s.t * .13) * .5, 14), V3(6 + 3 * conv, 0, -40));
+    } };
+  },
+};
+
+// ---------- 5. the sticky-note game (how JEPA learns) ----------
+const jepa = {
+  id: 'jepa', title: 'The sticky-note game', music: 'build', enterWith: 'wipe', bloom: [.6, .55, .7], pos: COLB,
+  beats: [
+    { dur: 3, say: [M('JEPA, the basic idea', { c: K_CTX }), H2('Cover part of a picture with a sticky note.'), C('Could you draw exactly what’s under it? No. Could you guess “probably a ball on the grass”? Yes.')] },
+    { dur: 3, say: [M('Step 1', { c: K_CTX }), H2('Sum up what you can see.'), C('The AI turns the visible part into a short summary, written as a list of numbers.')] },
+    { dur: 3, say: [M('Step 2', { c: K_PRED }), H2('Guess a summary of what’s hidden.'), C('Not the exact picture. Just the gist.')] },
+    { dur: 3, say: [M('Step 3', { c: K_TGT }), H2('Peek under the note.'), C('Sum up what was really there.')] },
+    { dur: 5, say: [M('Step 4', { c: K_BAD }), H2('Compare, adjust, repeat.'), C('Each round, the guess gets closer. It never has to draw a single dot.')] },
+  ],
+  create(ctx) {
+    const scene = new THREE.Scene(), camera = cam(40, V3(2.2, -1.8, 17.5), V3(2.2, -2.8, 0));
+    const stars = makeStars(1500, { r: 400, seed: 12 }); stars.u.uA.value = .25; scene.add(stars);
+    const IW = 640, IH = 480, img = canvasTex(IW, IH, g => {
+      const sk = g.createLinearGradient(0, 0, 0, 300); sk.addColorStop(0, '#2b4f86'); sk.addColorStop(1, '#a9c6e0'); g.fillStyle = sk; g.fillRect(0, 0, IW, IH);
+      g.fillStyle = '#ffe9a8'; g.beginPath(); g.arc(520, 80, 34, 0, 7); g.fill();
+      g.fillStyle = '#4f7a46'; g.beginPath(); g.moveTo(0, 300); g.quadraticCurveTo(200, 210, 380, 290); g.quadraticCurveTo(520, 250, 640, 300); g.lineTo(640, 480); g.lineTo(0, 480); g.fill();
+      g.fillStyle = '#6f9a52'; g.fillRect(0, 330, IW, 150);
+      g.fillStyle = '#3a2a1c'; g.fillRect(96, 200, 18, 140); g.fillStyle = '#2f6b37'; g.beginPath(); g.arc(105, 180, 64, 0, 7); g.fill();
+      g.fillStyle = '#d9c7a6'; g.fillRect(430, 330, 120, 90); g.fillStyle = '#8c3b2e'; g.beginPath(); g.moveTo(415, 335); g.lineTo(490, 275); g.lineTo(565, 335); g.fill(); g.fillStyle = '#3b2b22'; g.fillRect(478, 370, 26, 50);
+      g.fillStyle = '#e0523f'; g.beginPath(); g.arc(290, 390, 34, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.arc(280, 378, 10, 0, 7); g.fill();
+    });
+    const NC = 8, NR = 6, TS = .78, IMG = V3(-5.2, -.2, 0), hidden = (i, j) => i >= 3 && i <= 4 && j >= 3 && j <= 4;
+    const tiles = [];
+    for (let j = 0; j < NR; j++) for (let i = 0; i < NC; i++) {
+      const t = img.clone(); t.repeat.set(1 / NC, 1 / NR); t.offset.set(i / NC, 1 - (j + 1) / NR); t.needsUpdate = true;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(TS * .96, TS * .96), new THREE.MeshBasicMaterial({ map: t, transparent: true }));
+      const home = V3(IMG.x + (i - (NC - 1) / 2) * TS, IMG.y + ((NR - 1) / 2 - j) * TS, 0); m.position.copy(home); scene.add(m);
+      tiles.push({ m, home, hid: hidden(i, j) });
+    }
+    // the sticky note
+    const noteC = V3(IMG.x + .5 * TS * 0 - 0, IMG.y - TS, .08); noteC.x = IMG.x + (3.5 - (NC - 1) / 2) * TS;
+    const noteT = canvasTex(256, 256, g => { g.fillStyle = K_NOTE; g.fillRect(0, 0, 256, 256); g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(0, 0, 256, 34); g.fillStyle = '#5a4a00'; g.font = '700 150px Geist, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 128, 146); });
+    const note = new THREE.Mesh(new THREE.PlaneGeometry(TS * 2.2, TS * 2.2), new THREE.MeshBasicMaterial({ map: noteT, transparent: true })); note.position.copy(noteC); scene.add(note);
+    const P = { ctx: V3(1.4, 1.9, 0), ctxE: V3(4.4, 1.9, 0), pred: V3(7.4, 1.9, 0), predE: V3(10.6, .6, 0), tgt: V3(1.4, -2.9, 0), tgtE: V3(10.6, -1.4, 0) };
+    const rC = ring(K_CTX), rP = ring(K_PRED, .95), rT = ring(K_TGT); rC.position.copy(P.ctx); rP.position.copy(P.pred); rT.position.copy(P.tgt); scene.add(rC, rP, rT);
+    const vC = vecBars(10, K_CTX, 21), vP = vecBars(10, K_PRED, 22), vT = vecBars(10, K_TGT, 23);
+    vC.position.copy(P.ctxE); vP.position.copy(P.predE); vT.position.copy(P.tgtE); scene.add(vC, vP, vT);
+    const tubes = [
+      [curve(V3(-2, 1.2, 0), V3(-.3, 1.9, 0), V3(.3, 1.9, 0)), K_CTX, 1], [curve(V3(2.5, 1.9, 0), V3(3.4, 1.9, 0)), K_CTX, 1],
+      [curve(V3(5.6, 1.9, 0), V3(6.4, 1.9, 0)), K_PRED, 2], [curve(V3(8.4, 1.9, 0), V3(9.6, 1.2, 0), V3(9.9, .8, 0)), K_PRED, 2],
+      [curve(V3(-5.2, -2.3, 0), V3(-3, -2.9, 0), V3(.3, -2.9, 0)), K_TGT, 3], [curve(V3(2.5, -2.9, 0), V3(7, -2.6, 0), V3(9.9, -1.6, 0)), K_TGT, 3],
+    ].map(([c, k, b]) => { const t = glowTube(c, { color: k, r: .05, i: 1 }); scene.add(t); return { t, b }; });
+    const loss = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: col(K_BAD), transparent: true }));
+    const lp = new Float32Array(10 * 6); loss.geometry.setAttribute('position', new THREE.BufferAttribute(lp, 3)); scene.add(loss);
+    const tags = [['summarize', K_CTX, V3(1.4, .45, 0), 1], ['summary of what it sees', K_CTX, V3(4.4, .7, 0), 1], ['guess', K_PRED, V3(7.4, .6, 0), 2], ['its guess', K_PRED, V3(10.6, 1.75, 0), 2],
+      ['summarize', K_TGT, V3(1.4, -4.35, 0), 3], ['the real answer', K_TGT, V3(10.6, -2.55, 0), 3], ['sticky note', K_NOTE, V3(-4.8, -2.35, 0), 0]]
+      .map(([t, c, v, b]) => ({ g: tagC(ctx, t, c), v, b }));
+    const lossTag = tagC(ctx, 'how far off', K_BAD, 24);
+    const flyers = tiles.filter(t => t.hid).map((t, k) => ({ t, to: V3(-5.2 + (k - 1.5) * .5, -2.9, 0) }));
+    const guess = vP.vals.slice(), cur = vP.vals.slice();
+    return { scene, camera, update(s) {
+      const b0 = s.e(0, 0, 1), b1 = s.e(1, 0, 1), b2 = s.e(2, 0, 1), b3 = s.e(3, 0, 1), b4 = s.e(4, 0, 1, E.io);
+      // note drops on, then peels away up and off
+      const peel = s.e(3, 0, .5, E.in2);
+      note.position.set(noteC.x + peel * 1.5, noteC.y + (1 - E.out3(b0)) * 1.4 + peel * 5, noteC.z + peel * 2); note.rotation.z = -.06 - peel * .9; fade(note, b0 * (1 - peel));
+      tiles.forEach(t => { if (!t.hid) t.m.material.color.setScalar(1 - .35 * b1 * (1 - b3)); });
+      flyers.forEach((f, k) => { const p = E.io3(range(b3, .25 + k * .08, .7 + k * .08)); f.t.m.position.lerpVectors(f.t.home, f.to, p); f.t.m.scale.setScalar(1 - .4 * p); });
+      rC.alpha(b1); rP.alpha(b2); rT.alpha(b3); [rC, rP, rT].forEach((r, i) => { r.t.rotation.y = s.t * (.5 + i * .2); r.t.rotation.x = Math.sin(s.t * .4 + i) * .3; });
+      tubes.forEach(({ t, b }) => { t.u.uP.value = [0, b1, b2, b3][b]; });
+      vC.set(vC.vals, sstep(.4, .9, b1), sstep(.4, 1, b1));
+      for (let i = 0; i < 10; i++) cur[i] = lerp(guess[i], vT.vals[i], b4 * .9);
+      vP.set(cur, sstep(.5, 1, b2), sstep(.5, 1, b2)); vT.set(vT.vals, sstep(.5, 1, b3), sstep(.5, 1, b3));
+      for (let i = 0; i < 10; i++) { const x = vP.bars[i].position.x, o = i * 6; lp[o] = lp[o + 3] = P.predE.x + x; lp[o + 1] = P.predE.y + cur[i] * .7 - .02; lp[o + 2] = lp[o + 5] = .05; lp[o + 4] = P.tgtE.y + vT.vals[i] * .7; }
+      loss.geometry.attributes.position.needsUpdate = true; loss.material.opacity = sstep(0, .3, s.beat >= 4 ? s.since[4] : 0) * .9;
+      tags.forEach(({ g, v, b }) => { const q = toStage(v, camera); g.set(q.x, q.y).alpha(b === 0 ? b0 * (1 - peel) : [0, b1, b2, b3][b] * (b === 3 || b === 2 || b === 1 ? 1 : 1)); });
+      const lv = lerp(.84, .06, b4), q = toStage(V3(10.6, -3.25, 0), camera); lossTag.text('how far off: ' + (lv > .5 ? 'a lot' : lv > .2 ? 'some' : 'a little')).set(q.x, q.y).alpha(s.beat >= 4 ? sstep(0, .4, s.since[4]) : 0);
+      aim(camera, V3(2.2 + Math.sin(s.t * .09) * .5, -1.8 + Math.cos(s.t * .07) * .2, 17.5), V3(2.2, -2.8, 0));
+    } };
+  },
+};
+
+// ===== eli2.js : versus, think ahead, search, shortcut, results =====
+
+// ---------- 6. chatbot vs JEPA ----------
+const versus = {
+  id: 'versus', title: 'Chatbot vs JEPA', music: 'glass', enterWith: 'fade', bloom: [.5, .55, .7],
+  beats: [
+    { dur: 3, say: [H2('Two kinds of AI, side by side.')], pos: 't' },
+    { dur: 3, say: [M('Chatbot', { c: K_LLM }), L([['Learns from', 'reading'], ['Guesses', 'the next word'], ['Good at', 'talking and writing']], { cls: 'big' })], pos: { l: 110, b: 120, w: 820 } },
+    { dur: 3, add: true, say: [M('JEPA', { c: K_CTX }), L([['Learns from', 'watching'], ['Guesses', 'the gist of what happens next'], ['Good at', 'how things move']], { cls: 'big' })], pos: { l: 1010, b: 120, w: 820 } },
+    { dur: 4, say: [H('A chatbot learns how we talk about the world. A JEPA learns how the world works.')], pos: 'c', sfx: 'bell', sfxo: { n: 79 } },
+  ],
+  create(ctx) {
+    const scene = new THREE.Scene(), camera = cam(42, V3(0, 6, 22), V3(0, 2.4, 0));
+    const NB = 13, stacks = new THREE.InstancedMesh(new THREE.BoxGeometry(.5, .5, .5), new THREE.MeshBasicMaterial({ color: K_LLM }), NB * 10); scene.add(stacks);
+    const mtx = new THREE.Matrix4();
+    const surf = new THREE.Mesh(new THREE.PlaneGeometry(9, 6, 70, 46), smat({ uniforms: { uT: GU.uTime, uA: U(0), uC: U(col(K_CTX)) }, ...ADD, side: THREE.DoubleSide, wireframe: true,
+      vertexShader: `uniform float uT;varying float vH;void main(){vec3 p=position;float h=sin(p.x*.9+uT*.8)*.5+sin(p.y*1.3-uT*.6)*.4+sin((p.x+p.y)*.5+uT*.4)*.35;p.z+=h;vH=h;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
+      fragmentShader: `uniform float uA;uniform vec3 uC;varying float vH;void main(){gl_FragColor=vec4(uC*(.35+.35*vH)*uA,1.);}` }));
+    surf.rotation.x = -Math.PI / 2.4; surf.position.set(5.6, 3.4, 0); scene.add(surf);
+    const balls = [0, 1, 2].map(i => { const b = glowSprite('#ffd2b0', 1.1); scene.add(b); return b; });
+    return { scene, camera, update(s) {
+      const mid = s.e(3, 0, 1), a = s.e(0, 0, 1) * (1 - .93 * mid), aL = Math.max(s.e(1, 0, 1), .25) * a, aR = Math.max(s.e(2, 0, 1), .25) * a;
+      for (let i = 0; i < NB; i++) { const step = Math.floor(s.t * 1.2 + i * 3.7), hgt = 1 + ((step * 7 + i * 13) % 9) * (i === 6 ? 1 : .45);
+        for (let j = 0; j < 10; j++) { const on = j < hgt ? aL : 0; mtx.makeScale(on, on, on).setPosition(-9.2 + i * .62, 1 + j * .58, 0); stacks.setMatrixAt(i * 10 + j, mtx); } }
+      stacks.instanceMatrix.needsUpdate = true; surf.material.uniforms.uA.value = aR;
+      balls.forEach((b, i) => { const t = ((s.t * .35 + i / 3) % 1); b.position.set(2 + t * 7.5, 3.4 + 3.2 * t - 4 * t * t + 1, -1 + i); b.material.color.set('#ffd2b0').multiplyScalar(aR * Math.sin(t * Math.PI)); });
+      aim(camera, V3(Math.sin(s.t * .07) * 1.5, 6, 22), V3(0, 2.4, 0));
+    } };
+  },
+};
+
+// ---------- 7. thinking ahead ----------
+const ahead = {
+  id: 'ahead', title: 'Thinking ahead', music: 'warm', enterWith: 'iris', bloom: [.7, .55, .6], pos: COLL,
+  beats: [
+    { dur: 4, say: [H2('Why people are excited'), C('If an AI knows what usually happens next, it can picture the result of a move before making it. That’s what a robot needs.')] },
+    { dur: 4, say: [M('Real example · Meta, 2025', { c: K_CTX }), H2('It watched, then it acted.'), C('Meta’s version watched over a million hours of video. Then it moved real robot arms to pick things up, in rooms it had never seen.')] },
+    { dur: 3, say: [H2('But there was a slow part.'), C('To choose each move, it pictured lots of possible moves and kept the best one.')] },
+  ],
+  create(ctx) {
+    const scene = new THREE.Scene(), camera = cam(40, V3(6, 1.5, 16), V3(6.5, 0, 0));
+    const stars = makeStars(2500, { r: 500, seed: 17 }); stars.u.uA.value = .35; scene.add(stars);
+    const ball = glowSprite('#ffd2b0', 1.4); scene.add(ball);
+    const GH = 14, ghosts = [...Array(GH)].map(() => { const g = glowSprite(K_CTX, .9); scene.add(g); return g; });
+    const arc = t => V3(5.5 + t * 8, 2.6 + t * 4 - t * t * 7.5, 0);
+    const path = glowTube(curve(...[...Array(20)].map((_, i) => arc(i / 19))), { color: K_CTX, r: .04, i: .9 }); scene.add(path);
+    const tg = tagC(ctx, 'what it pictures', K_CTX, 24);
+    return { scene, camera, update(s) {
+      const think = s.e(0, .2, 1), ev = s.e(1, 0, 1), slow = s.e(2, 0, 1), cyc = (s.t * .25) % 1;
+      ball.position.copy(arc(0)); ball.scale.setScalar(1.6 + Math.sin(s.t * 2) * .1);
+      ghosts.forEach((g, i) => { const t = (i + 1) / GH, fan = slow * (rng(i + 3)() - .5) * 3 * t, p = arc(t); p.y += fan; p.z += fan * .8; g.position.copy(p); const k = sstep(t - .1, t, cyc * 1.2) * think; g.material.color.set(K_CTX).multiplyScalar(k * .8); g.scale.setScalar(.8 + ev * .3); });
+      path.u.uP.value = think * (1 - slow * .6);
+      const q = toStage(arc(.45).add(V3(0, 1.1, 0)), camera); tg.set(q.x, q.y).alpha(think * (1 - slow));
+      aim(camera, V3(6 + Math.sin(s.t * .1) * .8, 1.5, 16), V3(6.5, 0, 0));
+    } };
+  },
+};
+
+// shared robot-and-goal stage
+function plannerStage() {
+  const scene = new THREE.Scene(), g = new THREE.GridHelper(40, 40, '#1f2c40', '#111926'); g.position.y = -.01; scene.add(g);
+  const robot = glowSprite('#ffffff', 1.4), goal = glowSprite('#ffe29a', 2.2); robot.position.set(-6, .3, 2); goal.position.set(6.5, .3, -3); scene.add(robot, goal);
+  const ringG = new THREE.Mesh(new THREE.RingGeometry(.55, .62, 64), new THREE.MeshBasicMaterial({ color: '#ffe29a', transparent: true, side: THREE.DoubleSide })); ringG.rotation.x = -Math.PI / 2; ringG.position.copy(goal.position).setY(.02); scene.add(ringG);
+  return { scene, robot, goal, ringG };
+}
+function planPts(r, A, B, spread, n = 16, base) {
+  const a1 = (r() - .5) * spread, a2 = (r() - .5) * spread, len = .55 + r() * .7, out = [], dx = B.x - A.x, dz = B.z - A.z, dl = Math.hypot(dx, dz), px = -dz / dl, pz = dx / dl;
+  for (let i = 0; i < n; i++) { const t = i / (n - 1), bx = lerp(A.x, B.x, t * len), bz = lerp(A.z, B.z, t * len), off = Math.sin(t * 3.1) * a1 * 3 + a2 * t * 7; out.push(bx + px * off, .3, bz + pz * off); if (base) base.push(bx, .3, bz); }
+  return out;
+}
+const robotTags = (ctx, st, camera) => { const r = tagC(ctx, 'robot', '#ffffff', 24), g = tagC(ctx, 'goal', '#ffe29a', 24);
+  return a => { const q1 = toStage(st.robot.position.clone().add(V3(0, 0, -1.3)), camera), q2 = toStage(st.goal.position.clone().add(V3(0, 0, 1.4)), camera); r.set(q1.x, q1.y).alpha(a); g.set(q2.x, q2.y).alpha(a); }; };
+
+// ---------- 8. the slow part: 9,000 tries ----------
+const search = {
+  id: 'search', title: 'The slow part', music: 'trap', enterWith: 'dip', bloom: [.6, .5, .6], pos: COLB,
+  beats: [
+    { dur: 3, say: [H2('The robot wants to reach the goal.'), C('Its AI can answer “what happens if I do this?” It can’t directly answer “what should I do?”')] },
+    { dur: 9, say: [H2('So it tries moves in its head.'), C('Like trying every key on a giant key ring. Picture 300 moves, keep the best few, try again near them. Repeat 30 times.')], auto: 11 },
+    { dur: 3, say: [A('9,000'), M('pictured tries, for every single move', { c: K_LLM })], pos: 'l' },
+  ],
+  create(ctx) {
+    const st = plannerStage(), scene = st.scene, camera = cam(42, V3(.5, 15, 10.5), V3(.5, -2.6, -2.2));
+    const NP = 300, SEG = 15, lp = new Float32Array(NP * SEG * 6);
+    const lines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: col('#ff9a5c'), ...ADDB }));
+    lines.geometry.setAttribute('position', new THREE.BufferAttribute(lp, 3)); lines.frustumCulled = false; scene.add(lines);
+    const cnt = tagC(ctx, '0', '#ffcf9e', 30), tags = robotTags(ctx, st, camera);
+    let lastRound = -1;
+    const build = round => { const r = rng(500 + round), spread = 2.6 * Math.pow(.88, round);
+      for (let p = 0; p < NP; p++) { const pts = planPts(r, st.robot.position, st.goal.position, spread, SEG + 1), o = p * SEG * 6; for (let k = 0; k < SEG; k++) lp.set(pts.slice(k * 3, k * 3 + 6), o + k * 6); }
+      lines.geometry.attributes.position.needsUpdate = true; };
+    return { scene, camera, update(s) {
+      const a0 = s.e(0, 0, 1), t1 = s.beat >= 1 ? s.since[1] : 0, big = s.e(2, 0, 1);
+      st.goal.material.color.set('#ffe29a').multiplyScalar(.3 + .7 * a0); st.ringG.material.opacity = a0; st.ringG.scale.setScalar(1 + Math.sin(s.t * 3) * .08);
+      tags(a0 * (1 - big));
+      const round = Math.min(29, Math.floor(t1 / .3)); if (s.beat >= 1 && round !== lastRound) { build(round); lastRound = round; if (s.dt > 0 && round > 0) ctx.sfx('tick'); }
+      const ph = (t1 % .3) / .3; lines.material.opacity = s.beat >= 1 ? (.08 + .14 * (1 - ph)) * (1 - big * .6) : 0;
+      const n = s.beat >= 1 ? Math.min(9000, (round + 1) * 300) : 0, c = toStage(V3(6.5, 1.6, -3), camera);
+      cnt.text(n.toLocaleString('en-US') + ' tries').set(c.x, c.y - 60).alpha(s.beat >= 1 ? 1 - big : 0);
+      aim(camera, V3(.5 + Math.sin(s.t * .08), 15, 10.5), V3(.5, -2.6, -2.2));
+    } };
+  },
+};
+
+// ---------- 9. the shortcut (INTACT) ----------
+const shortcut = {
+  id: 'shortcut', title: 'The shortcut', music: 'bloom', enterWith: 'iris', bloom: [.75, .55, .55], pos: COLB,
+  beats: [
+    { dur: 3, say: [M('INTACT · a new paper, July 2026', { c: K_CTX }), H2('Learn the answer during practice.'), C('While it trains, the AI also learns: “to get from here to there, do this.”')] },
+    { dur: 3, say: [H2('Like knowing your way home.'), C('You don’t check every street on a map each time. You just know which way to turn.')] },
+    { dur: 4, say: [H2('Show it the goal. It tells you the move.'), C('No trying 9,000 moves. One quick answer.')], sfx: 'bell', sfxo: { n: 81 } },
+  ],
+  create(ctx) {
+    const st = plannerStage(), scene = st.scene, camera = cam(42, V3(.5, 15, 10.5), V3(.5, -2.6, -2.2));
+    const NP = 300, SEG = 15, lp = new Float32Array(NP * SEG * 6), home = new Float32Array(NP * SEG * 6), line = new Float32Array(NP * SEG * 6);
+    { const r = rng(777); for (let p = 0; p < NP; p++) { const bs = [], pts = planPts(r, st.robot.position, st.goal.position, 2.4, SEG + 1, bs); for (let k = 0; k < SEG; k++) { home.set(pts.slice(k * 3, k * 3 + 6), p * SEG * 6 + k * 6); line.set(bs.slice(k * 3, k * 3 + 6), p * SEG * 6 + k * 6); } } }
+    const lines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: col('#ff9a5c'), ...ADDB }));
+    lines.geometry.setAttribute('position', new THREE.BufferAttribute(lp, 3)); lines.frustumCulled = false; scene.add(lines);
+    const A = st.robot.position, B = st.goal.position;
+    const direct = glowTube(curve(A.clone(), V3(-2, .3, 1.6), V3(2.5, .3, -1.6), B.clone()), { color: K_CTX, r: .09, i: 1.6 }); scene.add(direct);
+    // "home" streets for the analogy: a faint grid of glowing blocks fading in during beat 1
+    const blocks = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, .35, 1.4), new THREE.MeshBasicMaterial({ color: '#2a3550' }), 48), m4 = new THREE.Matrix4(); let bi = 0;
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 6; j++) { const x = -7 + i * 2.1 + 1, z = -5.5 + j * 2.1 + 1; m4.makeTranslation(x, .17, z); blocks.setMatrixAt(bi++, m4); }
+    blocks.instanceMatrix.needsUpdate = true; scene.add(blocks);
+    const tags = robotTags(ctx, st, camera);
+    return { scene, camera, update(s) {
+      const a0 = s.e(0, 0, 1), city = s.e(1, 0, 1) * (1 - s.e(2, 0, 1)), go = s.e(2, 0, 1, E.io3), squash = Math.max(a0 * .8, go);
+      for (let i = 0; i < lp.length; i++) lp[i] = lerp(home[i], line[i], squash * .85);
+      lines.geometry.attributes.position.needsUpdate = true; lines.material.opacity = .1 * (1 - go) * (1 - .4 * a0) * (1 - city);
+      blocks.material.color.set('#2a3550').multiplyScalar(city); blocks.visible = city > .01;
+      direct.u.uP.value = Math.max(go, city * .999); st.goal.material.color.set('#ffe29a').multiplyScalar(1 + go * .6 * (1 + Math.sin(s.t * 4) * .2)); st.ringG.material.opacity = 1;
+      tags(1);
+      aim(camera, V3(.5 + Math.sin(s.t * .08), 15, 10.5), V3(.5, -2.6, -2.2));
+    } };
+  },
+};
+
+// 3D bar chart: rows of [label, value 0..100, color]
+function barChart(scene, ctx, rows, o = {}) {
+  const H = o.h || 6, W = o.w || 1.3, gap = o.gap || 2.4, x0 = o.x || 0, y0 = o.y || -3;
+  const base = new THREE.Mesh(new THREE.PlaneGeometry(rows.length * gap + 1.2, .02), new THREE.MeshBasicMaterial({ color: '#3a4458' })); base.position.set(x0 + (rows.length - 1) * gap / 2, y0, 0); scene.add(base);
+  const out = rows.map(([lab, v, c], i) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(W, 1, W * .5), new THREE.MeshBasicMaterial({ color: col(c) })); m.position.set(x0 + i * gap, y0, 0); scene.add(m);
+    const cap = glowSprite(c, 2); scene.add(cap);
+    const val = tagC(ctx, '0%', c, 34), nm = tagC(ctx, lab, '#c9cfdb', 21); nm.el.style.whiteSpace = 'pre'; nm.el.style.textAlign = 'center';
+    return { m, cap, v, val, nm, x: x0 + i * gap };
+  });
+  return (k, cam, a = 1, dp = 0) => out.forEach((b, i) => {
+    const st = .3 / rows.length, kk = E.out3(range(k, i * st, 1 - (rows.length - 1 - i) * st)), h = Math.max(.001, b.v / 100 * H * kk);
+    b.m.scale.y = h; b.m.position.y = y0 + h / 2; b.m.visible = h > .002 && a > 0; b.cap.position.set(b.x, y0 + h, .4); b.cap.material.color.set(rows[i][2]).multiplyScalar(.5 * kk * a);
+    const q = toStage(V3(b.x, y0 + h + .55, 0), cam), n = toStage(V3(b.x, y0 - .8, 0), cam);
+    b.val.text(Math.round(b.v * kk) + '%').set(q.x, q.y).alpha(a * kk); b.nm.set(n.x, n.y).alpha(a);
+  });
+}
+
+// ---------- 10. did it work? ----------
+const results = {
+  id: 'results', title: 'Did it work?', music: 'build', enterWith: 'wipe', bloom: [.5, .55, .7], pos: COLL,
+  beats: [
+    { dur: 4, say: [H2('Did it work?'), C('Same tests, same robot tasks. How often did each one succeed?')] },
+    { dur: 3, say: [A('300×'), M('faster at choosing a move', { c: K_CTX })] },
+    { dur: 3, say: [H2('One catch: small, simple worlds.'), C('Most tests were in computer simulations, like pushing a block on a table. In a few real-robot tests it succeeded 60% of the time.')] },
+  ],
+  create(ctx) {
+    const scene = new THREE.Scene(), camera = cam(38, V3(5.5, .5, 17), V3(6, 0, 0));
+    const stars = makeStars(1500, { r: 400, seed: 41 }); stars.u.uA.value = .3; scene.add(stars);
+    const chart = barChart(scene, ctx, [['old way\n9,000 tries per move', 66.17, '#ff9a5c'], ['new shortcut\nno tries', 91.22, K_CTX]], { x: 6.2, y: -3, gap: 4, h: 6.4, w: 1.8 });
+    return { scene, camera, update(s) {
+      const k = s.e(0, .2, 1.2), dim = 1 - s.e(1, 0, .6) * .75 + s.e(2, 0, .6) * .35;
+      chart(k, camera, dim);
+      aim(camera, V3(5.5 + Math.sin(s.t * .08) * .6, .5, 17), V3(6, 0, 0));
+    } };
+  },
+};
+
+// ===== eli3.js : claim, words, copy, verdict, sources =====
+
+// ---------- 11. "I solved it" ----------
+const claim = {
+  id: 'claim', title: 'The claim', music: 'tense', enterWith: 'dip', bloom: [.8, .6, .55], pos: COLL,
+  beats: [
+    { dur: 4, say: [M('December 13, 2026', { c: K_LLM }), Q('“I have completely solved JEPA.”'), C('That’s what Junhan Sun, lead author of the shortcut paper, posted online.')] },
+    { dur: 3, say: [H2('This is a newer, bigger claim.'), C('It’s about telling a robot what to do in plain words. He says he’ll share it. He hasn’t yet.')] },
+    { dur: 3, say: [H2('So other people tried to rebuild it.'), C('Their copy is unofficial. But it shows all its results, good and bad.')] },
+  ],
+  create(ctx) {
+    const scene = new THREE.Scene(), camera = cam(45, V3(0, 0, 20), V3(-4, 0, 0));
+    const N = 4000, r = rng(61), dirs = [];
+    const pts = dots(N, () => { const v = V3(r() - .5, r() - .5, r() - .5).normalize(); dirs.push(v.clone().multiplyScalar(.4 + r() * .6)); return V3(); }, K_LLM, .28);
+    const P = pts.geometry.attributes.position; scene.add(pts);
+    const src = glowSprite('#fff1d6', 2); src.position.set(3, 0, 0); scene.add(src);
+    const copy = glowSprite(K_CTX, 1.5); copy.position.set(3, -3.2, 2); scene.add(copy);
+    const tO = tagC(ctx, 'the claim', '#fff1d6', 24), tC = tagC(ctx, 'the copy', K_CTX, 24);
+    return { scene, camera, update(s) {
+      const t = s.since[0], a = s.e(0, 0, .5), re = s.e(2, 0, 1);
+      for (let i = 0; i < N; i++) { const d = dirs[i], R = (t * 2.2 + i % 37 * .1) % 14 * (1 + d.length()); P.array[i * 3] = 3 + d.x * R; P.array[i * 3 + 1] = d.y * R; P.array[i * 3 + 2] = d.z * R; }
+      P.needsUpdate = true; pts.material.opacity = a * (1 - .5 * re);
+      src.scale.setScalar(2.4 + Math.sin(s.t * 5) * .3); src.material.color.set('#fff1d6').multiplyScalar(a);
+      copy.scale.setScalar(re * 3.5); copy.material.color.set(K_CTX).multiplyScalar(re * .9);
+      const q1 = toStage(V3(3, 1.3, 0), camera), q2 = toStage(V3(3, -4.6, 2), camera); tO.set(q1.x, q1.y).alpha(re); tC.set(q2.x, q2.y).alpha(re);
+      aim(camera, V3(Math.sin(s.t * .1), Math.cos(s.t * .08) * .5, 20), V3(-4, 0, 0));
+    } };
+  },
+};
+
+// ---------- 12. words as movement ----------
+const words = {
+  id: 'words', title: 'Words as movement', music: 'rosetta', enterWith: 'fade', bloom: [.65, .55, .6], pos: COLL,
+  beats: [
+    { dur: 4, say: [H2('“Open the box” and “close the box” look almost the same to a word-reading AI.'), C('Only one word is different, so it files them in nearly the same spot.')] },
+    { dur: 4, say: [H2('The copy’s trick: link words to movement.'), C('Start from where things are now. “Open” means move one way.')] },
+    { dur: 4, say: [H2('Now opposites point opposite ways.'), C('It figured out “close” and “pull” without being told they were opposites. It got them right 75% of the time.')] },
+  ],
+  create(ctx) {
+    const scene = new THREE.Scene(), camera = cam(40, V3(5, 5, 15), V3(5, 0, 0));
+    const man = new THREE.Mesh(new THREE.PlaneGeometry(14, 9, 56, 36), smat({ uniforms: { uA: U(0), uC: U(col(K_CTX)) }, ...ADD, wireframe: true, side: THREE.DoubleSide,
+      vertexShader: `varying float vH;void main(){vec3 p=position;float h=sin(p.x*.45)*.9+cos(p.y*.6)*.6;p.z+=h;vH=h;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
+      fragmentShader: `uniform float uA;uniform vec3 uC;varying float vH;void main(){gl_FragColor=vec4(uC*(.22+.12*vH)*uA,1.);}` }));
+    man.rotation.x = -Math.PI / 2; man.position.set(5, -2, 0); scene.add(man);
+    const Z = V3(5, -2 + Math.cos(0) * .6 + .15, 0);
+    const zs = glowSprite('#ffffff', 1.4); zs.position.copy(Z); scene.add(zs);
+    const wO = glowSprite(K_LLM, 1.2), wC = glowSprite(K_TGT, 1.2); scene.add(wO, wC);
+    const tO = tagC(ctx, '“open the box”', K_LLM, 26), tC = tagC(ctx, '“close the box”', K_TGT, 26), tz = tagC(ctx, 'where things are now', '#e8ecf5', 22);
+    const mk = c => { const a = new THREE.ArrowHelper(V3(1, 0, 0), Z, 3, col(c), .55, .32); scene.add(a); return a; };
+    const aO = mk(K_LLM), aC = mk(K_TGT);
+    return { scene, camera, update(s) {
+      const a0 = s.e(0, 0, 1), fix = s.e(1, 0, 1, E.io3), flip = s.e(2, 0, 1, E.io3);
+      man.material.uniforms.uA.value = .4 + .6 * fix; zs.material.color.setScalar(fix);
+      const near = V3(8.4, 3.2, -1.5), pO = near.clone().add(V3(.2, .1, 0)), pC = near.clone().add(V3(-.15, -.05, .2));
+      wO.position.copy(pO).lerp(Z, fix); wC.position.copy(pC).lerp(Z, fix); wO.material.color.set(K_LLM).multiplyScalar(a0 * (1 - fix)); wC.material.color.set(K_TGT).multiplyScalar(a0 * (1 - fix));
+      const endO = toStage(Z.clone().add(V3(3.4, 2.4, 0)), camera), endC = toStage(Z.clone().add(V3(-3.4, 2.4, 0)), camera), endC0 = toStage(Z.clone().add(V3(3.4, 1.4, 0)), camera);
+      const q1 = toStage(pO.clone().add(V3(0, .7, 0)), camera), q2 = toStage(pC.clone().add(V3(0, -.7, 0)), camera), qz = toStage(Z.clone().add(V3(0, -.8, 0)), camera);
+      tO.set(lerp(q1.x, endO.x, fix), lerp(q1.y, endO.y, fix)).alpha(a0);
+      const cx = fix < 1 ? lerp(q2.x, endC0.x, fix) : lerp(endC0.x, endC.x, flip), cy = fix < 1 ? lerp(q2.y, endC0.y, fix) : lerp(endC0.y, endC.y, flip);
+      tC.set(cx, cy).alpha(a0 * (1 - fix * (1 - flip)) + 0);
+      tz.set(qz.x, qz.y).alpha(fix);
+      const dO = V3(1, .12, .2).normalize(), dC = V3(1, .2, .05).normalize().lerp(V3(-1, .12, -.2), flip).normalize();
+      aO.setDirection(dO); aC.setDirection(dC); const L0 = 3 * fix; aO.setLength(Math.max(.01, L0), .55 * fix + .01, .32 * fix + .01); aC.setLength(Math.max(.01, 3 * flip), .55 * flip + .01, .32 * flip + .01); aO.visible = fix > .02; aC.visible = flip > .02;
+      aim(camera, V3(5 + Math.sin(s.t * .09) * 2, 5, 15), V3(5, 0, 0));
+    } };
+  },
+};
+
+// ---------- 13. how good is the copy? ----------
+const copy = {
+  id: 'copy', title: 'How good is the copy?', music: 'kuhn', enterWith: 'wipe', bloom: [.5, .55, .7], pos: COLL,
+  beats: [
+    { dur: 4, say: [H2('How good is the copy?'), C('On 40 robot tasks it succeeded about half the time. The best big robot AIs almost always succeed, but they are hundreds of times bigger and got more practice.')] },
+    { dur: 4, say: [H2('Where it gets stuck'), L([['Long tasks', 'it forgets what it already did'], ['Some words', '“raise” and “lower” confuse it'], ['Messy tables', 'add a look-alike block and it fails every time']], { cls: 'big' })] },
+  ],
+  create(ctx) {
+    const scene = new THREE.Scene(), camera = cam(38, V3(5.5, .5, 17), V3(6, 0, 0));
+    const stars = makeStars(1500, { r: 400, seed: 43 }); stars.u.uA.value = .3; scene.add(stars);
+    const chart = barChart(scene, ctx, [['the copy\ntiny and fast', 46.7, K_CTX], ['best big robot AI\nhundreds of times bigger', 97.1, '#9aa3b5']], { x: 6.2, y: -3, gap: 4, h: 6.4, w: 1.8 });
+    return { scene, camera, update(s) {
+      const k = s.e(0, .2, 1.2), lim = s.e(1, 0, 1);
+      chart(k, camera, 1 - .85 * lim);
+      aim(camera, V3(5.5 + Math.sin(s.t * .08) * .6, .5, 17), V3(6, 0, 0));
+    } };
+  },
+};
+
+// ---------- 13b. what made it possible ----------
+const possible = {
+  id: 'possible', title: 'What made it possible', music: 'glass', enterWith: 'fade', bloom: [.7, .55, .6], pos: COLL,
+  beats: [
+    { dur: 4, say: [H2('What made this possible?'), C('For years JEPAs could cheat. Give every picture the same summary, and the guess always matches. The model learns nothing.')] },
+    { dur: 4, say: [H2('Fix: make the summaries spread out'), C('New math from 2025, called LeJEPA, checks that the summaries fill an even, round cloud. No more cheating, and much less fiddly tuning.')] },
+    { dur: 5, say: [H2('Plus two ideas from this story'), L([['One shared skill', 'the same skill learns small moves and reaching goals, so 9,000 tries become one'], ['Words as directions', 'like the old trick: king minus man plus woman lands near queen']], { cls: 'big' })] },
+  ],
+  create(ctx) {
+    const scene = new THREE.Scene(), camera = cam(40, V3(4.5, .5, 17), V3(5.5, 0, 0));
+    const stars = makeStars(1500, { r: 400, seed: 61 }); stars.u.uA.value = .3; scene.add(stars);
+    const N = 700, r = rng(91), C0 = V3(6.8, .2, 0), messy = [], ball = [];
+    const g1 = () => { let u = 0; for (let k = 0; k < 6; k++) u += r(); return (u - 3) * .7; };
+    for (let i = 0; i < N; i++) {
+      const cl = i % 3, off = [V3(-2.2, .9, 0), V3(1.8, -.6, .4), V3(.3, 1.6, -.6)][cl];
+      messy.push(V3(off.x + g1() * 1.1, off.y + g1() * .35, off.z + g1() * .3));
+      ball.push(V3(g1() * 1.6, g1() * 1.6, g1() * 1.6));
+    }
+    const pts = dots(N, i => messy[i], '#ffffff', .3); pts.position.copy(C0); scene.add(pts);
+    const P = pts.geometry.attributes.position;
+    const hot = glowSprite(K_BAD, 1); hot.position.copy(C0); scene.add(hot);
+    const tA = tagC(ctx, 'every picture gets the same summary', K_BAD, 24), tB = tagC(ctx, 'an even, round cloud', K_CTX, 26);
+    const cA = col('#d8deea'), cB = col(K_BAD), cC = col(K_CTX), tmp = new THREE.Color();
+    return { scene, camera, update(s) {
+      const a = s.e(0, 0, .25), coll = s.e(0, .3, .8, E.io3), spread = s.e(1, .05, .6, E.io3), dim = s.e(2, 0, .5);
+      for (let i = 0; i < N; i++) {
+        const m = messy[i], b = ball[i], k = (1 - coll) * (1 - spread);
+        P.setXYZ(i, m.x * k + b.x * spread, m.y * k + b.y * spread, m.z * k + b.z * spread);
+      }
+      P.needsUpdate = true; pts.rotation.y = s.t * .12;
+      tmp.copy(cA).lerp(cB, coll).lerp(cC, spread); pts.material.color.copy(tmp).multiplyScalar(a * (1 - .35 * dim));
+      hot.scale.setScalar(coll * (1 - spread) * (2.6 + Math.sin(s.t * 4) * .3)); hot.material.color.set(K_BAD).multiplyScalar(coll * (1 - spread));
+      const qa = toStage(C0.clone().add(V3(0, -1.5, 0)), camera), qb = toStage(C0.clone().add(V3(0, -4.2, 0)), camera);
+      tA.set(qa.x, qa.y).alpha(coll * (1 - spread)); tB.set(qb.x, qb.y).alpha(spread * (1 - .5 * dim));
+      aim(camera, V3(4.5 + Math.sin(s.t * .08) * .6, .5, 17), V3(5.5, 0, 0));
+    } };
+  },
+};
+
+// ---------- 13c. what's still missing ----------
+const missing = {
+  id: 'missing', title: 'What’s still missing', music: 'dusk', enterWith: 'wipe', bloom: [.65, .55, .65], pos: COLL,
+  beats: [
+    { dur: 5, say: [H2('What’s still missing?'), C('Long jobs need planning at two levels: pick the big steps first, then the small moves. Nobody has made that work well yet. It is why the copy managed only 23% on long tasks.')] },
+    { dur: 5, say: [H2('Other gaps'), L([['Memory', 'remember what it already did'], ['Separate objects', 'tell two look-alike blocks apart'], ['Words trained in', 'learn “raise” and “lower” as opposites'], ['Moves from video', 'learn actions from ordinary internet video']], { cls: 'big' })] },
+    { dur: 5, say: [H('The new math made JEPAs steady to train and fast to use. What’s left is bigger structure, not one missing equation.')], pos: { l: 110, m: 1, w: 1180 } },
+  ],
+  create(ctx) {
+    const scene = new THREE.Scene(), camera = cam(40, V3(3, 2.5, 20), V3(3, -.5, 0));
+    const stars = makeStars(1500, { r: 400, seed: 72 }); stars.u.uA.value = .3; scene.add(stars);
+    const S = V3(2, -3.2, 1), W1 = V3(6, -1.2, -.5), W2 = V3(10, -3, .5), G = V3(13.5, -.4, 0);
+    const path = glowTube(curve(S, V3(3.4, -1.6, .2), V3(4.6, -2.6, 0), W1, V3(7.6, -.2, 0), V3(8.6, -3.4, .6), W2, V3(11.4, -1.6, .2), V3(12.4, -2.2, 0), G), { color: K_CTX, r: .07, i: 1.2 });
+    const arc = (a, b) => glowTube(new THREE.QuadraticBezierCurve3(a, a.clone().lerp(b, .5).add(V3(0, 3, 0)), b), { color: K_TGT, r: .09, i: 1.4 });
+    const arcs = [arc(S, W1), arc(W1, W2), arc(W2, G)];
+    const sS = glowSprite(K_CTX, 1.3), sG = glowSprite(K_NOTE, 1.6), w1 = glowSprite(K_TGT, 1.3), w2 = glowSprite(K_TGT, 1.3);
+    sS.position.copy(S); sG.position.copy(G); w1.position.copy(W1); w2.position.copy(W2);
+    scene.add(path, ...arcs, sS, sG, w1, w2);
+    const tBig = tagC(ctx, 'big steps first', K_TGT, 26), tSmall = tagC(ctx, 'then small moves', K_CTX, 26), tGoal = tagC(ctx, 'goal', K_NOTE, 24);
+    return { scene, camera, update(s) {
+      const a = s.e(0, 0, 1), big = s.e(0, .1, .5), small = s.e(0, .45, .95), dim = Math.max(s.e(1, 0, .5), s.e(2, 0, .5));
+      const f = 1 - .85 * dim;
+      arcs.forEach((t, i) => { t.u.uP.value = clamp(big * 3 - i, 0, 1); t.u.uI.value = 1.4 * f; });
+      path.u.uP.value = small; path.u.uI.value = 1.2 * f;
+      sS.material.color.set(K_CTX).multiplyScalar(a * f); sG.material.color.set(K_NOTE).multiplyScalar(a * f);
+      w1.material.color.set(K_TGT).multiplyScalar(clamp(big * 3, 0, 1) * f); w2.material.color.set(K_TGT).multiplyScalar(clamp(big * 3 - 1, 0, 1) * f);
+      const qb = toStage(W1.clone().lerp(W2, .5).add(V3(0, 3.1, 0)), camera), qs = toStage(V3(8.2, -4.6, .6), camera), qg = toStage(G.clone().add(V3(0, 1, 0)), camera);
+      tBig.set(qb.x, qb.y).alpha(big * (1 - dim)); tSmall.set(qs.x, qs.y).alpha(small * (1 - dim)); tGoal.set(qg.x, qg.y).alpha(a * (1 - dim));
+      aim(camera, V3(3 + Math.sin(s.t * .07) * .6, 2.5, 20), V3(3, -.5, 0));
+    } };
+  },
+};
+
+// ---------- 14. verdict ----------
+const verdict = {
+  id: 'verdict', title: 'Wrong path?', music: 'mirror2', enterWith: 'iris', bloom: [.8, .6, .55], pos: COLL,
+  beats: [
+    { dur: 4, say: [H2('So, are chatbots the wrong path?'), C('Not proven. These are robots doing simple tasks, mostly in simulations. No JEPA can chat or write like a chatbot. “Solved” is a big word.')] },
+    { dur: 4, say: [H2('What looks promising'), L([['Guess the gist', 'skip details nobody can predict'], ['Take the shortcut', 'one answer instead of 9,000 tries'], ['Words as motion', '“close” means move the other way']], { cls: 'big' })] },
+    { dur: 5, say: [H('Chatbots are good with words. JEPAs are learning how things move. Future robots will probably need both.')], pos: { l: 110, m: 1, w: 1180 }, sfx: 'bell', sfxo: { n: 74 }, music: 'close' },
+  ],
+  create(ctx) {
+    const scene = new THREE.Scene(), camera = cam(42, V3(0, 1, 18), V3(-3, 0, 0));
+    const stars = makeStars(4000, { r: 600, seed: 52 }); stars.u.uA.value = .5; scene.add(stars);
+    const A0 = V3(-2, -6, -6), B0 = V3(10, -6, -2), M0 = V3(4.5, 2.5, -8);
+    const tA = glowTube(curve(A0, V3(0, -2, -7), V3(3, 1.4, -8), M0), { color: K_LLM, r: .1 }), tB = glowTube(curve(B0, V3(8.5, -2, -5), V3(6, 1.4, -7.5), M0), { color: K_CTX, r: .1 });
+    const meet = glowSprite('#ffffff', 1); meet.position.copy(M0); scene.add(tA, tB, meet);
+    return { scene, camera, update(s) {
+      const a = s.e(0, 0, 1), b = s.e(1, 0, 1), c = s.e(2, 0, 1);
+      tA.u.uP.value = .35 * a + .65 * c; tB.u.uP.value = .35 * Math.max(a, b) + .65 * c;
+      meet.scale.setScalar(c * (8 + Math.sin(s.t * 3) * .6)); meet.material.color.setScalar(c * .8);
+      aim(camera, V3(Math.sin(s.t * .07) * 1.5, 1, 18), V3(-3 - 3.5 * c, 0, -4 * c));
+    } };
+  },
+};
+
+// ---------- 15. sources ----------
+const sources = {
+  id: 'sources', title: 'Sources', music: 'night', enterWith: 'fade', bloom: [.5, .5, .7], pos: { l: 110, t: 96, w: 1600 },
+  beats: [
+    { dur: 3, say: [M('Where this comes from', { c: K_CTX }), L([
+      ['The shortcut paper', 'INTACT, by Sun, Zhao & Zhang, July 2026 (arXiv 2607.26056)'],
+      ['The copy', 'github.com/vanwayplus/open_solved_jepa (unofficial)'],
+      ['The original idea', 'Yann LeCun, “A Path Towards Autonomous Machine Intelligence,” 2022'],
+      ['The robot arms', 'Meta, V-JEPA 2, 2025'],
+    ], { cls: 'big' })] },
+    { dur: 3, say: [H2('Questions?'), C('Press S to read the whole script.')], pos: COLM },
+  ],
+  create(ctx) {
+    const scene = new THREE.Scene(), camera = cam(50, V3(0, 0, 10), V3(0, 0, -100));
+    const stars = makeStars(6000, { r: 700, seed: 3, band: V3(.3, 1, .2), bandAmt: .5 }); stars.u.uA.value = .6; scene.add(stars);
+    return { scene, camera, update(s) { camera.rotation.z = s.t * .01; camera.updateMatrixWorld(); } };
+  },
+};
+
+// ===== main.js : boot =====
+const SCENES = [opener, chatbot, pixels, watching, jepa, versus, ahead, search, shortcut, results, claim, words, copy, possible, missing, verdict, sources];
+(async function boot() {
+  if (RENDER) document.body.classList.add('render');
+  const ld = RENDER ? null : loader();
+  try { await Promise.race([Promise.all(['300 86px Unbounded', '400 29px Geist', '500 22px "Geist Mono"', 'italic 300 60px Newsreader', '400 46px Newsreader', '400 100px Anton'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 6000))]); } catch (e) {}
+  const canvas = document.getElementById('gl');
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: RENDER }); }
+  catch (e) { ld?.done(); const f = $('div', 'help', document.getElementById('ui')); f.textContent = 'This presentation needs WebGL 2. Open it in a current Chrome, Edge, Safari or Firefox on a computer.'; return; }
+  renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
+  const audio = new Sound(), deck = new Deck(SCENES, audio); audio.clock = () => deck.clock;
+  const composer = new EffectComposer(renderer), dp = new DeckPass(deck), bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .6, .5, .75);
+  composer.addPass(dp); composer.addPass(bloom); composer.addPass(new OutputPass());
+  const stage = document.getElementById('stage');
+  function resize() {
+    const W = RENDER ? 1920 : innerWidth, Hh = RENDER ? 1080 : innerHeight; view.W = W; view.H = Hh; view.k = Math.min(W / SW, Hh / SH); view.ox = (W - SW * view.k) / 2; view.oy = (Hh - SH * view.k) / 2;
+    stage.style.transform = `translate(${view.ox}px,${view.oy}px) scale(${view.k})`;
+    const dpr = RENDER ? 1 : Math.min(devicePixelRatio || 1, 1.5); renderer.setPixelRatio(dpr); renderer.setSize(W, Hh, false); composer.setPixelRatio(dpr); composer.setSize(W, Hh);
+    GU.uPR.value = dpr * Hh / 1080; deck.R.forEach(r => r.inst && fitCam(r.inst.camera));
+  }
+  resize(); addEventListener('resize', resize);
+  await deck.init(renderer, p => ld?.set(p)); resize();
+  const render = () => { const tr = deck.tr, A = deck.R[tr ? tr.from : deck.cur], B = tr ? deck.R[tr.to] : A, p = tr ? E.io(tr.p) : 0;
+    bloom.strength = lerp(A.look.bloom[0], B.look.bloom[0], p); bloom.radius = lerp(A.look.bloom[1], B.look.bloom[1], p); bloom.threshold = lerp(A.look.bloom[2], B.look.bloom[2], p); composer.render(); };
+  window.__deck = deck;
+  if (RENDER) {
+    deck.go(0, { instant: true });
+    window.__step = (n = 1) => { for (let i = 0; i < n; i++) deck.step(1 / FPS); render(); const f = deck.info(); return { done: deck.done, clock: deck.clock, id: f.id, beat: f.beat }; };
+    window.__shot = (id, beat, secs = 4) => { deck.auto = false; deck.jump(id, beat); if (deck.tr) deck.finishTr(); for (let i = 0; i < secs * FPS; i++) deck.step(1 / FPS); render(); return deck.info(); };
+    window.__stepOnly = (n = 1) => { for (let i = 0; i < n && !deck.done; i++) deck.step(1 / FPS); return { done: deck.done, clock: deck.clock }; };
+    window.__timeline = () => deck.R.map(r => ({ id: r.def.id, beats: r.def.beats.map((b, i) => +deck.autoTime(r, i).toFixed(2)), tr: r.def.enterDur || 1.3 }));
+    window.__wav = async () => { const w = await audio.renderWav(deck.clock); window.__wavBytes = w; return w.length; };
+    window.__wavChunk = (o, n) => { const b = window.__wavBytes.subarray(o, o + n); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return btoa(s); };
+    window.ready = true; return;
+  }
+  const m = /^#([a-z]+)(?:-(\d+))?$/.exec(location.hash); let si = 0, sb = 0;
+  if (m) { const i = deck.R.findIndex(r => r.def.id === m[1]); if (i >= 0) { si = i; sb = m[2] ? Math.min(+m[2] - 1, deck.R[i].s.n - 1) : 0; } }
+  deck.go(si, { instant: true, beat: sb }); ld?.done(); attachUI(deck, audio);
+  let last = performance.now();
+  const loop = now => { const dt = Math.min(.05, (now - last) / 1000); last = now; deck.step(dt); render(); requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+})();
+
+</script>
