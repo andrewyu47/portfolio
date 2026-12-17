@@ -129,6 +129,7 @@ body.idle .pathsw{opacity:0;pointer-events:none}
   background:linear-gradient(to top,rgba(6,7,10,.9),rgba(6,7,10,.8) calc(100% - 26px),rgba(6,7,10,0));transition:opacity .35s,transform .35s}
 body.idle .bar:not(:focus-within){opacity:0;transform:translateY(10px);pointer-events:none}
 @media (hover:hover){body.idle .bar:hover{opacity:1;transform:none;pointer-events:auto}}
+body.baroff .bar,body.baroff .bar:hover,body.baroff .bar:focus-within{opacity:0;transform:translateY(10px);pointer-events:none;visibility:hidden}
 body.reading .bar{right:var(--aw)}
 #black[style*="block"]~.bar,#black[style*="block"]~.about,#black[style*="block"]~.tip{visibility:hidden}
 .bar .bi{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px 26px}
@@ -1436,7 +1437,7 @@ function attachUI(deck, audio) {
   }
   function toggleHelp() {
     if (helpEl) { helpEl.remove(); helpEl = null; return; } helpEl = $('div', 'help', root);
-    [['→  Space  click', 'Next'], ['←  right-click', 'Back'], ['A', 'Play by itself'], ['I', 'Show or hide the write-up and talk script'], ['N', 'Speaker notes'], ['P', 'Presenter window'], ['S', 'Full script'], ['O', 'All scenes, by act'], [touch ? 'Tap the bottom' : 'Move the mouse', 'Timeline: jump to any act or scene'], ...(P ? [['1  2', 'Path A or path B']] : []), ['M', 'Sound on or off'], ['F', 'Full screen'], ['B', 'Black screen'], ['Home  End', 'First or last scene']]
+    [['→  Space  click', 'Next'], ['←  right-click', 'Back'], ['A', 'Play by itself'], ['I', 'Show or hide the write-up and talk script'], ['N', 'Speaker notes'], ['P', 'Presenter window'], ['S', 'Full script'], ['O', 'All scenes, by act'], [touch ? 'Tap the bottom' : 'Move the mouse', 'Timeline: jump to any act or scene'], ['T', 'Hide or show the timeline'], ...(P ? [['1  2', 'Path A or path B']] : []), ['M', 'Sound on or off'], ['F', 'Full screen'], ['B', 'Black screen'], ['Home  End', 'First or last scene']]
       .forEach(([k, v]) => { $('b', null, helpEl).textContent = k; $('span', null, helpEl).textContent = v; });
   }
   function scriptHTML() {
@@ -1495,6 +1496,7 @@ function attachUI(deck, audio) {
   });
   const side = $('div', 'side', bi), tm = $('span', 'tm', side);
   const abtBtn = $('button', 'abt', side); abtBtn.type = 'button'; abtBtn.setAttribute('aria-controls', 'about'); abtBtn.setAttribute('aria-expanded', 'false'); abtBtn.innerHTML = 'About this scene<kbd>I</kbd>';
+  const hidBtn = $('button', 'hid', side); hidBtn.type = 'button'; hidBtn.innerHTML = 'Hide<kbd>T</kbd>'; hidBtn.setAttribute('aria-label', 'Hide the timeline (T brings it back)'); hidBtn.onclick = () => setBar(false);
   const allBtn = $('button', 'all', side); allBtn.type = 'button'; allBtn.innerHTML = 'All scenes<kbd>O</kbd>'; allBtn.onclick = e => { toggleOver(); if (e.detail > 0) allBtn.blur(); };
   const bro = RO && new RO(() => root.style.setProperty('--bh', bar.offsetHeight + 'px')); bro?.observe(bar); root.style.setProperty('--bh', bar.offsetHeight + 'px');
   // one tooltip for the whole bar, above whatever the pointer or the keyboard is on
@@ -1541,6 +1543,13 @@ function attachUI(deck, audio) {
     deck.fit?.();
   }
   abtBtn.onclick = e => { setAbout(!isOpen()); settle(e, abtBtn); };
+  // ---- T hides the timeline for good (moving the mouse no longer brings it back) until T again, or a tap at the bottom edge on a touch screen
+  const barOn = () => !document.body.classList.contains('baroff');
+  function setBar(on) {
+    document.body.classList.toggle('baroff', !on); root.querySelector('.tip')?.setAttribute('hidden', '');
+    if (!on && bar.contains(document.activeElement)) document.activeElement.blur();
+    toast(on ? 'Timeline on' : touch ? 'Timeline hidden. Tap the bottom edge to bring it back.' : 'Timeline hidden. Press T to bring it back.');
+  }
 
   setInterval(() => { const c = document.getElementById('clk'); if (c) c.textContent = clock(); syncPW(); }, 1000);
   setInterval(() => { if (!document.body.classList.contains('idle') || bar.matches(':focus-within')) syncBar(); }, 250);
@@ -1564,6 +1573,7 @@ function attachUI(deck, audio) {
     else if (k === 'a' || k === 'A') { deck.auto = !deck.auto; toast(deck.auto ? 'Playing by itself' : 'Manual'); }
     else if (k === 'm' || k === 'M') { audio.mute(!audio.muted); toast(audio.muted ? 'Sound off' : 'Sound on'); }
     else if (k === 'i' || k === 'I') setAbout(!isOpen());
+    else if (k === 't' || k === 'T') setBar(!barOn());
     else if (k === 'n' || k === 'N') toggleNotes(); else if (k === 'p' || k === 'P') openPW(); else if (k === 'o' || k === 'O') toggleOver(); else if (k === 's' || k === 'S') toggleScript();
     else if (P && (k === '1' || k === '2') && PK[+k - 1]) choosePath(PK[+k - 1]);
     else if (k === 'f' || k === 'F') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => toast('Full screen is not available here.')); }
@@ -1574,14 +1584,14 @@ function attachUI(deck, audio) {
   addEventListener('keydown', key);
   const cv = document.getElementById('gl');
   // on a touch screen a tap at the bottom edge while the bar is hidden only brings the bar back; every other tap moves the talk as before
-  let downIdle = false; addEventListener('pointerdown', e => { downIdle = e.pointerType !== 'mouse' && document.body.classList.contains('idle'); }, true);
+  let downIdle = false; addEventListener('pointerdown', e => { downIdle = e.pointerType !== 'mouse' && (document.body.classList.contains('idle') || !barOn()); }, true);
   // and the tap that wakes the bar must not also press whatever bar button just appeared under the finger. Only the bar's: the drawer
   // doesn't hide with the cursor, so a tap in it is always meant (guarding it swallowed the first tap on Close or a link). A mouse can't hit a hidden button.
   addEventListener('click', e => { if (e.detail > 0 && downIdle && bar.contains(e.target)) { e.preventDefault(); e.stopPropagation(); } downIdle = false; }, true);
   // a click or tap on the picture moves the talk, and its left edge goes back. While the drawer is open the dark bands around the picture count too.
   const tapMove = e => {
     if (e.button === 2) return; audio.unlock(); if (!t0) t0 = performance.now();
-    if (e.pointerType !== 'mouse' && downIdle && e.clientY > innerHeight - 110) return;
+    if (e.pointerType !== 'mouse' && downIdle && e.clientY > innerHeight - 110) { if (!barOn()) setBar(true); return; }
     const r = cv.getBoundingClientRect(); if (e.clientX - r.left < r.width * .18) deck.back(); else deck.advance();
   };
   cv.addEventListener('pointerup', tapMove); document.body.addEventListener('pointerup', e => { if (e.target === document.body) tapMove(e); });
@@ -1594,7 +1604,7 @@ function attachUI(deck, audio) {
   syncBar(); lastId = deck.info().id; setAbout(true);
   toast(P ? `Click or press → to advance. ${pathName(deck.path)}; press 1 or 2 to switch. ? shows every key.`
     : touch ? 'Tap the picture to go on, or its left edge to go back.'
-      : 'Click or press → to advance. Press I to hide the notes when you present, and ? for every key.', P ? 7500 : 6500);
+      : 'Click or press → to advance. When you present, I hides the notes and T hides the timeline. ? shows every key.', P ? 7500 : 6500);
   if (innerHeight > innerWidth) { const r = $('div', 'rotate', root); r.textContent = 'Turn your phone sideways for the best view.'; addEventListener('resize', () => { if (innerWidth > innerHeight) r.remove(); }); }
 }
 
