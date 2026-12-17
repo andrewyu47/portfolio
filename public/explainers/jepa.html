@@ -17,6 +17,8 @@
   --f-mono:"Geist Mono",ui-monospace,Menlo,monospace;
   --f-serif:Newsreader,Georgia,"Times New Roman",serif;
   --f-poster:Anton,Impact,"Arial Narrow",sans-serif;
+  --aw:clamp(300px,34vw,440px);  /* the scene drawer's width; main.js sets the exact value (0 on an upright screen, where it is a sheet) */
+  --fb:56.25vw;                  /* upright screens: where the sheet starts, under the 16:9 picture; main.js sets it with the notch */
   color-scheme:dark
 }
 html,body{height:100%;margin:0;overflow:hidden;background:#000}
@@ -78,9 +80,9 @@ body.idle{cursor:none}
 .over b{font:500 13px var(--f-mono);letter-spacing:.08em;color:var(--dim)}
 .over strong{font:500 21px/1.25 var(--f-body)}
 .over span{color:var(--dim);font-size:15px;line-height:1.4}
-.help{position:absolute;right:max(24px,env(safe-area-inset-right,0px));bottom:calc(24px + env(safe-area-inset-bottom,0px));background:var(--panel);padding:20px 24px;display:grid;grid-template-columns:auto auto;gap:6px 22px;max-width:calc(100vw - 48px);font-size:15px}
+.help{position:absolute;right:max(24px,env(safe-area-inset-right,0px));bottom:calc(var(--nh,0px) + var(--bh,0px) + 12px);background:var(--panel);padding:20px 24px;display:grid;grid-template-columns:auto auto;gap:6px 22px;max-width:calc(100vw - 48px);font-size:15px}
 .help b{font:500 14px var(--f-mono);color:#fff}.help span{color:var(--dim)}
-.toast{position:absolute;left:50%;bottom:calc(34px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--panel);padding:10px 18px;font-size:15px;transition:opacity .5s;max-width:calc(100vw - 48px);text-align:center}
+.toast{position:absolute;left:50%;bottom:calc(var(--nh,0px) + var(--bh,0px) + 14px);transform:translateX(-50%);background:var(--panel);padding:10px 18px;font-size:15px;transition:opacity .5s;width:max-content;max-width:calc(100vw - 48px);box-sizing:border-box;text-align:center}
 .load{position:absolute;inset:0;background:#fff;color:#404040;display:grid;place-content:center;gap:14px;font:18px Arial,Helvetica,sans-serif}
 .load p{margin:0;text-align:center}
 .load div{width:min(320px,70vw);height:14px;border:1px solid #9a9a9a;background:#eee}
@@ -95,7 +97,113 @@ body.idle{cursor:none}
 .script .say p{font:18px/1.62 var(--f-body);margin:0 0 .7em}
 .script .x{position:fixed;top:calc(16px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));all:unset;cursor:pointer;position:fixed;padding:8px 14px;background:var(--panel);border:1px solid rgba(255,255,255,.2);font:14px var(--f-mono)}
 .rotate{position:absolute;left:16px;right:16px;top:calc(16px + env(safe-area-inset-top,0px));background:var(--panel);padding:10px 14px;font-size:14px;text-align:center}
-body.render .toast,body.render .help,body.render .notes{display:none!important}
+/* ---- ported from the Lewis decks (Ministry/Screwtape/src/shell.html): the timeline bar and the scene drawer ---- */
+#ui{--nh:0px;--bh:0px;--hi:#9fb3ff;--line:rgba(255,255,255,.12)}
+/* ---- the bar: a timeline of the parts and scenes (widths are autoplay run times), where you are, and the buttons.
+   It appears when the mouse moves or the screen is tapped and hides with the cursor, so it is never on the picture while presenting ---- */
+.bar{position:absolute;left:0;right:0;bottom:var(--nh);container-type:inline-size;
+  padding:30px max(18px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-left,0px));
+  background:linear-gradient(to top,rgba(6,7,10,.9),rgba(6,7,10,.8) calc(100% - 26px),rgba(6,7,10,0));transition:opacity .35s,transform .35s}
+body.idle .bar:not(:focus-within){opacity:0;transform:translateY(10px);pointer-events:none}
+@media (hover:hover){body.idle .bar:hover{opacity:1;transform:none;pointer-events:auto}}
+body.baroff .bar,body.baroff .bar:hover,body.baroff .bar:focus-within{opacity:0;transform:translateY(10px);pointer-events:none;visibility:hidden}
+body.reading .bar{right:var(--aw)}
+#black[style*="block"]~.bar,#black[style*="block"]~.about,#black[style*="block"]~.tip{visibility:hidden}
+.bar .bi{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px 26px}
+.tl{display:flex;gap:12px;min-width:0}
+.tl .act{display:grid;gap:5px;min-width:0;flex-basis:0;container-type:inline-size}
+.tl .actb{all:unset;cursor:pointer;display:flex;gap:7px;align-items:baseline;min-width:0;white-space:nowrap;overflow:hidden;font:500 11px/1.3 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.tl .actb b{font-weight:500;color:rgba(243,241,236,.86);flex:none}
+.tl .actb .an{overflow:hidden;text-overflow:ellipsis}
+/* each part's label fits its own width: name, then "Part 1", then "1" */
+@container (max-width:110px){.tl .actb .an{display:none}}
+@container (max-width:44px){.tl .actb .aw{display:none}}
+.tl .actb:hover,.tl .actb:hover b{color:#fff}
+.tl .act.here .actb b{color:var(--hi)}
+.tl .scs{display:flex;gap:3px}
+.tl .sc{all:unset;cursor:pointer;flex-basis:0;min-width:5px;height:22px;display:flex;align-items:center}
+.tl .sc i{display:block;position:relative;width:100%;height:4px;border-radius:2px;overflow:hidden;background:rgba(255,255,255,.2);transition:height .15s}
+.tl .sc i b{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--hi)}
+.tl .sc.past i{background:rgba(243,241,236,.62)}
+.tl .sc.here i{height:6px;box-shadow:0 0 0 1px rgba(159,179,255,.55)}
+.tl .sc:hover i,.tl .sc:focus-visible i{height:9px}
+.bar .side{display:flex;align-items:center;gap:8px;white-space:nowrap;min-width:0}
+.bar .tm{display:flex;align-items:baseline;gap:6px;min-width:0;margin-right:8px;font:500 12px/1.2 var(--f-mono);font-variant-numeric:tabular-nums;letter-spacing:.03em;color:var(--dim)}
+.bar .tm b{font-weight:500;color:var(--hi)}
+.bar .tm .tt{color:var(--txt);font:400 14px/1.2 var(--f-body);letter-spacing:0;max-width:26ch;overflow:hidden;text-overflow:ellipsis}
+body.reading .bar .tm .tt{display:none}
+.bar .side button{all:unset;cursor:pointer;flex:none;padding:9px 12px;border:1px solid rgba(255,255,255,.2);background:rgba(12,13,18,.72);font:500 12px/1 var(--f-mono);letter-spacing:.07em;text-transform:uppercase;color:var(--txt)}
+.bar .side button:hover{border-color:rgba(255,255,255,.45)}
+.bar .side button[aria-expanded=true]{border-color:var(--hi);color:#fff}
+.bar kbd,.about kbd{font:inherit;color:var(--dim);margin-left:8px}
+.bar button:focus-visible,.about :focus-visible,.over button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+body.idle .tip{visibility:hidden}
+.tip[hidden]{display:none}
+.tip{position:absolute;max-width:min(320px,calc(100vw - 16px));display:grid;gap:3px;padding:9px 12px;background:rgba(12,13,18,.96);border:1px solid var(--line);pointer-events:none;font:13px/1.35 var(--f-body);color:var(--dim)}
+.tip b{font:500 14px/1.3 var(--f-body);color:var(--txt)}
+/* a narrow bar (a phone, a small laptop, or the drawer open) stacks: the timeline gets a row of its own */
+@container (max-width:1060px){.bar .bi{grid-template-columns:minmax(0,1fr);gap:10px}.bar .side{justify-content:flex-end}.bar .tm{margin-right:auto}}
+@container (max-width:480px){.bar .tm .tc,.bar .tm .tt{display:none}.bar .side button{padding:9px 10px}}
+@media (hover:none){.bar kbd{display:none}.tl .sc{height:32px}.tl .actb{padding:4px 0}}
+@media (max-width:899px){body.reading .bar{opacity:0;pointer-events:none}body.reading .toast{bottom:calc(var(--nh,0px) + 12px + env(safe-area-inset-bottom,0px))}}
+/* ---- About this scene: a drawer from the right (a sheet from below on an upright screen), open when the deck loads.
+   While it is open the picture is a 16:9 frame beside it or above it (main.js places the canvas and the stage), never under it ---- */
+body.reading #stage{overflow:hidden}
+body.reading .toast{left:calc((100% - var(--aw)) / 2);max-width:calc(100vw - var(--aw) - 48px)}
+body.reading .help{right:calc(var(--aw) + 24px)}
+body.reading .rotate{display:none}
+body.idle .about{cursor:auto}
+.about{position:absolute;top:0;right:0;bottom:0;width:var(--aw);box-sizing:border-box;overflow:auto;overscroll-behavior:contain;outline:none;
+  padding:0 max(22px,env(safe-area-inset-right,0px)) calc(48px + env(safe-area-inset-bottom,0px)) 24px;background:#0d0e13;border-left:1px solid var(--line);
+  transform:translateX(100%);visibility:hidden;transition:transform .38s cubic-bezier(.2,.7,.2,1),visibility 0s .38s}
+.about.open{transform:none;visibility:visible;transition:transform .38s cubic-bezier(.2,.7,.2,1)}
+body.tall .about{top:var(--fb);left:0;width:auto;border-left:0;border-top:1px solid var(--line);transform:translateY(100%)}
+body.tall .about.open{transform:none}
+body.tall .about header{padding-top:16px}
+body.tall .about .x{top:14px}
+body.tall.reading .bar{opacity:0;pointer-events:none}
+body.reading .bar:focus-within{opacity:1;pointer-events:auto}
+body.tall.reading .toast{top:calc(var(--fb) - 10px);bottom:auto;transform:translate(-50%,-100%);padding:8px 14px;font-size:14px}
+body.reading .notes{right:var(--aw)}
+.about header{position:sticky;top:0;z-index:1;display:grid;gap:6px;margin:0 -2px;padding:calc(20px + env(safe-area-inset-top,0px)) 96px 14px 2px;background:#0d0e13;border-bottom:1px solid var(--line)}
+.about .k{margin:0;font:500 11px/1.3 var(--f-mono);letter-spacing:.09em;text-transform:uppercase;color:var(--dim)}
+.about h2{margin:0;font:300 25px/1.16 var(--f-display);letter-spacing:-.01em;text-wrap:balance}
+.about .pt{margin:0;font:italic 400 17px/1.3 var(--f-serif);color:#d9d4c7}
+.about .x{all:unset;cursor:pointer;position:absolute;right:2px;top:calc(18px + env(safe-area-inset-top,0px));padding:8px 10px;border:1px solid rgba(255,255,255,.2);font:500 12px/1 var(--f-mono);letter-spacing:.07em;text-transform:uppercase;color:var(--txt)}
+.about .x:hover{border-color:rgba(255,255,255,.45)}
+/* a short landscape screen (a phone on its side): the header scrolls away with the text, and Close stays in the corner */
+@media (orientation:landscape) and (max-height:500px){
+  .about header{position:static}
+  .about .x{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));background:#0d0e13}
+}
+.about h3{margin:28px 0 2px;font:500 12px/1.2 var(--f-mono);letter-spacing:.11em;text-transform:uppercase;color:var(--hi)}
+.about p{margin:0 0 .8em;font:400 16px/1.62 var(--f-body);color:var(--txt);text-wrap:pretty}
+.about .meta{margin:4px 0 4px;font:13px/1.5 var(--f-mono);color:var(--dim)}
+.about .beat{margin:14px 0 0;padding:10px 0 2px 16px;border-left:2px solid var(--line)}
+.about .beat.now{border-left-color:var(--hi)}
+.bn,.about .bn{margin:0 0 6px;font:500 11px/1.2 var(--f-mono);letter-spacing:.09em;text-transform:uppercase;color:var(--dim)}
+.about .beat.now .bn{color:var(--hi)}
+.about .beat.now .bn::after{content:"  ·  on screen now"}
+.about .scr{margin:0 0 8px;font:13px/1.5 var(--f-mono);letter-spacing:.02em;color:var(--hi)}
+.about .say p{font-size:16px}
+@media (prefers-reduced-motion:reduce){.about,.about.open,.bar{transition:none}}
+/* ---- the overview, by part ---- */
+.over .ohd{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;position:relative;padding-right:120px}
+.over .ohd h2{margin:0}
+.over .ohd p{margin:0;color:var(--dim);font-size:15px}
+.over .ohd .x{position:absolute;right:0;top:0;min-height:0;padding:9px 14px;border:1px solid rgba(255,255,255,.2);background:none;font:14px var(--f-mono)}
+.over .acth{grid-column:1/-1;min-height:auto;margin-top:20px;padding:18px 2px 4px;border:0;border-top:1px solid rgba(255,255,255,.16);background:none;gap:6px}
+.over .acth:hover,.over .acth:focus-visible{border-color:var(--hi);background:none}
+.over .acth b{color:var(--hi)}
+.over .acth strong{font:300 26px/1.15 var(--f-display);letter-spacing:-.01em}
+.over .acth:hover strong{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px}
+.over .acth span{font-size:16px;max-width:70ch}
+@media (max-width:600px){.over{padding:28px max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px))}.over .ohd{padding-right:0;padding-top:46px}}
+/* ---- the script view: parts and spoken time ---- */
+.script .act{margin:72px 0 0;font:500 12px/1.2 var(--f-mono);letter-spacing:.11em;text-transform:uppercase;color:var(--hi)}
+.script .act+h2{margin-top:12px}
+.script .sub{margin:-6px 0 14px;font:13px/1.5 var(--f-mono);color:var(--dim)}
+body.render .toast,body.render .help,body.render .notes,body.render .bar,body.render .about{display:none!important}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
 <canvas id="gl" tabindex="0" aria-label="Predicting the World, a presentation. Press the right arrow to advance, or S to read the full script."></canvas>
@@ -722,9 +830,12 @@ void main(){vec3 b=iBase;float s=iSeed;vec3 p=b;float sz=uSize;float a=uA;vec3 t
   m.frustumCulled = false; m.u = u; return m;
 }
 
-// ===== ui.js : loader, keys, notes, presenter window, overview, script view =====
+// ===== ui.js : loader, keys, notes, presenter window, overview (by part), script view, the bar (timeline), the scene drawer =====
+// The bar and the drawer are ported from the Lewis decks (Ministry/Screwtape/src/ui.js). This deck has no per-scene write-ups,
+// so the drawer shows the scene's header and its talk script only.
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const paras = t => t ? t.split(/\n\n+/).map(p => `<p>${esc(p)}</p>`).join('') : '';
+const pad2 = n => String(n).padStart(2, '0');
 function loader() {
   const el = $('div', 'load', document.getElementById('ui')); el.innerHTML = '<p>Opening presentation</p><div><i></i></div>';
   const i = el.querySelector('i'); return { set: p => i.style.width = Math.round(p * 100) + '%', done: () => el.remove() };
@@ -732,29 +843,81 @@ function loader() {
 function attachUI(deck, audio) {
   const root = document.getElementById('ui'), black = document.getElementById('black');
   let notesEl = null, overEl = null, helpEl = null, scriptEl = null, pw = null, t0 = null;
+  const touch = matchMedia('(hover: none)').matches;
   const toast = (msg, ms = 2400) => { const t = $('div', 'toast', root); t.textContent = msg; t.setAttribute('role', 'status'); setTimeout(() => { t.style.opacity = 0; setTimeout(() => t.remove(), 600); }, ms); };
-  const noteOf = () => { const i = deck.info(); return (NOTES[i.id] || [])[i.beat] || ''; };
+  const noteFor = (id, b) => (NOTES[id] || [])[b] || '';
+  const noteOf = () => { const i = deck.info(); return noteFor(i.id, i.beat); };
   const fmt = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
   const clock = () => t0 ? fmt((performance.now() - t0) / 1000) : '0:00';
   const nextText = () => { const r = deck.R[deck.cur], s = r.s, bt = s.beat < s.n - 1 ? r.def.beats[s.beat + 1] : deck.R[deck.cur + 1]?.def.beats[0]; return bt ? (bt.say || []).map(itemText).join(' / ').replace(/\n/g, ' ').slice(0, 180) : ''; };
-  function renderNotes() { if (!notesEl) return; const i = deck.info(); notesEl.innerHTML = `<div>${paras(noteOf()) || '<p>No notes for this moment.</p>'}</div><div class="meta">${String(i.i + 1).padStart(2, '0')} / ${deck.R.length}  ${esc(i.title)}<br>beat ${i.beat + 1} of ${i.n}<br><span id="clk">${clock()}</span></div>`; }
-  const toggleNotes = () => { if (notesEl) { notesEl.remove(); notesEl = null; } else { notesEl = $('div', 'notes', root); renderNotes(); } };
+
+  // ---- timing: every scene's run time on autoplay (its entry transition plus each beat's autoplay time), and the parts (ACTS, main.js) ----
+  const TM = new Map(deck.R.map(r => { const beats = r.def.beats.map((_, b) => deck.autoTime(r, b)), enter = r.def.enterDur || 1.3; return [r.def.id, { enter, beats, total: enter + beats.reduce((a, x) => a + x, 0) }]; }));
+  const secsOf = i => TM.get(deck.R[i].def.id).total;
+  const startOf = i => { let s = 0; for (let k = 0; k < i; k++) s += secsOf(k); return s; };
+  const total = deck.R.reduce((a, r) => a + TM.get(r.def.id).total, 0);
+  const acts = (typeof ACTS !== 'undefined' && ACTS.length ? ACTS : [{ name: 'All scenes', from: deck.R[0].def.id }])
+    .map(a => ({ ...a, start: deck.R.findIndex(r => r.def.id === a.from) })).filter(a => a.start >= 0).sort((a, b) => a.start - b.start);
+  acts[0].start = 0;
+  acts.forEach((a, k) => { a.n = k + 1; a.end = k + 1 < acts.length ? acts[k + 1].start : deck.R.length; a.secs = 0; for (let i = a.start; i < a.end; i++) a.secs += secsOf(i); });
+  const multi = acts.length > 1;   // one act: no act labels anywhere, just the scenes
+  const actOf = i => acts.find(a => i >= a.start && i < a.end);
+  const elapsed = () => { const i = deck.info(), r = deck.R[i.i], t = TM.get(i.id); let s = startOf(i.i) + t.enter; for (let b = 0; b < i.beat; b++) s += t.beats[b]; return s + Math.min(t.beats[i.beat], r.s.since[i.beat] || 0); };
+  const words = id => (NOTES[id] || []).reduce((a, t) => a + (t.match(/\S+/g) || []).length, 0);
+  const spoken = id => { const m = Math.round(words(id) / 140 * 2) / 2; return m < 1 ? 'under a minute' : `about ${Math.floor(m)}${m % 1 ? '½' : ''} minute${m > 1 ? 's' : ''}`; };
+
+  // ---- shared by the drawer and the script view ----
+  function beatHTML(r, b) {
+    const scr = (r.def.beats[b].say || []).map(it => esc(itemText(it).replace(/\n/g, ' '))).join('  /  ');
+    return `<div class="beat" data-b="${b}"><p class="bn">Beat ${b + 1}</p>${scr ? `<p class="scr">${scr}</p>` : ''}<div class="say">${paras(noteFor(r.def.id, b))}</div></div>`;
+  }
+
+  function renderNotes() { if (!notesEl) return; const i = deck.info(); notesEl.innerHTML = `<div>${paras(noteOf()) || '<p>No notes for this moment.</p>'}</div><div class="meta">${pad2(i.i + 1)} / ${deck.R.length}  ${esc(i.title)}<br>beat ${i.beat + 1} of ${i.n}<br><span id="clk">${clock()}</span></div>`; }
+  // the bar sits on top of the notes when they are open (--nh), and the toast and help sit above the bar (--bh)
+  const RO = typeof ResizeObserver !== 'undefined' ? ResizeObserver : null;
+  const nro = RO && new RO(() => root.style.setProperty('--nh', (notesEl ? notesEl.offsetHeight : 0) + 'px'));
+  const toggleNotes = () => {
+    if (notesEl) { nro?.unobserve(notesEl); notesEl.remove(); notesEl = null; root.style.setProperty('--nh', '0px'); }
+    else { notesEl = $('div', 'notes', root); renderNotes(); nro?.observe(notesEl); root.style.setProperty('--nh', notesEl.offsetHeight + 'px'); }
+  };
+  // a mouse click on a control leaves the focus where the presenter's keys expect it; a keyboard press keeps it on the control
+  const settle = (e, el) => { if (e && e.detail > 0) { el?.blur(); cv.focus({ preventScroll: true }); } };
+
+  // ---- the overview: every scene, grouped by part, with run times. Click a scene or a part to go straight there ----
   function toggleOver() {
     if (overEl) { overEl.remove(); overEl = null; return; }
-    overEl = $('div', 'over', root); $('h2', null, overEl).textContent = 'All scenes';
-    deck.R.forEach((r, i) => { const b = $('button', null, overEl); b.setAttribute('aria-current', String(i === deck.cur)); const first = r.def.beats.flatMap(bt => bt.say || []).find(it => it.t)?.t || '';
-      b.innerHTML = `<b>${String(i + 1).padStart(2, '0')}</b><strong>${esc(r.def.title)}</strong><span>${esc(first.replace(/\n/g, ' ').slice(0, 96))}</span>`; b.onclick = () => { deck.jump(i); toggleOver(); }; });
-    overEl.querySelector('button[aria-current=true]')?.focus();
+    overEl = $('div', 'over', root); overEl.setAttribute('role', 'dialog'); overEl.setAttribute('aria-label', 'All scenes');
+    const hd = $('div', 'ohd', overEl);
+    hd.innerHTML = `<h2>All scenes</h2><p>${multi ? `${acts.length} parts, ` : ''}${deck.R.length} scenes, about ${Math.round(total / 60)} minutes if it plays by itself. Pick ${multi ? 'a part or ' : ''}a scene to go straight there.</p>`;
+    const x = $('button', 'x', hd); x.type = 'button'; x.textContent = 'Close (O)'; x.onclick = toggleOver;
+    const go = (i, ev) => { deck.jump(i); toggleOver(); settle(ev); };
+    acts.forEach(a => {
+      if (multi) { const h = $('button', 'acth', overEl); h.type = 'button'; h.dataset.act = a.n;
+        h.innerHTML = `<b>Part ${a.n} · scenes ${a.start + 1} to ${a.end} · ${fmt(a.secs)}</b><strong>${esc(a.name)}</strong>${a.line ? `<span>${esc(a.line)}</span>` : ''}`; h.onclick = ev => go(a.start, ev); }
+      for (let i = a.start; i < a.end; i++) {
+        const r = deck.R[i], b = $('button', 'card', overEl); b.type = 'button'; b.dataset.i = i; b.setAttribute('aria-current', String(i === deck.cur));
+        const first = r.def.beats.flatMap(bt => bt.say || []).find(it => it.t)?.t || '';
+        b.innerHTML = `<b>${pad2(i + 1)} · ${fmt(secsOf(i))}</b><strong>${esc(r.def.title)}</strong><span>${esc(first.replace(/\n/g, ' ').slice(0, 96))}</span>`;
+        b.onclick = ev => go(i, ev);
+      }
+    });
+    overEl.querySelector('button[aria-current=true]')?.focus({ preventScroll: true }); overEl.querySelector('button[aria-current=true]')?.scrollIntoView({ block: 'center' });
   }
   function toggleHelp() {
     if (helpEl) { helpEl.remove(); helpEl = null; return; } helpEl = $('div', 'help', root);
-    [['→  Space  click', 'Next'], ['←  right-click', 'Back'], ['A', 'Play by itself'], ['N', 'Speaker notes'], ['P', 'Presenter window'], ['S', 'Full script'], ['O', 'All scenes'], ['M', 'Sound on or off'], ['F', 'Full screen'], ['B', 'Black screen'], ['Home  End', 'First or last scene']]
+    [['→  Space  click', 'Next'], ['←  right-click', 'Back'], ['A', 'Play by itself'], ['I', 'Show or hide the talk script for this scene'], ['N', 'Speaker notes'], ['P', 'Presenter window'], ['S', 'Full script'], ['O', multi ? 'All scenes, by part' : 'All scenes'], [touch ? 'Tap the bottom' : 'Move the mouse', multi ? 'Timeline: jump to any part or scene' : 'Timeline: jump to any scene'], ['T', 'Hide or show the timeline'], ['M', 'Sound on or off'], ['F', 'Full screen'], ['B', 'Black screen'], ['Home  End', 'First or last scene']]
       .forEach(([k, v]) => { $('b', null, helpEl).textContent = k; $('span', null, helpEl).textContent = v; });
   }
   function scriptHTML() {
-    let h = '<article><h1>Predicting the World</h1><p class="lede">The full talk. Blue lines are what appears on screen; the paragraphs under them are what to say.</p>';
-    deck.R.forEach((r, i) => { h += `<h2>${String(i + 1).padStart(2, '0')}  ${esc(r.def.title)}</h2>`;
-      r.def.beats.forEach((bt, b) => { const scr = (bt.say || []).map(it => esc(itemText(it).replace(/\n/g, ' '))).join('  /  '); h += `<div class="beat">${scr ? `<p class="scr">${scr}</p>` : ''}<div class="say">${paras((NOTES[r.def.id] || [])[b] || '')}</div></div>`; }); });
+    let h = '<article><h1>Predicting the World</h1><p class="lede">The full talk, scene by scene. Blue lines are what appears on screen. The paragraphs under them are what to say.</p>';
+    acts.forEach(a => {
+      if (multi) h += `<p class="act">Part ${a.n} · ${esc(a.name)}</p>`;
+      for (let i = a.start; i < a.end; i++) {
+        const r = deck.R[i];
+        h += `<h2>${pad2(i + 1)}  ${esc(r.def.title)}</h2><p class="sub">${spoken(r.def.id)} spoken</p>`;
+        r.def.beats.forEach((bt, b) => { h += beatHTML(r, b); });
+      }
+    });
     return h + '</article>';
   }
   function toggleScript() { if (scriptEl) { scriptEl.remove(); scriptEl = null; return; } scriptEl = $('div', 'script', root); scriptEl.innerHTML = scriptHTML(); const x = $('button', 'x', scriptEl); x.textContent = 'Close (S)'; x.onclick = toggleScript; }
@@ -766,29 +929,138 @@ function attachUI(deck, audio) {
     pw.document.onkeydown = key; syncPW();
   }
   function syncPW() { if (!pw || pw.closed) return; const i = deck.info(), d = pw.document; d.getElementById('m').textContent = `${i.i + 1}/${deck.R.length}  ${i.title}  ·  beat ${i.beat + 1}/${i.n}  ·  ${clock()}`; d.getElementById('n').innerHTML = paras(noteOf()); const nx = nextText(); d.getElementById('nx').textContent = nx ? 'Next: ' + nx : ''; }
+
+  // ---- the bar: a timeline of the parts and scenes (widths are run times), where you are, About this scene, Hide, All scenes.
+  //      It shows when the mouse moves or the screen is tapped and hides with the cursor, so it never sits on the picture while presenting.
+  const bar = $('div', 'bar', root), bi = $('div', 'bi', bar);
+  if (!multi) bar.classList.add('one');
+  const tl = $('nav', 'tl', bi); tl.setAttribute('aria-label', multi ? 'Timeline of the talk: parts and scenes' : 'Timeline of the talk: scenes');
+  const segs = [], actEls = [];
+  acts.forEach(a => {
+    const g = $('div', 'act', tl); g.style.flexGrow = a.secs.toFixed(1); actEls.push(g);
+    if (multi) {
+      const ab = $('button', 'actb', g); ab.type = 'button'; ab.innerHTML = `<b><span class="aw">Part </span>${a.n}</b><span class="an">${esc(a.name)}</span>`;
+      ab.setAttribute('aria-label', `Part ${a.n}, ${a.name}: scenes ${a.start + 1} to ${a.end}, about ${fmt(a.secs)}. Go to its first scene.`);
+      ab.onclick = e => { deck.jump(a.start); settle(e, ab); };
+      tip(ab, () => `<b>Part ${a.n} · ${esc(a.name)}</b><span>Scenes ${a.start + 1} to ${a.end} · about ${fmt(a.secs)}</span>`);
+    }
+    const row = $('div', 'scs', g);
+    for (let i = a.start; i < a.end; i++) {
+      const r = deck.R[i], b = $('button', 'sc', row); b.type = 'button'; b.dataset.i = i; b.style.flexGrow = secsOf(i).toFixed(1); b.innerHTML = '<i><b></b></i>';
+      b.setAttribute('aria-label', `Scene ${i + 1}, ${r.def.title}, about ${fmt(secsOf(i))}`);
+      b.onclick = e => { deck.jump(i); settle(e, b); };
+      tip(b, () => `<b>${pad2(i + 1)} · ${esc(r.def.title)}</b><span>about ${fmt(secsOf(i))} on autoplay</span>`);
+      segs.push(b);
+    }
+  });
+  const side = $('div', 'side', bi), tm = $('span', 'tm', side);
+  const abtBtn = $('button', 'abt', side); abtBtn.type = 'button'; abtBtn.setAttribute('aria-controls', 'about'); abtBtn.setAttribute('aria-expanded', 'false'); abtBtn.innerHTML = 'About this scene<kbd>I</kbd>';
+  const hidBtn = $('button', 'hid', side); hidBtn.type = 'button'; hidBtn.innerHTML = 'Hide<kbd>T</kbd>'; hidBtn.setAttribute('aria-label', 'Hide the timeline (T brings it back)'); hidBtn.onclick = () => setBar(false);
+  const allBtn = $('button', 'all', side); allBtn.type = 'button'; allBtn.innerHTML = 'All scenes<kbd>O</kbd>'; allBtn.onclick = e => { toggleOver(); if (e.detail > 0) allBtn.blur(); };
+  const bro = RO && new RO(() => root.style.setProperty('--bh', bar.offsetHeight + 'px')); bro?.observe(bar); root.style.setProperty('--bh', bar.offsetHeight + 'px');
+  // one tooltip for the whole bar, above whatever the pointer or the keyboard is on
+  function tip(el, html) {
+    const show = () => { const t = root.querySelector('.tip') || $('div', 'tip', root); t.setAttribute('role', 'tooltip'); t.innerHTML = html(); t.hidden = false;
+      const r = el.getBoundingClientRect(), w = t.offsetWidth; t.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px'; t.style.top = (r.top - t.offsetHeight - 8) + 'px'; };
+    const hide = () => { const t = root.querySelector('.tip'); if (t) t.hidden = true; };
+    el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') show(); }); el.addEventListener('pointerleave', hide);
+    el.addEventListener('focus', () => { if (el.matches(':focus-visible')) show(); }); el.addEventListener('blur', hide); el.addEventListener('click', hide);
+  }
+  function syncBar() {
+    const i = deck.info(), r = deck.R[i.i], t = TM.get(i.id), within = Math.min(1, (elapsed() - startOf(i.i)) / t.total);
+    segs.forEach((b, k) => { b.classList.toggle('past', k < i.i); b.classList.toggle('here', k === i.i); b.firstChild.firstChild.style.width = k === i.i ? (within * 100).toFixed(1) + '%' : ''; if (k === i.i) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); });
+    actEls.forEach((g, k) => g.classList.toggle('here', acts[k] === actOf(i.i)));
+    tm.innerHTML = `<span><b>${pad2(i.i + 1)}</b>/${deck.R.length}</span><span class="tt">${esc(r.def.title)}</span><span class="tc">${fmt(elapsed())} of ${fmt(total)}</span>`;
+  }
+
+  // ---- About this scene: a drawer with the talk script for the scene on screen.
+  //      Open when the deck loads, and one switch for the whole talk: while open it follows the talk from scene to scene, and once
+  //      closed (I, Escape, Close) it stays closed, so a presenter shuts it once. While it is open the picture moves aside (main.js frame()).
+  const aboutEl = $('aside', 'about', root); aboutEl.id = 'about'; aboutEl.tabIndex = -1; aboutEl.setAttribute('aria-label', 'About this scene');
+  let aboutId = null, lastId = null;
+  const isOpen = () => aboutEl.classList.contains('open');
+  function renderAbout() {
+    const i = deck.info(), r = deck.R[i.i], a = actOf(i.i), t = TM.get(i.id); aboutId = i.id;
+    aboutEl.innerHTML = `<header><p class="k">Scene ${pad2(i.i + 1)} of ${deck.R.length}${a && multi ? ` · Part ${a.n}` : ''}</p><h2>${esc(r.def.title)}</h2>${a && multi && a.name !== r.def.title ? `<p class="pt">${esc(a.name)}</p>` : ''}<button type="button" class="x">Close<kbd>I</kbd></button></header>`
+      + `<section class="talk"><h3>The talk script</h3><p class="meta">${r.def.beats.length} beats · ${spoken(i.id)} spoken · ${fmt(t.total)} on autoplay.</p>${r.def.beats.map((_, b) => beatHTML(r, b)).join('')}</section>`;
+    const x = aboutEl.querySelector('.x'); x.setAttribute('aria-label', 'Hide the talk script'); x.onclick = e => { setAbout(false); if (e.detail === 0) abtBtn.focus(); else settle(e, x); };
+    aboutEl.scrollTop = 0; markBeat(false);
+  }
+  function markBeat(follow = true) {
+    const b = deck.info().beat, prev = aboutEl.querySelector('.beat.now'), cur = aboutEl.querySelector(`.beat[data-b="${b}"]`);
+    if (prev === cur) return;
+    // follow along only if the reader was already looking at the beat that was playing
+    const box = aboutEl.getBoundingClientRect(), pr = prev?.getBoundingClientRect(), seen = pr && pr.bottom > box.top + 60 && pr.top < box.bottom;
+    prev?.classList.remove('now'); prev?.removeAttribute('aria-current'); cur?.classList.add('now'); cur?.setAttribute('aria-current', 'step');
+    if (follow && seen && cur) cur.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+  function setAbout(on) {
+    root.querySelector('.tip')?.setAttribute('hidden', '');
+    if (on && aboutId !== deck.info().id) renderAbout(); else if (on) markBeat(false);
+    aboutEl.classList.toggle('open', on); abtBtn.setAttribute('aria-expanded', String(on)); document.body.classList.toggle('reading', on);
+    deck.fit?.();
+  }
+  abtBtn.onclick = e => { setAbout(!isOpen()); settle(e, abtBtn); };
+  // ---- T hides the timeline for good (moving the mouse no longer brings it back) until T again, or a tap at the bottom edge on a touch screen
+  const barOn = () => !document.body.classList.contains('baroff');
+  function setBar(on) {
+    document.body.classList.toggle('baroff', !on); root.querySelector('.tip')?.setAttribute('hidden', '');
+    if (!on && bar.contains(document.activeElement)) document.activeElement.blur();
+    toast(on ? 'Timeline on' : touch ? 'Timeline hidden. Tap the bottom edge to bring it back.' : 'Timeline hidden. Press T to bring it back.');
+  }
+
   setInterval(() => { const c = document.getElementById('clk'); if (c) c.textContent = clock(); syncPW(); }, 1000);
-  deck.on('move', () => { renderNotes(); syncPW(); const i = deck.info(); try { history.replaceState(null, '', '#' + i.id + (i.beat ? '-' + (i.beat + 1) : '')); } catch (e) {} });
+  setInterval(() => { if (!document.body.classList.contains('idle') || bar.matches(':focus-within')) syncBar(); }, 250);
+  deck.on('move', () => {
+    renderNotes(); syncPW(); syncBar(); root.querySelector('.tip')?.setAttribute('hidden', ''); const i = deck.info();
+    try { history.replaceState(null, '', '#' + i.id + (i.beat ? '-' + (i.beat + 1) : '')); } catch (e) {}
+    if (i.id !== lastId) { lastId = i.id; if (isOpen()) renderAbout(); }
+    else if (isOpen()) markBeat();
+  });
   function key(e) {
-    if (e.metaKey || e.ctrlKey || e.altKey) return; const k = e.key; audio.unlock(); if (!t0) t0 = performance.now();
+    if (e.metaKey || e.ctrlKey || e.altKey) return; const k = e.key, t = e.target; audio.unlock(); if (!t0) t0 = performance.now();
+    // a focused control keeps its own Enter and Space; inside the open drawer the scrolling keys scroll it (← and → still move the talk)
+    if (t && t.closest && root.contains(t)) {
+      if ((k === 'Enter' || k === ' ') && t.closest('button, a, summary')) return;
+      if (aboutEl.contains(t) && ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(k)) return;
+    }
     if (scriptEl && !['s', 'S', 'Escape'].includes(k)) return;
     if (['ArrowRight', 'ArrowDown', ' ', 'PageDown', 'Enter'].includes(k)) { e.preventDefault(); if (!e.repeat) deck.advance(); }
     else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(k)) { e.preventDefault(); if (!e.repeat) deck.back(); }
     else if (k === 'Home') deck.jump(0); else if (k === 'End') deck.jump(deck.R.length - 1);
     else if (k === 'a' || k === 'A') { deck.auto = !deck.auto; toast(deck.auto ? 'Playing by itself' : 'Manual'); }
     else if (k === 'm' || k === 'M') { audio.mute(!audio.muted); toast(audio.muted ? 'Sound off' : 'Sound on'); }
+    else if (k === 'i' || k === 'I') setAbout(!isOpen());
+    else if (k === 't' || k === 'T') setBar(!barOn());
     else if (k === 'n' || k === 'N') toggleNotes(); else if (k === 'p' || k === 'P') openPW(); else if (k === 'o' || k === 'O') toggleOver(); else if (k === 's' || k === 'S') toggleScript();
     else if (k === 'f' || k === 'F') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => toast('Full screen is not available here.')); }
     else if (k === 'b' || k === 'B' || k === '.') black.style.display = black.style.display === 'block' ? 'none' : 'block';
     else if (k === '?' || k === 'h' || k === 'H') toggleHelp();
-    else if (k === 'Escape') { if (overEl) toggleOver(); if (helpEl) toggleHelp(); if (scriptEl) toggleScript(); }
+    else if (k === 'Escape') { if (overEl || helpEl || scriptEl) { if (overEl) toggleOver(); if (helpEl) toggleHelp(); if (scriptEl) toggleScript(); } else if (isOpen()) setAbout(false); }
   }
   addEventListener('keydown', key);
   const cv = document.getElementById('gl');
-  cv.addEventListener('pointerup', e => { if (e.button === 2) return; audio.unlock(); if (!t0) t0 = performance.now(); if (e.clientX < innerWidth * .18) deck.back(); else deck.advance(); });
+  // on a touch screen a tap at the bottom edge while the bar is hidden only brings the bar back; every other tap moves the talk as before
+  let downIdle = false; addEventListener('pointerdown', e => { downIdle = e.pointerType !== 'mouse' && (document.body.classList.contains('idle') || !barOn()); }, true);
+  // and the tap that wakes the bar must not also press whatever bar button just appeared under the finger. Only the bar's: the drawer
+  // doesn't hide with the cursor, so a tap in it is always meant. A mouse can't hit a hidden button.
+  addEventListener('click', e => { if (e.detail > 0 && downIdle && bar.contains(e.target)) { e.preventDefault(); e.stopPropagation(); } downIdle = false; }, true);
+  // a click or tap on the picture moves the talk, and its left edge goes back. While the drawer is open the dark bands around the picture count too.
+  const tapMove = e => {
+    if (e.button === 2) return; audio.unlock(); if (!t0) t0 = performance.now();
+    if (e.pointerType !== 'mouse' && downIdle && e.clientY > innerHeight - 110) { if (!barOn()) setBar(true); return; }
+    const r = cv.getBoundingClientRect(); if (e.clientX - r.left < r.width * .18) deck.back(); else deck.advance();
+  };
+  cv.addEventListener('pointerup', tapMove); document.body.addEventListener('pointerup', e => { if (e.target === document.body) tapMove(e); });
   cv.addEventListener('contextmenu', e => { e.preventDefault(); deck.back(); });
-  let idle; const wake = () => { document.body.classList.remove('idle'); clearTimeout(idle); idle = setTimeout(() => document.body.classList.add('idle'), 2200); }; addEventListener('pointermove', wake); wake();
+  document.body.addEventListener('contextmenu', e => { if (e.target === document.body) { e.preventDefault(); deck.back(); } });
+  let idle, lastType = 'mouse';
+  const wake = (e, ms) => { if (e && e.pointerType) lastType = e.pointerType; document.body.classList.remove('idle'); clearTimeout(idle); idle = setTimeout(() => document.body.classList.add('idle'), ms || (lastType === 'mouse' ? 2200 : 4000)); };
+  addEventListener('pointermove', e => wake(e)); addEventListener('pointerdown', e => wake(e)); wake(null, 6500);
   addEventListener('hashchange', () => { const m = /^#([a-z]+)(?:-(\d+))?$/.exec(location.hash); if (m) { const i = deck.info(), b = m[2] ? +m[2] - 1 : 0; if (m[1] !== i.id || b !== i.beat) deck.jump(m[1], b); } });
-  toast('Click or press → to advance. A plays it by itself. S opens the script. ? shows every key.', 6500);
+  syncBar(); lastId = deck.info().id; setAbout(true);
+  toast(touch ? 'Tap the picture to go on, or its left edge to go back.'
+    : 'Click or press → to advance. When you present, I hides the talk script and T hides the timeline. ? shows every key.', 6500);
   if (innerHeight > innerWidth) { const r = $('div', 'rotate', root); r.textContent = 'Turn your phone sideways for the best view.'; addEventListener('resize', () => { if (innerWidth > innerHeight) r.remove(); }); }
 }
 
@@ -1526,6 +1798,13 @@ const sources = {
 
 // ===== main.js : boot =====
 const SCENES = [opener, chatbot, pixels, watching, jepa, versus, ahead, search, shortcut, results, claim, words, copy, possible, missing, verdict, sources];
+// The timeline bar and the overview group the scenes into parts. These follow the deck's own files: eli1.js (what JEPA is),
+// eli2.js (INTACT: acting without searching), eli3.js (the claim and what it rests on). ui.js falls back to one part if this is empty.
+const ACTS = [
+  { name: 'Learning by watching', from: 'open' },
+  { name: 'Acting without searching', from: 'versus' },
+  { name: 'The claim', from: 'claim' },
+];
 (async function boot() {
   if (RENDER) document.body.classList.add('render');
   const ld = RENDER ? null : loader();
@@ -1538,18 +1817,36 @@ const SCENES = [opener, chatbot, pixels, watching, jepa, versus, ahead, search, 
   const audio = new Sound(), deck = new Deck(SCENES, audio); audio.clock = () => deck.clock;
   const composer = new EffectComposer(renderer), dp = new DeckPass(deck), bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .6, .5, .75);
   composer.addPass(dp); composer.addPass(bloom); composer.addPass(new OutputPass());
-  const stage = document.getElementById('stage');
+  const stage = document.getElementById('stage'), de = document.documentElement;
+  // a phone's safe-area insets (notch, home bar), measured, because script can't read CSS env()
+  const probe = $('div', null, document.body); probe.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
+  const insets = () => { const s = getComputedStyle(probe), n = v => parseFloat(v) || 0; return { t: n(s.paddingTop), r: n(s.paddingRight), b: n(s.paddingBottom), l: n(s.paddingLeft) }; };
+  // Where the picture goes (ported from the Lewis decks): the whole window, or, while the scene drawer is open (body.reading, set by
+  // ui.js), a 16:9 frame beside the drawer, or above it on an upright screen. So the drawer never covers the slide.
+  // The drawer's width (--aw) and the top of the upright sheet (--fb) are set here too, so the frame and the drawer always agree.
+  function frame() {
+    if (RENDER) return { x: 0, y: 0, w: 1920, h: 1080 };
+    const W = innerWidth, H = innerHeight, s = insets(), tall = H >= W, aw = tall ? 0 : Math.round(Math.min(440, Math.max(300, W * .34)));
+    const pw = W - s.l - s.r, ph = Math.round(pw * 9 / 16);
+    document.body.classList.toggle('tall', tall); de.style.setProperty('--aw', aw + 'px'); de.style.setProperty('--fb', Math.round(s.t + ph) + 'px');
+    if (!document.body.classList.contains('reading')) return null;
+    if (tall) return { x: s.l, y: s.t, w: pw, h: ph };
+    const aW = W - aw - s.l, aH = H - s.t - s.b, w = Math.min(aW, Math.round(aH * 16 / 9)), h = Math.round(w * 9 / 16);
+    return { x: s.l + Math.round((aW - w) / 2), y: s.t + Math.round((aH - h) / 2), w, h };
+  }
   function resize() {
-    const W = RENDER ? 1920 : innerWidth, Hh = RENDER ? 1080 : innerHeight; view.W = W; view.H = Hh; view.k = Math.min(W / SW, Hh / SH); view.ox = (W - SW * view.k) / 2; view.oy = (Hh - SH * view.k) / 2;
-    stage.style.transform = `translate(${view.ox}px,${view.oy}px) scale(${view.k})`;
+    const f = frame(), x = f ? f.x : 0, y = f ? f.y : 0, W = f ? f.w : innerWidth, Hh = f ? f.h : innerHeight;
+    view.W = W; view.H = Hh; view.k = Math.min(W / SW, Hh / SH); view.ox = (W - SW * view.k) / 2; view.oy = (Hh - SH * view.k) / 2;
+    if (!RENDER) Object.assign(canvas.style, f ? { left: x + 'px', top: y + 'px', width: W + 'px', height: Hh + 'px' } : { left: '', top: '', width: '', height: '' });
+    stage.style.transform = `translate(${x + view.ox}px,${y + view.oy}px) scale(${view.k})`;
     const dpr = RENDER ? 1 : Math.min(devicePixelRatio || 1, 1.5); renderer.setPixelRatio(dpr); renderer.setSize(W, Hh, false); composer.setPixelRatio(dpr); composer.setSize(W, Hh);
     GU.uPR.value = dpr * Hh / 1080; deck.R.forEach(r => r.inst && fitCam(r.inst.camera));
   }
-  resize(); addEventListener('resize', resize);
+  resize(); addEventListener('resize', resize); deck.fit = resize; // ui.js calls deck.fit() when the drawer opens or closes
   await deck.init(renderer, p => ld?.set(p)); resize();
   const render = () => { const tr = deck.tr, A = deck.R[tr ? tr.from : deck.cur], B = tr ? deck.R[tr.to] : A, p = tr ? E.io(tr.p) : 0;
     bloom.strength = lerp(A.look.bloom[0], B.look.bloom[0], p); bloom.radius = lerp(A.look.bloom[1], B.look.bloom[1], p); bloom.threshold = lerp(A.look.bloom[2], B.look.bloom[2], p); composer.render(); };
-  window.__deck = deck;
+  window.__deck = deck; window.__notes = NOTES;
   if (RENDER) {
     deck.go(0, { instant: true });
     window.__step = (n = 1) => { for (let i = 0; i < n; i++) deck.step(1 / FPS); render(); const f = deck.info(); return { done: deck.done, clock: deck.clock, id: f.id, beat: f.beat }; };
