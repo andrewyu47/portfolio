@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>C.S. Lewis Decks</title>
+<meta name="description" content="Seven visual talks through C.S. Lewis, one per book or essay.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&family=Unbounded:wght@300&display=swap">
+<style>
+:root{
+  --bg:#0c0e14; --ink:#f2f1ed; --dim:#a3a8b4; --line:#2a2e38; --amber:#e3b66b;
+  --display:Unbounded,"Arial Black",system-ui,sans-serif;
+  --body:Geist,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --wide:"Geist Mono",ui-monospace,Menlo,monospace;
+  --quote:Newsreader,Georgia,serif;
+}
+@media (prefers-color-scheme: light){
+  :root{ --bg:#fbfbf9; --ink:#15161a; --dim:#5d6270; --line:#dcdde2; --amber:#8a5a12; }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);line-height:1.5;-webkit-font-smoothing:antialiased}
+main{max-width:760px;margin:0 auto;padding:64px 16px 72px}
+.label{font-family:var(--wide);font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin:0 0 14px}
+h1{font-family:var(--display);font-weight:300;letter-spacing:-.03em;font-size:clamp(32px,6vw,52px);line-height:1.08;margin:0 0 16px}
+h1 em{font-family:var(--quote);font-style:italic;font-weight:400;letter-spacing:0;color:var(--amber)}
+.lede{color:var(--dim);font-size:17px;margin:0 0 40px;max-width:54ch}
+ol{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+li{border-bottom:1px solid var(--line)}
+a.deck{display:grid;grid-template-columns:1fr auto;gap:2px 20px;align-items:baseline;padding:20px 0;color:inherit;text-decoration:none}
+a.deck:focus-visible{outline:2px solid var(--amber);outline-offset:4px}
+.title{font-family:var(--quote);font-size:25px;line-height:1.2}
+a.deck:hover .title,a.deck:focus-visible .title{color:var(--amber)}
+.go{font-family:var(--wide);font-size:13px;color:var(--dim);white-space:nowrap}
+a.deck:hover .go{color:var(--amber)}
+.src{grid-column:1/-1;font-family:var(--wide);font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--amber)}
+.what{grid-column:1/-1;color:var(--dim);font-size:15px;margin-top:4px}
+.keys{margin-top:36px;color:var(--dim);font-size:14px}
+kbd{font-family:var(--wide);font-size:12px;border:1px solid var(--line);border-radius:3px;padding:0 5px}
+@media (hover:none){ .keys{display:none} }
+@media (max-width:480px){ main{padding-top:44px} .title{font-size:22px} }
+</style>
+</head>
+<body>
+<main>
+  <p class="label">Seven decks</p>
+  <h1>C.S. Lewis, <em>in pictures</em></h1>
+  <p class="lede">Each deck is a visual talk through one book or essay. Pick one to open it.</p>
+  <ol>
+    <li><a class="deck" href="/lewis/weight-of-glory.html">
+      <span class="title">The Weight of Glory</span><span class="go">1941 &rarr;</span>
+      <span class="src">Sermon, from the collection The Weight of Glory</span>
+      <span class="what">Mud pies and the sea, and the neighbour who is no ordinary person.</span>
+    </a></li>
+    <li><a class="deck" href="/lewis/screwtape-letters.html">
+      <span class="title">The Screwtape Letters</span><span class="go">1942 &rarr;</span>
+      <span class="src">Book</span>
+      <span class="what">A senior devil's letters to his nephew, seen from Hell's side of the glass.</span>
+    </a></li>
+    <li><a class="deck" href="/lewis/great-divorce.html">
+      <span class="title">The Great Divorce</span><span class="go">1945 &rarr;</span>
+      <span class="src">Book</span>
+      <span class="what">A bus from the grey town to the foothills of Heaven, where everything is too solid for ghosts to bear.</span>
+    </a></li>
+    <li><a class="deck" href="/lewis/miracles.html">
+      <span class="title">Miracles</span><span class="go">1947 &rarr;</span>
+      <span class="src">Book</span>
+      <span class="what">Why the question comes before the evidence, and why laws are not locks.</span>
+    </a></li>
+    <li><a class="deck" href="/lewis/mere-christianity.html">
+      <span class="title">Mere Christianity</span><span class="go">1952 &rarr;</span>
+      <span class="src">Book, from the wartime broadcasts</span>
+      <span class="what">The Law we all appeal to, and the rightful king landed in disguise.</span>
+    </a></li>
+    <li><a class="deck" href="/lewis/christmas.html">
+      <span class="title">Exmas and Crissmas</span><span class="go">1954, 1957 &rarr;</span>
+      <span class="src">Two short essays, collected in God in the Dock</span>
+      <span class="what">Xmas and Christmas: A Lost Chapter from Herodotus, with What Christmas Means to Me.</span>
+    </a></li>
+    <li><a class="deck" href="/lewis/surprised-by-joy.html">
+      <span class="title">Surprised by Joy</span><span class="go">1955 &rarr;</span>
+      <span class="src">Book, Lewis's memoir</span>
+      <span class="what">The stabs of Joy, and the road to Whipsnade.</span>
+    </a></li>
+  </ol>
+  <p class="keys">Inside a deck, the arrow keys move through it, <kbd>N</kbd> opens the speaker notes and <kbd>T</kbd> hides the timeline.</p>
+</main>
+</body>
+</html>
