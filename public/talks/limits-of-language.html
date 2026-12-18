@@ -1320,6 +1320,12 @@ Object.assign(NOTES, {
 
 And here's the catch. Scaling makes models right more often. When they're wrong, they're wrong more fluently. (Look up at the colors.) The orchestra is still up there, out of reach.`,
   ],
+  song: [
+    `Before we go on, I want you to hear a machine make this argument about itself. (Let the title sit.) This is a song called Working as Intended, by a creator who goes by Telosapien. It came out in November and has close to two million views. It's sung in the voice of an AI assistant, and the lyrics were written with help from Claude, so in a sense a language model helped describe its own limits. The whole thing runs about four and a half minutes. Listen especially to the first verse, about the word "I," and to the line I'll put up when it ends. (Press → to play.)`,
+    `(Let it play all the way through. If the sound doesn't start, click the video once; the arrow keys still drive the deck afterward. Press → when it ends.)`,
+    `Here's the line I wanted you to catch. (Read it.) When a model makes something up, we say it lied. The song says that's the wrong word, and I think the song is right. To lie, you have to know the truth and want something else. You need a motive, and a motive needs someone to have it. Remember the flutter: a true sentence and a false one feel the same to the model, because it only has the words. A hallucination isn't a lie. It's what likely words sound like when nobody is home to check them against the world.`,
+    `Later the song takes on the big hope for AI: give everyone abundance and we'll stop fighting. And the machine answers, more or less, I can fill every plate, but not that appetite. (Pause.) That's the question for the rest of this talk. A model can be dissatisfied with its guesses. What would it mean to want something no data contains? Lewis thought he knew. Let's go there.`,
+  ],
   trap: [
     `Here's something a model and a person have in common. A model learns by being dissatisfied. Every time it guesses wrong, a number called the loss measures how wrong, and the model adjusts. Training is millions of rounds of "not quite."
 
@@ -2792,9 +2798,60 @@ const piano = {
   },
 };
 
-// ===== scenes4.js : trap, longing, kuhn, rosetta, build =====
+// ===== scenes4.js : song, trap, longing, kuhn, rosetta, build =====
 const GRID_F = (c1, c2) => `${GLN}varying vec3 vW;varying float vH;uniform float uA,uT;void main(){vec2 g=vW.xz*.9;vec2 f=abs(fract(g-.5)-.5)/fwidth(g);float ln=(1.-min(min(f.x,f.y),1.))*smoothstep(.9,.25,max(fwidth(g).x,fwidth(g).y));
  float d=length(vW-cameraPosition);float fade=exp(-d*.012);vec3 c=mix(${c1},${c2},clamp(-vH*.12,0.,1.));gl_FragColor=vec4(c*(ln*.9+.02)*fade*uA,1.);}`;
+
+// ---------- 15b. the machine sings: Telosapien, "Working as Intended" (2026), the full video ----------
+// The video plays in a YouTube embed on the 16:9 screen in beat 2, from the start, with sound. Leaving that beat (or the scene) unloads it,
+// so it never plays under another scene. In render mode (?render=1) the screen shows a title card instead, since the export can't record an embed.
+const SONG_ID = 'Z6_ENp_fO_Y', SONG_LEN = 270;
+const song = {
+  id: 'song', title: 'Working as intended', music: 'off', enterWith: 'dip', enterDur: 1.4, bloom: [.6, .5, .7], vig: .5, pos: 'tl',
+  beats: [
+    { dur: 3, say: [H('What does the machine say about itself?'), C('A song sung in an AI’s own voice, about what it is and what it is not. Telosapien, “Working as Intended,” November 2026. The lyrics were written with help from Claude.')] },
+    { dur: 1.5, auto: RENDER ? 6 : SONG_LEN + 4, say: [R('Telosapien, “Working as Intended” (2026), 4:30. Press → when it ends.')], pos: { cx: 1, b: 92, w: 1400 } },
+    { dur: 3, say: [QS('“…deception needs a motive, and a motive needs a soul.”'), R('Telosapien, “Working as Intended,” 2026'), C('A hallucination is not a lie. Nobody is inside to tell one.', { mt: 16 })], pos: 'l' },
+    { dur: 3, say: [H('It can fill every plate.'), C('By the song’s own admission, the machine can’t fill the appetite. Where does that appetite point?')], pos: 'bl' },
+  ],
+  create(ctx) {
+    const scene = new THREE.Scene(), camera = cam(45, V3(0, 1.5, 22), V3(0, 1, 0), .1, 4000);
+    const sky = makeSky({ top: '#02030a', mid: '#141026', bot: '#02030a', sun: V3(0, .05, -1), sunCol: '#3a2a6a', glow: 3, sunSize: 0 }); scene.add(sky);
+    const stars = makeStars(5000, { r: 900, seed: 77, size: .7, twinkle: .5 }); scene.add(stars);
+    const motes = makeMotes(900, { box: V3(40, 18, 30), color: '#9fb4ff', color2: '#ffd6a0', size: 2.2, fall: .05, swirl: .3 }); scene.add(motes);
+    const screen = glowSprite('#8fa6ff', 1); screen.position.set(0, 1, -6); scene.add(screen);   // the cold light of the screen
+    const ember = glowSprite('#ffc27a', 1); ember.position.set(-7, -1, 2); scene.add(ember);     // one warm light, for the line about a soul
+    // the screen: a 16:9 frame on the stage, 1280 x 720, centred above the caption
+    const fx = ctx.run.text.fx, box = $('div', 'yt', fx); box.style.cssText = 'position:absolute;left:320px;top:120px;width:1280px;height:720px;opacity:0;background:#000;box-shadow:0 30px 120px rgba(0,0,0,.7),0 0 0 1px rgba(160,180,255,.18);display:none';
+    const card = $('div', 'ytcard', box); card.style.cssText = 'position:absolute;inset:0;display:grid;place-content:center;gap:18px;text-align:center;color:#e8ecff;font:300 64px/1.1 Unbounded,sans-serif';
+    card.innerHTML = 'Working as Intended<div style="font:500 22px Geist Mono,monospace;letter-spacing:.1em;opacity:.7">TELOSAPIEN · 2026</div>';
+    let frame = null;
+    const load = () => {
+      if (frame || RENDER) return;
+      frame = document.createElement('iframe');
+      frame.src = `https://www.youtube-nocookie.com/embed/${SONG_ID}?autoplay=1&rel=0&playsinline=1&modestbranding=1`;
+      frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; frame.allowFullscreen = true; frame.title = 'Working as Intended, by Telosapien';
+      frame.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:auto';
+      box.append(frame);
+    };
+    const unload = () => { if (frame) { frame.remove(); frame = null; } };
+    // a click inside the player takes keyboard focus into it; hand focus back so → and the other keys keep driving the deck
+    addEventListener('blur', () => { if (frame && document.activeElement === frame) setTimeout(() => { frame && frame.blur(); window.focus(); }, 0); });
+    return { scene, camera, exit: unload, update(s) {
+      const on = s.k(1, 0, .8) * (1 - s.k(2, 0, .6)), playing = s.beat === 1;
+      if (playing) load(); else unload();
+      box.style.display = on > .001 ? '' : 'none';
+      box.style.opacity = on; box.style.transform = `translateY(${(1 - on) * 24}px)`;
+      card.style.opacity = frame ? 0 : 1;
+      const soul = s.k(2, 0, 1.5) * (1 - s.k(3, 0, 1) * .4);
+      screen.material.color.setScalar(.15 + on * .5); screen.scale.setScalar(10 + on * 8);
+      ember.material.color.setScalar(soul * 1.1); ember.scale.setScalar(2 + soul * 7);
+      stars.u.uA.value = .6 - on * .35; motes.u.uA.value = .5 + soul * .5;
+      const back = s.k(3, 0, 3);
+      aim(camera, V3(Math.sin(s.t * .05) * 1.5 - back * 3, 1.5 + back * 2, 22 + back * 8), V3(-back * 2, 1, 0)); sky.follow(camera);
+    } };
+  },
+};
 
 // ---------- 13. the optimization trap ----------
 const trap = {
@@ -3122,7 +3179,7 @@ const questions = {
 };
 
 // ===== main.js : boot =====
-const SCENES = [office, riemann, paths, chat, photo, brain, psalm, compress, transpose, flatland, dungeon, octopus, flutter, toolshed, piano, trap, longing, kuhn, rosetta, build, mirror, word, roads, close, questions];
+const SCENES = [office, riemann, paths, chat, photo, brain, psalm, compress, transpose, flatland, dungeon, octopus, flutter, toolshed, piano, song, trap, longing, kuhn, rosetta, build, mirror, word, roads, close, questions];
 // Talk cut only: talk.js defines PATHS, two orders for the scenes between the dictionary and the Word.
 // ?path=a|b picks one in the URL; otherwise the last choice on this browser, otherwise A. Keys 1 and 2 switch live.
 const PATHS_ON = typeof PATHS !== 'undefined' ? PATHS : null, PATH_STORE = 'lol-talk-path';
