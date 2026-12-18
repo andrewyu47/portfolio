@@ -1,121 +1,117 @@
 WEBVTT
 
 1
-00:00:00.350 --> 00:00:04.287
-Say you've built an AI agent, and it's running on Cloud Run.
+00:00:00.200 --> 00:00:04.091
+Say you've built an AI agent and put it on Cloud Run.
 
 2
-00:00:04.287 --> 00:00:07.569
+00:00:04.091 --> 00:00:07.334
 A customer tells it their name and what they need.
 
 3
-00:00:07.569 --> 00:00:12.819
+00:00:07.334 --> 00:00:12.522
 A few minutes later, Cloud Run swaps out the server, which it does all the time.
 
 4
-00:00:12.819 --> 00:00:16.756
-By default, that server is where the agent was keeping its memory.
+00:00:12.522 --> 00:00:15.440
+By default, that's where the agent keeps its memory.
 
 5
-00:00:16.756 --> 00:00:21.350
+00:00:15.440 --> 00:00:19.980
 So when the customer comes back, the agent has no idea who they are.
 
 6
-00:00:22.250 --> 00:00:23.013
+00:00:20.480 --> 00:00:21.312
 I'm Andrew.
 
 7
-00:00:23.013 --> 00:00:29.879
+00:00:21.312 --> 00:00:28.796
 I wanted to know what's actually tripping people up on Google's agent tools, so I built Builder Signal.
 
 8
-00:00:29.879 --> 00:00:40.941
-It pulled a month of GitHub issues from the nine repos around the Agent Development Kit, and Gemini 4 Carbon went through all five hundred ninety five of them.
+00:00:28.796 --> 00:00:39.607
+It pulled a month of GitHub issues from the nine ADK repos, and Gemini 4 Carbon read all 595 of them for about a dollar seventy.
 
 9
-00:00:40.941 --> 00:00:43.230
-That cost about a dollar seventy.
+00:00:39.607 --> 00:00:41.270
+It found 33 blockers.
 
 10
-00:00:43.230 --> 00:00:45.900
-It came back with thirty three blockers.
+00:00:41.770 --> 00:00:45.406
+Agent memory was at the top, with 34 reports.
 
 11
-00:00:46.800 --> 00:00:50.427
-Agent memory was at the top, with thirty four reports.
-
-12
-00:00:50.427 --> 00:00:52.604
+00:00:45.406 --> 00:00:47.830
 A few are this restart problem.
 
+12
+00:00:47.830 --> 00:00:55.102
+Most are storage bugs, like messages coming back out of order, and Google's engineers have to fix those.
+
 13
-00:00:52.604 --> 00:01:02.035
-Most are bugs in the storage options, things like messages coming back in the wrong order, and those really have to be fixed by Google's engineers.
+00:00:55.102 --> 00:00:59.950
+Still, nobody gets far without the basic setup, so I started there.
 
 14
-00:01:02.035 --> 00:01:06.750
-But nobody gets far without the basic setup, so that's where I started.
-
-15
-00:01:07.650 --> 00:01:10.348
+00:01:00.450 --> 00:01:03.423
 I had an AI agent write a starter.
 
+15
+00:01:03.423 --> 00:01:06.025
+First draft came back at 734 lines.
+
 16
-00:01:10.348 --> 00:01:14.057
-The first draft came back at seven hundred thirty four lines.
+00:01:06.025 --> 00:01:13.830
+It saved memory to a disk that Cloud Run wipes, and it pinned ADK 1.18 when the current version is 2.16.
 
 17
-00:01:14.057 --> 00:01:23.161
-It saved memory to a disk that Cloud Run wipes, and it was pinned to ADK one point eighteen when the current version is two point sixteen.
+00:01:13.830 --> 00:01:18.290
+It was coding from old training data, so I sent it back.
 
 18
-00:01:23.161 --> 00:01:26.870
-It was working from old knowledge, so I sent it back.
+00:01:18.790 --> 00:01:23.041
+This time I gave it one page of current facts I'd checked against the actual SDK.
 
 19
-00:01:27.770 --> 00:01:33.773
-This time I gave it one page of current facts that I'd checked against the actual SDK.
+00:01:23.041 --> 00:01:24.370
+Second draft was 38 lines.
 
 20
-00:01:33.773 --> 00:01:36.244
-The second draft was thirty eight lines.
-
-21
-00:01:36.244 --> 00:01:42.600
+00:01:24.370 --> 00:01:29.153
 One setting moves memory out of the server and into Agent Platform, so a restart doesn't touch it.
 
+21
+00:01:29.153 --> 00:01:33.139
+Deploying it caught three more gaps, so I fixed them and updated the facts page.
+
 22
-00:01:42.600 --> 00:01:48.250
-Deploying it turned up three more gaps, which I fixed and added to the facts page.
+00:01:33.139 --> 00:01:37.390
+AI writes fast, sure, but it writes old code unless you hand it the current facts.
 
 23
-00:01:49.150 --> 00:01:50.380
+00:01:37.890 --> 00:01:38.946
 So here's the test.
 
 24
-00:01:50.380 --> 00:01:52.226
+00:01:38.946 --> 00:01:40.529
 I tell the agent my name.
 
 25
-00:01:52.226 --> 00:01:56.224
-Then I swap the server out, which is what wiped the memory before.
+00:01:40.529 --> 00:01:45.015
+Then I deploy a new revision, which swaps out the server that used to wipe its memory.
 
 26
-00:01:56.224 --> 00:02:00.530
-I open a new chat and ask my name, and it still has it.
+00:01:45.015 --> 00:01:48.710
+I open a new session and ask my name, and it still knows it.
 
 27
-00:02:01.430 --> 00:02:10.130
-The rest went into a memo for the product team, split into product fixes and docs fixes, with every line linked to the issues behind it.
+00:01:49.210 --> 00:01:57.110
+The rest went into a memo for the product team, split into product fixes and docs fixes, with every line linked to the GitHub issues behind it.
 
 28
-00:02:11.030 --> 00:02:13.519
-I work the same way at Salesforce.
+00:01:57.610 --> 00:02:03.147
+Find where builders get stuck, ship what helps today, and bring the receipts back to product.
 
 29
-00:02:13.519 --> 00:02:18.142
-Our plugin data showed developers wanted React, so we wrote a React guide.
-
-30
-00:02:18.142 --> 00:02:22.410
+00:02:03.147 --> 00:02:07.300
 Builder Signal is on GitHub if you want to run it yourself.
