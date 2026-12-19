@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex, nofollow">
 <title>Surprised by Joy</title>
-<meta name="description" content="A talk through C.S. Lewis's Surprised by Joy (1955): the stabs of Joy, the long game, and the road to Whipsnade.">
+<meta name="description" content="A talk through C.S. Lewis's Surprised by Joy (1955): the stabs of Joy, the long game, and the road to Whipsnade.">>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=IM+Fell+English:ital@0;1&family=Geist:wght@300;400;500&family=Geist+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;1,6..72,300;1,6..72,400&family=Unbounded:wght@300;500&display=swap">
@@ -596,7 +596,7 @@ class Deck {
     return Math.max(anim, inf.end) + Math.max(1.2, read);
   }
   musicKey(r) { const B = r.def.beats; for (let i = r.s.beat; i >= 0; i--) if (B[i].music !== undefined) return B[i].music; return r.def.music ?? 'off'; }
-  music() { const r = this.R[this.tr ? this.tr.to : this.cur]; this.audio.music(this.musicKey(r)); }
+  music() { const r = this.R[this.tr ? this.tr.to : this.cur]; this.audio.music(this.musicKey(r), { beat: r.s.beat, scene: r.def.id, tr: this.tr ? this.tr.dur : 0 }); }
   beatEnter(r, dir) { const bt = r.def.beats[r.s.beat]; r.s.dir = dir; if (dir > 0) this.sfx(bt.sfx || 'tick', bt.sfxo || {}); this.music(); this.emit('move'); }
   advance() {
     if (this.tr) { this.tr.speed = 3.5; return; }
@@ -797,14 +797,15 @@ class Sound {
   constructor() { this.ac = null; this.g = null; this.muted = false; this.log = []; this.key = null; this.clock = () => 0; }
   unlock() {
     if (RENDER) return;
-    try { if (!this.ac) { this.ac = new (window.AudioContext || window.webkitAudioContext)(); this.g = makeGraph(this.ac, this.ac.destination); if (this.key) this.g.music(this.key, this.ac.currentTime + .05); } if (this.ac.state !== 'running') this.ac.resume(); } catch (e) { console.warn('audio', e); }
+    try { if (!this.ac) { this.ac = new (window.AudioContext || window.webkitAudioContext)(); this.g = makeGraph(this.ac, this.ac.destination); SCORE.attach(this.g); if (this.key) SCORE.music(this.g, this.key, this.ac.currentTime + .05, this.mo || {}); } if (this.ac.state !== 'running') this.ac.resume(); } catch (e) { console.warn('audio', e); }
   }
   sfx(name, o = {}) { if (!SFX[name]) return; this.log.push({ t: this.clock(), k: 's', name, o }); if (this.ac && !this.muted) try { SFX[name](this.g, this.ac.currentTime + .01, o); } catch (e) { console.warn(name, e); } }
-  music(key) { if (key === this.key) return; this.key = key; this.log.push({ t: this.clock(), k: 'm', key }); if (this.g) this.g.music(key, this.ac.currentTime + .02); }
+  music(key, o = {}) { const b = o.beat ?? 0, sc = o.scene ?? ''; if (key === this.key && b === this.mb && sc === this.ms) return; this.key = key; this.mb = b; this.ms = sc; this.mo = o; this.log.push({ t: this.clock(), k: 'm', key, o }); if (this.g) SCORE.music(this.g, key, this.ac.currentTime + .02, o); }
   mute(m) { this.muted = m; if (this.g) this.g.master.gain.setTargetAtTime(m ? 0 : .9, this.ac.currentTime, .05); }
   async renderWav(total, sr = 44100) {
     const ac = new OfflineAudioContext(2, Math.ceil((total + 6) * sr), sr), g = makeGraph(ac, ac.destination);
-    for (const ev of this.log) { const t = ev.t + .02; if (ev.k === 's') SFX[ev.name](g, t, ev.o); else g.music(ev.key, t); }
+    await SCORE.offline(g, this.log, total);
+    for (const ev of this.log) { const t = ev.t + .02; if (ev.k === 's') SFX[ev.name](g, t, ev.o); }
     const buf = await ac.startRendering(), n = buf.length, L = buf.getChannelData(0), Rr = buf.getChannelData(1);
     const out = new DataView(new ArrayBuffer(44 + n * 4)), w = (o, s) => [...s].forEach((c, i) => out.setUint8(o + i, c.charCodeAt(0)));
     w(0, 'RIFF'); out.setUint32(4, 36 + n * 4, true); w(8, 'WAVE'); w(12, 'fmt '); out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 2, true);
@@ -813,6 +814,1108 @@ class Sound {
     return new Uint8Array(out.buffer);
   }
 }
+
+// ----- score.js -----
+// ===== score.js : a generative film-score engine shared by the Lewis talk decks =====
+// Appended right after audio.js in tools/build.mjs. Uses audio.js's graph g (g.ac, g.bus, g.master, g.music), MUSIC and SFX.
+// Every top-level name here starts with SCR_ or is SCORE, so it never collides with a deck's own names.
+// Read _shared/score/FORScore.md before writing cues. Instruments are synthesized in code: no samples, no network, no Math.random.
+
+/* =====================================================================================================================
+   1. DSP. Self-contained (touches no outside name) so the same source also runs inside a Worker built from a Blob.
+   Every renderer is a generator that yields every few thousand samples, so the main thread can time-slice it.
+   ===================================================================================================================== */
+function SCR_DSP() {
+  const TAU = Math.PI * 2, LN1000 = Math.log(1000), TN = 4096;
+  const hz = n => 440 * Math.pow(2, (n - 69) / 12);
+  const cl = (x, a, b) => x < a ? a : x > b ? b : x;
+  const arr = n => new Float32Array(n);
+  function RNG(seed) { let s = (Math.imul(seed | 0 || 1, 2654435761)) >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
+  function H(...a) { let h = 2166136261; for (const x of a) { const s = String(x); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= 0x9e37; h = Math.imul(h, 16777619); } return h >>> 0; }
+
+  // RBJ biquad as a closure: lp hp bp(0 dB peak) pk ls hs
+  function BQ(type, f, q, db, sr) {
+    const w = TAU * cl(f, 10, sr * .48) / sr, cw = Math.cos(w), sw = Math.sin(w), A = Math.pow(10, (db || 0) / 40), al = sw / (2 * q);
+    let b0, b1, b2, a0, a1, a2;
+    if (type === 'lp') { b0 = (1 - cw) / 2; b1 = 1 - cw; b2 = b0; a0 = 1 + al; a1 = -2 * cw; a2 = 1 - al; }
+    else if (type === 'hp') { b0 = (1 + cw) / 2; b1 = -(1 + cw); b2 = b0; a0 = 1 + al; a1 = -2 * cw; a2 = 1 - al; }
+    else if (type === 'bp') { b0 = al; b1 = 0; b2 = -al; a0 = 1 + al; a1 = -2 * cw; a2 = 1 - al; }
+    else if (type === 'pk') { b0 = 1 + al * A; b1 = -2 * cw; b2 = 1 - al * A; a0 = 1 + al / A; a1 = -2 * cw; a2 = 1 - al / A; }
+    else { const s = 2 * Math.sqrt(A) * al, lo = type === 'ls' ? 1 : -1;
+      b0 = A * ((A + 1) - lo * (A - 1) * cw + s); b1 = lo * 2 * A * ((A - 1) - lo * (A + 1) * cw); b2 = A * ((A + 1) - lo * (A - 1) * cw - s);
+      a0 = (A + 1) + lo * (A - 1) * cw + s; a1 = -lo * 2 * ((A - 1) + lo * (A + 1) * cw); a2 = (A + 1) + lo * (A - 1) * cw - s; }
+    const B0 = b0 / a0, B1 = b1 / a0, B2 = b2 / a0, A1 = a1 / a0, A2 = a2 / a0; let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    return x => { const y = B0 * x + B1 * x1 + B2 * x2 - A1 * y1 - A2 * y2 + 1e-25; x2 = x1; x1 = x; y2 = y1; y1 = y; return y; };
+  }
+  function* filt(a, fs) { for (let i = 0; i < a.length; i++) { let x = a[i]; for (let j = 0; j < fs.length; j++) x = fs[j](x); a[i] = x; if ((i & 4095) === 4095) yield; } }
+
+  // one cycle of sum a_k sin(2 pi k x), band-limited, via FFT
+  function fft(re, im) {
+    const n = re.length;
+    for (let i = 1, j = 0; i < n; i++) { let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+    for (let len = 2; len <= n; len <<= 1) { const ang = -TAU / len, wr = Math.cos(ang), wi = Math.sin(ang), h = len >> 1;
+      for (let i = 0; i < n; i += len) { let cr = 1, ci = 0; for (let k = 0; k < h; k++) { const a = i + k, b = a + h, xr = re[b] * cr - im[b] * ci, xi = re[b] * ci + im[b] * cr; re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi; const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t; } } }
+  }
+  function table(amp, f0, sr, maxHz) {
+    const re = new Float64Array(TN), im = new Float64Array(TN), K = Math.min(TN / 2 - 1, Math.floor(Math.min(maxHz || 16000, sr * .45) / (f0 * 1.03)));
+    for (let k = 1; k <= K; k++) { const a = amp(k, k * f0); if (!a) continue; im[k] = a * TN / 2; im[TN - k] = -a * TN / 2; }
+    fft(re, im); const t = arr(TN + 1); for (let i = 0; i < TN; i++) t[i] = re[i] / TN; t[TN] = t[0]; return t;
+  }
+
+  // Wavetable ensemble: each player reads a band-limited table with its own detune, vibrato (with delayed onset), drift and amplitude wander.
+  function* wt(o, L, R) {
+    const { f0, sr, n } = o, rnd = RNG(o.seed + 11), NB = 64;
+    const P = o.players.map(p => ({ ...p, ph: rnd() * TN, vph: rnd() * TAU, d: 0, at: 1, g: 0,
+      gl: Math.cos(((p.pan || 0) + 1) * Math.PI / 4), gr: Math.sin(((p.pan || 0) + 1) * Math.PI / 4), d0: Math.round((p.delay || 0) * sr), tabs: p.tabs || o.tabs }));
+    for (let b = 0; b < n; b += NB) {
+      const end = Math.min(n, b + NB);
+      for (const p of P) {
+        if (end <= p.d0) continue;
+        const tp = Math.max(0, b - p.d0) / sr, tabs = p.tabs, nt = tabs.length;
+        p.d += (rnd() - .5) * (p.jit || 0) * .5 - p.d * .015;
+        p.at += (rnd() - .5) * (p.aj || 0) * .08 - (p.at - 1) * .02;
+        const von = p.von ? cl((tp - p.von * .4) / p.von, 0, 1) : 1;
+        const cents = (p.det || 0) + p.d + (p.vd || 0) * von * Math.sin(p.vph + TAU * (p.vr || 5) * tp) + (o.bend ? o.bend(tp, p) : 0);
+        const inc = f0 * (p.mul || 1) * Math.pow(2, cents / 1200) * TN / sr;
+        const lv = cl((o.bri ? o.bri(tp, p) : 0) + (p.lvl || 0), 0, nt - 1), li = nt > 1 ? Math.min(nt - 2, lv | 0) : 0, fr = nt > 1 ? lv - li : 0;
+        const ta = tabs[li], tb = tabs[nt > 1 ? li + 1 : 0];
+        const g1 = o.env(tp, p) * p.at * (p.gain ?? 1) * (o.am ? o.am(tp, p) : 1), g0 = p.g, i0 = Math.max(b, p.d0), dg = (g1 - g0) / Math.max(1, end - i0);
+        let ph = p.ph, g = g0; const gl = p.gl, gr = p.gr;
+        for (let i = i0; i < end; i++) {
+          const k = ph | 0, x = ph - k, a = ta[k] + x * (ta[k + 1] - ta[k]);
+          let s = fr ? a + fr * (tb[k] + x * (tb[k + 1] - tb[k]) - a) : a; s *= g; L[i] += s * gl; R[i] += s * gr; g += dg; ph += inc; if (ph >= TN) ph -= TN;
+        }
+        p.ph = ph; p.g = g1;
+      }
+      if ((b & 2047) === 0) yield;
+    }
+  }
+
+  // Extended Karplus-Strong string: plucked-pulse excitation (pluck position), one-pole loss filter, allpass fine tuning, exact T60.
+  function* ks(o, out) {
+    const { sr, n } = o, rnd = RNG(o.seed + 3), f = o.f0 * Math.pow(2, (o.det || 0) / 1200), a = cl(o.lp ?? .2, 0, .95);
+    const P = sr / f, lpd = a / (1 - a); let M = Math.floor(P - lpd - .5); if (M < 2) M = 2; const fr = P - lpd - M, c = (1 - fr) / (1 + fr);
+    const w = TAU * f / sr, Hm = (1 - a) / Math.sqrt(1 - 2 * a * Math.cos(w) + a * a), g = Math.min(.99995, Math.pow(10, -3 / (o.t60 * f)) / Hm);
+    const buf = new Float64Array(M), bi = cl(Math.round((o.beta ?? .3) * M), 1, M - 1), nz = o.noise ?? .2, elp = BQ('lp', o.exLp || 4000, .6, 0, sr), elp2 = BQ('lp', o.exLp || 4000, .6, 0, sr);
+    for (let i = 0; i < M; i++) buf[i] = (i < bi ? 1 / bi : -1 / (M - bi)) * M * .5 * (1 - nz) + (rnd() * 2 - 1) * nz;
+    let m = 0; for (let i = 0; i < M; i++) m += buf[i]; m /= M; for (let i = 0; i < M; i++) buf[i] -= m;
+    for (let i = 0; i < M; i++) buf[i] = elp(buf[i]); for (let i = 0; i < M; i++) buf[i] = elp(buf[i]); for (let i = M - 1; i >= 0; i--) buf[i] = elp2(buf[i]);
+    let p = 0, lz = 0, ax = 0, ay = 0;
+    for (let i = 0; i < n; i++) {
+      const x = buf[p]; out[i] += x;
+      lz = (1 - a) * x + a * lz; const y = c * lz + ax - c * ay; ax = lz; ay = y;
+      buf[p] = y * g + 1e-25; if (++p >= M) p = 0;
+      if ((i & 8191) === 0) yield;
+    }
+  }
+
+  // Modal synthesis: a felt/hard mallet pulse (raised cosine of the contact time) drives two-pole resonators, one per mode (pairs beat).
+  function* modal(o, L, R) {
+    const { f0, sr, n } = o, rnd = RNG(o.seed + 7), nc = Math.max(2, Math.round((o.contact || .001) * sr)), ex = new Float64Array(nc);
+    let s = 0; for (let i = 0; i < nc; i++) { ex[i] = .5 - .5 * Math.cos(TAU * (i + .5) / nc); s += ex[i]; } for (let i = 0; i < nc; i++) ex[i] /= s;
+    const M = [];
+    for (const [r, amp, t60, det = 0] of o.modes) for (const [dd, dw] of det ? [[-det / 2, 1.24], [det / 2, .76]] : [[0, 1]]) {
+      const f = f0 * r + dd; if (f > sr * .45 || f < 15 || !amp) continue;
+      const rr = Math.exp(-LN1000 / (t60 * sr)), w = TAU * f / sr, pan = (rnd() * 2 - 1) * (o.stereo ?? .4);
+      M.push({ w, rr, b: amp * (det ? .5 : 1) * dw * Math.sin(w), c1: 2 * rr * Math.cos(w), c2: -rr * rr, y1: 0, y2: 0, gl: Math.sqrt(.5 * (1 - pan)), gr: Math.sqrt(.5 * (1 + pan)), dead: t60 * 1.9 * sr });
+    }
+    const NB = 32;
+    for (let b0 = 0; b0 < n; b0 += NB) {
+      if (o.glide) { const m = 1 + o.glide[0] * Math.exp(-b0 / sr / o.glide[1]); for (const q of M) q.c1 = 2 * q.rr * Math.cos(q.w * m); }
+      const end = Math.min(n, b0 + NB);
+      for (const q of M) {
+        if (b0 > q.dead) continue;
+        let y1 = q.y1, y2 = q.y2; const c1 = q.c1, c2 = q.c2, bb = q.b, gl = q.gl, gr = q.gr;
+        for (let i = b0; i < end; i++) { const y = (i < nc ? bb * ex[i] : 0) + c1 * y1 + c2 * y2; y2 = y1; y1 = y; L[i] += y * gl; R[i] += y * gr; }
+        q.y1 = y1; q.y2 = y2;
+      }
+      if ((b0 & 4095) === 0) yield;
+    }
+  }
+
+  // short filtered noise burst (mallet click, pluck thump, hammer knock)
+  function burst(L, R, sr, seed, o) {
+    const rnd = RNG(seed + 31), n = Math.round(o.t * sr), d = Math.round((o.delay || 0) * sr), fs = [], fs2 = [];
+    for (const f of [['hp', o.hp], ['lp', o.lp], ['lp', o.lp]]) if (f[1]) { fs.push(BQ(f[0], f[1], .7, 0, sr)); fs2.push(BQ(f[0], f[1], .7, 0, sr)); }
+    for (let i = 0; i < n * 3 && i + d < L.length; i++) { const e = i < n * .15 ? i / (n * .15) : Math.exp(-(i - n * .15) / (n * .35)); let a = (rnd() * 2 - 1) * e * o.a, b = (rnd() * 2 - 1) * e * o.a; for (const f of fs) a = f(a); for (const f of fs2) b = f(b); L[i + d] += a; R[i + d] += b * (o.st ?? 1) + a * (1 - (o.st ?? 1)); }
+  }
+
+  // DC block, loudness-normalize, fade edges, optional seamless loop (equal-power crossfade into the loop start)
+  function* finish(L, R, sr, o) {
+    if (MONO) o = { ...o, mono: true };
+    for (const c of [L, R]) { let x1 = 0, y1 = 0; const k = 1 - TAU * 12 / sr; for (let i = 0; i < c.length; i++) { const y = c[i] - x1 + k * y1; x1 = c[i]; y1 = y; c[i] = y; } yield; }
+    const a = Math.round(o.na * sr), b = Math.min(L.length, Math.round(o.nb * sr)); let e = 0; for (let i = a; i < b; i++) { const m = (L[i] + R[i]) * .5; e += m * m; }
+    const rms = Math.sqrt(e / Math.max(1, b - a)) || 1e-9; let k = (o.target || .1) / rms, pk = 0;
+    for (let i = 0; i < L.length; i++) pk = Math.max(pk, Math.abs(L[i]), Math.abs(R[i])); if (pk * k > .92) k = .92 / pk; yield;
+    for (let i = 0; i < L.length; i++) { L[i] *= k; R[i] *= k; } yield;
+    const fi = Math.max(8, Math.round((o.fadeIn || .0007) * sr)); for (let i = 0; i < fi; i++) { const w = .5 - .5 * Math.cos(Math.PI * i / fi); L[i] *= w; R[i] *= w; }
+    if (o.mono) { for (let i = 0; i < L.length; i++) L[i] = (L[i] + R[i]) * .5; R = null; }
+    const CH = R ? [L, R] : [L];
+    if (o.loop) {
+      const ls = Math.round(o.loop[0] * sr), le = Math.min(L.length, Math.round(o.loop[1] * sr)), xf = Math.round(o.loop[2] * sr);
+      for (const c of CH) for (let i = 0; i < xf; i++) { const w = i / xf; c[le - xf + i] = c[le - xf + i] * Math.cos(w * Math.PI / 2) + c[ls - xf + i] * Math.sin(w * Math.PI / 2); }
+      return { chs: CH.map(c => c.slice(0, le)), loop: [ls / sr, le / sr], len: le / sr };
+    }
+    const fo = Math.round((o.fadeOut || .08) * sr); for (let i = 0; i < fo; i++) { const w = .5 + .5 * Math.cos(Math.PI * i / fo), j = L.length - fo + i; for (const c of CH) c[j] *= w; }
+    return { chs: CH, loop: null, len: L.length / sr };
+  }
+  const tilt = f0 => .1 * cl(Math.pow(f0 / 262, -.12), .7, 1.25);
+
+  /* ---------- plucked strings (Karplus-Strong family) ---------- */
+  function plucked(p) {
+    return function* (o) {
+      const { f0, sr, seed, midi } = o, t60 = cl(p.t60 * Math.pow(f0 / p.fref, -p.tk), p.tmin, p.tmax), len = Math.min(p.lenMax, t60 * .75 + .35), n = Math.ceil(len * sr), L = arr(n), R = arr(n);
+      const strs = p.strings || [{ det: -.35, pan: -.4, g: .6, tk: 1 }, { det: .45, pan: .4, g: .45, tk: .7 }];
+      for (let si = 0; si < strs.length; si++) {
+        const s = strs[si], d0 = Math.round((s.delay || 0) * sr), tmp = arr(n);
+        yield* ks({ f0, sr, n: n - d0, t60: t60 * (s.tk ?? 1), lp: p.lp(f0), beta: p.beta * (1 + si * .07), noise: p.noise, exLp: p.exLp(f0), det: s.det, seed: seed + si * 77 }, tmp.subarray(d0));
+        const gl = Math.cos((s.pan + 1) * Math.PI / 4) * s.g, gr = Math.sin((s.pan + 1) * Math.PI / 4) * s.g;
+        for (let i = 0; i < n; i++) { L[i] += tmp[i] * gl; R[i] += tmp[i] * gr; }
+      }
+      const body = typeof p.body === 'function' ? p.body(midi) : p.body;
+      yield* filt(L, body.map(([f, g, q]) => BQ('pk', f * .98, q, g, sr)).concat([BQ('lp', p.lpHz, .6, 0, sr)]));
+      yield* filt(R, body.map(([f, g, q]) => BQ('pk', f * 1.02, q, g, sr)).concat([BQ('lp', p.lpHz, .6, 0, sr)]));
+      if (p.thump) burst(L, R, sr, seed, p.thump);
+      return yield* finish(L, R, sr, { na: 0, nb: .35, target: tilt(f0), fadeOut: Math.min(.6, len * .25), fadeIn: .0025 });
+    };
+  }
+
+  /* ---------- bowed strings: ensemble or solo, register-dependent body ---------- */
+  const BODY = {
+    violin: [[275, 4, 5], [460, 5, 4], [700, 2, 3], [1100, -2, 2], [2600, 2.5, 1.6], [4200, -4, 1.5]],
+    viola: [[220, 4, 5], [370, 5, 4], [600, 2, 3], [1000, -2, 2], [2200, 2, 1.6], [3800, -4, 1.5]],
+    cello: [[100, 3, 4], [190, 5, 5], [290, 4, 4], [420, 2, 3], [600, -3, 2], [900, 2, 2], [2000, 1, 1.5], [3200, -4, 1.4]],
+    bass: [[58, 3, 3], [110, 4, 4], [190, 3, 3], [400, -2, 2], [1300, -3, 1.5]],
+  };
+  const bodyFor = m => m < 40 ? ['bass', 2600] : m < 52 ? ['cello', 4600] : m < 60 ? ['viola', 5600] : ['violin', 6500];
+  function bowed(p) {
+    return function* (o) {
+      const { f0, sr, seed, midi } = o, rnd = RNG(seed + 5), ls = Math.max(1, p.atk * 5), len = ls + 2.2, n = Math.ceil(len * sr), L = arr(n), R = arr(n);
+      const bp = p.bowpos ?? 1 / 8.7, amp = sl => (k, f) => Math.pow(k, -sl) * (.3 + .7 * Math.abs(Math.sin(Math.PI * k * bp))) * (f > 8500 ? 0 : 1);
+      const tabs = [table(amp(p.slope + .8), f0, sr, 8500), table(amp(p.slope), f0, sr, 8500)], np = p.players, players = [];
+      for (let i = 0; i < np; i++) {
+        const u = np > 1 ? i / (np - 1) * 2 - 1 : 0;
+        players.push({ det: u * p.detune * (.7 + .3 * rnd()), pan: np > 1 ? (i % 2 ? 1 : -1) * (.2 + .65 * rnd()) : 0, delay: np > 1 ? rnd() * p.stagger : 0,
+          vr: p.vr[0] + rnd() * (p.vr[1] - p.vr[0]), vd: p.vd[0] + rnd() * (p.vd[1] - p.vd[0]), von: p.von * (.7 + .6 * rnd()), jit: p.jit, aj: p.aj,
+          lvl: (rnd() - .5) * .3, gain: 1 / Math.sqrt(np), tr: 10.5 + rnd() * 3.5, tph: rnd() * TAU });
+      }
+      const ta = p.atk, env = t => (1 - Math.exp(-t / ta)) * (1 + (p.bite || 0) * Math.exp(-t / .05));
+      yield* wt({ f0, sr, n, tabs, players, seed, env, bri: t => cl(.5 + .5 * Math.exp(-t / .1) + .08 * Math.sin(t * 1.7), 0, 1),
+        am: p.trem ? (t, pl) => { const x = .5 + .5 * Math.sin(TAU * pl.tr * t + pl.tph); return .35 + .9 * x * x; } : null }, L, R);
+      // bow noise: rosin hiss excites the body too, strongest in the first bow bite
+      const nr = RNG(seed + 9), bpL = BQ('bp', cl(f0 * 5, 900, 4500), .8, 0, sr), bpR = BQ('bp', cl(f0 * 5.4, 900, 4500), .8, 0, sr);
+      for (let i = 0; i < n; i++) { const t = i / sr, e = p.bn * env(t) * (1 + 2.5 * Math.exp(-t / .07)) * (p.trem ? .7 + .6 * Math.abs(Math.sin(TAU * 6 * t)) : 1); L[i] += bpL((nr() * 2 - 1) * e); R[i] += bpR((nr() * 2 - 1) * e); if ((i & 8191) === 8191) yield; }
+      const [bk, lpHz] = bodyFor(midi), body = p.body || BODY[bk], lp = Math.min(lpHz, p.lpMax || 1e9);
+      yield* filt(L, body.map(([f, g, q]) => BQ('pk', f * .97, q, g, sr)).concat([BQ('lp', lp, .55, 0, sr), BQ('lp', lp * 1.3, .55, 0, sr)]));
+      yield* filt(R, body.map(([f, g, q]) => BQ('pk', f * 1.03, q, g, sr)).concat([BQ('lp', lp, .55, 0, sr), BQ('lp', lp * 1.3, .55, 0, sr)]));
+      return yield* finish(L, R, sr, { na: ls, nb: len, target: tilt(f0), loop: [ls, len - .02, .7], fadeIn: .002 });
+    };
+  }
+
+  /* ---------- choir: glottal ensemble through blended voice-type formants ---------- */
+  const FT = {
+    bass: { a: [[600, 1040, 2250, 2450, 2750], [0, -7, -9, -9, -20], [60, 70, 110, 120, 130]], o: [[400, 750, 2400, 2600, 2900], [0, -11, -21, -20, -40], [40, 80, 100, 120, 120]], u: [[350, 600, 2400, 2675, 2950], [0, -20, -32, -28, -36], [40, 80, 100, 120, 120]] },
+    tenor: { a: [[650, 1080, 2650, 2900, 3250], [0, -6, -7, -8, -22], [80, 90, 120, 130, 140]], o: [[400, 800, 2600, 2800, 3000], [0, -10, -12, -12, -26], [40, 80, 100, 120, 120]], u: [[350, 600, 2700, 2900, 3300], [0, -20, -17, -14, -26], [40, 60, 100, 120, 120]] },
+    alto: { a: [[800, 1150, 2800, 3500, 4950], [0, -4, -20, -36, -60], [80, 90, 120, 130, 140]], o: [[450, 800, 2830, 3500, 4950], [0, -9, -16, -28, -55], [70, 80, 100, 130, 135]], u: [[325, 700, 2530, 3500, 4950], [0, -12, -30, -40, -64], [50, 60, 170, 180, 200]] },
+    sop: { a: [[800, 1150, 2900, 3900, 4950], [0, -6, -32, -20, -50], [80, 90, 120, 130, 140]], o: [[450, 800, 2830, 3800, 4950], [0, -11, -22, -22, -50], [70, 80, 100, 130, 135]], u: [[325, 700, 2700, 3800, 4950], [0, -16, -35, -40, -60], [50, 60, 170, 180, 200]] },
+  };
+  const HUM = [[270, 1100, 2300, 3000, 3500], [0, -22, -30, -36, -45], [70, 150, 200, 200, 200]];
+  function formants(f0, vowel) {
+    const types = [['bass', 110], ['tenor', 196], ['alto', 330], ['sop', 587]], lf = Math.log2(f0);
+    let i = 0; while (i < 2 && lf > Math.log2(types[i + 1][1])) i++;
+    const w = cl((lf - Math.log2(types[i][1])) / (Math.log2(types[i + 1][1]) - Math.log2(types[i][1])), 0, 1);
+    const get = t => vowel === 'm' ? HUM : vowel === 'oo' ? FT[t].o.map((r, j) => r.map((x, k) => (x + FT[t].u[j][k]) / 2)) : FT[t][vowel];
+    const A = get(types[i][0]), B = get(types[i + 1][0]);
+    return A.map((r, j) => r.map((x, k) => x + (B[j][k] - x) * w));
+  }
+  function choir(p) {
+    return function* (o) {
+      const { f0, sr, seed } = o, rnd = RNG(seed + 21), ls = Math.max(1.2, p.atk * 5), len = ls + 2.4, n = Math.ceil(len * sr), sL = arr(n), sR = arr(n);
+      const amp = sl => (k, f) => Math.pow(k, -sl) * (f > 5500 ? 0 : 1), tabs = [table(amp(1.35), f0, sr, 5500), table(amp(.95), f0, sr, 5500)], players = [];
+      for (let i = 0; i < p.singers; i++) players.push({ det: (rnd() * 2 - 1) * p.detune, pan: (i % 2 ? 1 : -1) * (.15 + .75 * rnd()), delay: rnd() * .12,
+        vr: 4.6 + rnd() * 1.3, vd: p.vd * (.6 + .8 * rnd()), von: .35 + rnd() * .3, jit: 4, aj: .35, lvl: (rnd() - .5) * .4, gain: 1 / Math.sqrt(p.singers) });
+      const env = t => 1 - Math.exp(-t / p.atk);
+      yield* wt({ f0, sr, n, tabs, players, seed, env, bri: t => .55 + .25 * Math.exp(-t / .3) }, sL, sR);
+      const nr = RNG(seed + 4), [F, dB, BW] = formants(f0, p.vowel), out = [arr(n), arr(n)];
+      for (let ch = 0; ch < 2; ch++) {
+        const src = ch ? sR : sL, fs = F.map((f, j) => BQ('bp', f * (ch ? 1.025 : .975), f / (BW[j] * 1.5), 0, sr)), g = dB.map((d, j) => Math.pow(10, (d - (j >= 2 ? 6 : 0)) / 20)), o2 = out[ch];
+        for (let i = 0; i < n; i++) { const t = i / sr, x = src[i] + (nr() * 2 - 1) * p.breath * env(t) * (1 + 2 * Math.exp(-t / .15)); let y = 0; for (let j = 0; j < 5; j++) y += g[j] * fs[j](x); o2[i] = y; if ((i & 4095) === 4095) yield; }
+      }
+      yield* filt(out[0], [BQ('lp', 7000, .6, 0, sr)]); yield* filt(out[1], [BQ('lp', 7000, .6, 0, sr)]);
+      return yield* finish(out[0], out[1], sr, { na: ls, nb: len, target: tilt(f0), loop: [ls, len - .02, .8], fadeIn: .003 });
+    };
+  }
+
+  /* ---------- pipe organ: ranks of pipes, each a stop table; chiff on speech, steady wind ---------- */
+  function organ(stops) {
+    return function* (o) {
+      const { f0, sr, seed } = o, rnd = RNG(seed + 41), len = 3.2, n = Math.ceil(len * sr), L = arr(n), R = arr(n), players = [];
+      for (const s of stops) {
+        if (f0 * s.mul > 9000 || f0 * s.mul < 25) continue;
+        const steady = table((k, f) => (s.h[k - 1] || 0) * (f > 9000 ? 0 : 1), f0 * s.mul, sr, 9000);
+        const chiff = table((k, f) => (s.h[k - 1] || 0) * (k > 1 && k < 7 ? 2.6 : 1) * (f > 9000 ? 0 : 1), f0 * s.mul, sr, 9000);
+        players.push({ mul: s.mul, tabs: [steady, chiff], det: (rnd() - .5) * 2.4, pan: (rnd() - .5) * .6, gain: s.g, jit: .6, aj: .03 });
+      }
+      const ta = .02 + .035 * cl(130 / f0, 0, 2);
+      yield* wt({ f0, sr, n, tabs: players[0].tabs, players, seed, env: t => 1 - Math.exp(-t / ta), bri: t => Math.exp(-t / .045) }, L, R);
+      const nr = RNG(seed + 2), lpw = BQ('lp', 1500, .7, 0, sr), bpc = BQ('bp', cl(f0 * 3, 300, 6000), 2, 0, sr);
+      for (let i = 0; i < n; i++) { const t = i / sr, w = lpw(nr() * 2 - 1) * .006 + bpc(nr() * 2 - 1) * .06 * Math.exp(-t / .03); L[i] += w; R[i] += w * .8; if ((i & 8191) === 8191) yield; }
+      yield* filt(L, [BQ('lp', 9000, .6, 0, sr)]); yield* filt(R, [BQ('lp', 9000, .6, 0, sr)]);
+      return yield* finish(L, R, sr, { na: 1, nb: len, target: tilt(f0), loop: [1, len - .02, .6], fadeIn: .002 });
+    };
+  }
+
+  /* ---------- winds: flute family and clarinets ---------- */
+  function flute(p) {
+    return function* (o) {
+      const { f0, sr, seed } = o, len = 3.4, n = Math.ceil(len * sr), L = arr(n), R = arr(n);
+      const tabs = [table(k => p.soft[k - 1] || 0, f0, sr), table(k => p.bright[k - 1] || 0, f0, sr)];
+      const env = t => (1 - Math.exp(-t / p.atk)) * (1 + .1 * Math.exp(-t / .12));
+      yield* wt({ f0, sr, n, tabs, seed, env, bri: () => .55, bend: t => -16 * Math.exp(-t / .035),
+        am: t => 1 + .055 * cl((t - .2) / .35, 0, 1) * Math.sin(TAU * 5 * t + 1),
+        players: [{ vr: 5, vd: p.vd, von: .35, jit: 1.5, aj: .1, gain: 1 }] }, L, R);
+      const nr = RNG(seed + 6);
+      for (const [c, k] of [[L, 0], [R, 1]]) { const a = BQ('bp', f0, 14, 0, sr), b = BQ('bp', f0 * 2, 10, 0, sr), h1 = BQ('hp', 2500, .7, 0, sr), h2 = BQ('lp', 7000, .7, 0, sr);
+        for (let i = 0; i < n; i++) { const t = i / sr, x = nr() * 2 - 1, e = p.breath * env(t) * (1 + 3 * Math.exp(-t / .05)); c[i] += (a(x) * 2.2 + b(x) * 1.1 + h2(h1(x)) * .25) * e; if ((i & 8191) === 8191) yield; } }
+      yield* filt(L, [BQ('lp', p.lp, .6, 0, sr)]); yield* filt(R, [BQ('lp', p.lp, .6, 0, sr)]);
+      return yield* finish(L, R, sr, { na: 1.2, nb: len, target: tilt(f0), loop: [1.2, len - .02, .6], fadeIn: .003 });
+    };
+  }
+  function clarinet(p) {
+    return function* (o) {
+      const { f0, sr, seed } = o, len = 3.4, n = Math.ceil(len * sr), L = arr(n), R = arr(n);
+      const amp = sl => (k, f) => (k % 2 ? 1 / k : (f < 1600 ? .05 : .3) / k) * Math.pow(k, -sl) / (1 + Math.pow(f / p.cut, 2));
+      const tabs = [table(amp(.6), f0, sr, 9000), table(amp(0), f0, sr, 9000)];
+      const env = t => 1 - Math.exp(-t / .035);
+      yield* wt({ f0, sr, n, tabs, seed, env, bri: t => .6 + .3 * Math.exp(-t / .2), players: [{ vr: 4.5, vd: 2, von: .6, jit: 1.2, aj: .06 }] }, L, R);
+      const nr = RNG(seed + 8), b1 = BQ('bp', 1700, .7, 0, sr); for (let i = 0; i < n; i++) { const x = b1(nr() * 2 - 1) * .012 * env(i / sr); L[i] += x; R[i] += x; }
+      yield* filt(L, [BQ('lp', p.cut * 1.6, .6, 0, sr)]); yield* filt(R, [BQ('lp', p.cut * 1.6, .6, 0, sr)]);
+      return yield* finish(L, R, sr, { na: 1.2, nb: len, target: tilt(f0), loop: [1.2, len - .02, .6], fadeIn: .003 });
+    };
+  }
+
+  /* ---------- brass: brightness that blooms with the swell, sections of players ---------- */
+  function brass(p) {
+    return function* (o) {
+      const { f0, sr, seed } = o, rnd = RNG(seed + 13), len = 3.4, n = Math.ceil(len * sr), L = arr(n), R = arr(n);
+      const resp = f => (1 + .8 * Math.exp(-Math.pow(Math.log2(f / p.peak), 2) / .35)) / (1 + Math.pow(f / p.cut, 3));
+      const tabs = []; for (let j = 0; j < 6; j++) { const sl = p.slope - j * .3; tabs.push(table((k, f) => Math.pow(k, -sl) * resp(f), f0, sr, 8000)); }
+      const players = []; for (let i = 0; i < p.players; i++) players.push({ det: (i / Math.max(1, p.players - 1) * 2 - 1) * 5 * (.7 + .3 * rnd()), pan: (rnd() * 2 - 1) * .5, delay: rnd() * .04, vr: 4.8, vd: 2, von: .6, jit: 2, aj: .12, lvl: (rnd() - .5) * .6, gain: 1 / Math.sqrt(p.players) });
+      const env = t => 1 - Math.exp(-t / p.atk);
+      yield* wt({ f0, sr, n, tabs, players, seed, env, bri: t => p.b0 + p.b1 * (1 - Math.exp(-t / .3)) }, L, R);
+      const nr = RNG(seed + 1), lw = BQ('lp', 1500, .7, 0, sr); for (let i = 0; i < n; i++) { const x = lw(nr() * 2 - 1) * .005 * env(i / sr); L[i] += x; R[i] += x; }
+      yield* filt(L, [BQ('lp', p.cut * 1.3, .6, 0, sr)]); yield* filt(R, [BQ('lp', p.cut * 1.3, .6, 0, sr)]);
+      return yield* finish(L, R, sr, { na: 1.2, nb: len, target: tilt(f0), loop: [1.2, len - .02, .6], fadeIn: .002 });
+    };
+  }
+
+  /* ---------- synthetic but tasteful sustain: glass harmonica, pads, sub ---------- */
+  function sustain(p) {
+    return function* (o) {
+      const { f0, sr, seed } = o, rnd = RNG(seed + 17), ls = Math.max(1.2, p.atk * 5), len = ls + 2.4, n = Math.ceil(len * sr), L = arr(n), R = arr(n);
+      const tabs = p.tabs.map(h => table(typeof h === 'function' ? h : k => h[k - 1] || 0, f0, sr, p.maxHz || 7000)), players = [];
+      for (let i = 0; i < p.players; i++) players.push({ det: p.dets ? p.dets[i] : (rnd() * 2 - 1) * (p.detune || 0), pan: p.players > 1 ? (i % 2 ? 1 : -1) * (.2 + .7 * rnd()) : 0, gain: (p.gains ? p.gains[i] : 1) / Math.sqrt(p.players), jit: p.jit ?? 1, aj: p.aj ?? .05, lvl: (rnd() - .5) * .4, vr: 4.5, vd: p.vd || 0, von: .5 });
+      const env = t => 1 - Math.exp(-t / p.atk), ph = rnd() * TAU;
+      yield* wt({ f0, sr, n, tabs, players, seed, env, bri: t => p.bri ? p.bri(t) : .5 + .35 * Math.sin(TAU * t / 3 + ph),
+        am: p.flutter ? (t, pl) => 1 + .02 * Math.sin(TAU * 4.3 * t + pl.det) + .015 * Math.sin(TAU * 6.7 * t) : null }, L, R);
+      if (p.noise) { const nr = RNG(seed + 3), b = BQ('bp', f0 * p.noise[1], p.noise[2], 0, sr), b2 = BQ('bp', f0 * p.noise[1] * 1.01, p.noise[2], 0, sr); for (let i = 0; i < n; i++) { const e = p.noise[0] * env(i / sr); L[i] += b(nr() * 2 - 1) * e; R[i] += b2(nr() * 2 - 1) * e; } }
+      yield* filt(L, [BQ('lp', p.lp, .6, 0, sr)]); yield* filt(R, [BQ('lp', p.lp, .6, 0, sr)]);
+      return yield* finish(L, R, sr, { na: ls, nb: len, target: tilt(f0), loop: [ls, len - .02, .8], fadeIn: .003 });
+    };
+  }
+
+  /* ---------- struck: mallets, bells, drums (modal) ---------- */
+  function struck(p) {
+    return function* (o) {
+      const { f0, sr, seed, midi } = o, T = p.T(f0), len = Math.min(p.lenMax, T + .25), n = Math.ceil(len * sr), L = arr(n), R = arr(n);
+      yield* modal({ f0, sr, n, modes: p.modes(f0, T, midi), contact: p.contact(f0), seed, glide: p.glide, stereo: p.stereo ?? .35 }, L, R);
+      if (p.click) burst(L, R, sr, seed, typeof p.click === 'function' ? p.click(f0) : p.click);
+      if (p.body) { yield* filt(L, p.body.map(([f, g, q]) => BQ('pk', f, q, g, sr))); yield* filt(R, p.body.map(([f, g, q]) => BQ('pk', f * 1.03, q, g, sr))); }
+      return yield* finish(L, R, sr, { na: 0, nb: Math.min(len, .4), target: tilt(f0), fadeOut: Math.min(.8, len * .3) });
+    };
+  }
+
+  /* ---------- piano: inharmonic partials, two-stage decay, unison beating, hammer knock, sympathetic shimmer ---------- */
+  function piano(felt) {
+    return function* (o) {
+      const { f0, sr, seed, midi } = o, rnd = RNG(seed + 51);
+      const B = midi < 40 ? 1.2e-4 : midi < 60 ? 1.2e-4 + (midi - 40) / 20 * 2e-4 : midi < 84 ? 3.2e-4 * Math.pow(6, (midi - 60) / 24) : 2e-3 * Math.pow(4, (midi - 84) / 24);
+      const T2 = cl(9.5 * Math.pow(f0 / 262, -.6), 1.3, 16) * (felt ? .62 : 1), len = Math.min(5.5, T2 * .55 + .6), n = Math.ceil(len * sr), L = arr(n), R = arr(n);
+      const pw = felt ? 2.35 : 1.2, beta = 1 / 7.3, maxF = Math.min(sr * .45, felt ? 5500 : 13000), w1 = felt ? .72 : .62;
+      const tc = (felt ? .0065 : .0022) * (f0 < 200 ? 1.4 : 1), nc = Math.round(tc * sr), parts = [];
+      for (let k = 1; k <= 90; k++) {
+        const f = k * f0 * Math.sqrt(1 + B * k * k); if (f > maxF) break;
+        let a = Math.pow(k, -pw) * (.2 + .8 * Math.abs(Math.sin(Math.PI * k * beta))) * (.35 + .65 * cl(f / 160, 0, 1));
+        a *= 1 / (1 + Math.pow(f / (felt ? 2200 : 7000), 2));
+        if (a < 2e-4) continue;
+        const T60 = T2 / (1 + Math.pow(f / 1500, 1.35)), t2 = T60 / 6.9, t1 = t2 * .17;
+        const dl = .15 + rnd() * 1.4 * cl(f / 600, .3, 1.5), mL = .08 + rnd() * .22, ph = rnd() * TAU;
+        parts.push({ w: TAU * f / sr, a, t1, t2, dl, mL, ph, until: Math.min(len, T60 * 1.1) });
+      }
+      // sympathetic strings: faint exact harmonics with slow bloom, beating against the struck partials
+      if (!felt) for (const k of [2, 3, 4]) if (k * f0 < maxF) parts.push({ w: TAU * (k * f0 + (rnd() - .5) * .8) / sr, a: .006 / k, t1: 1e9, t2: T2 / 4 / 6.9, dl: .3, mL: 0, ph: 0, until: len, slow: .35 });
+      const NB = 64;
+      for (const q of parts) {
+        const cw = Math.cos(q.w), sw = Math.sin(q.w); let c = 1, s = 0;
+        const envAt = (t, chPh) => { const on = q.slow ? 1 - Math.exp(-t / q.slow) : (t * sr < nc ? .5 - .5 * Math.cos(Math.PI * t * sr / nc) : 1);
+          return q.a * on * (w1 * Math.exp(-t / q.t1) + (1 - w1) * Math.exp(-t / q.t2)) * (1 + q.mL * Math.cos(TAU * q.dl * t + q.ph + chPh)); };
+        const last = Math.min(n, Math.ceil(q.until * sr));
+        for (let b = 0; b < last; b += NB) {
+          const end = Math.min(last, b + NB), t0 = b / sr, t1 = end / sr;
+          let gl = envAt(t0, 0), gr = envAt(t0, 2.1); const dl = (envAt(t1, 0) - gl) / (end - b), dr = (envAt(t1, 2.1) - gr) / (end - b);
+          for (let i = b; i < end; i++) { const ns = s * cw + c * sw; c = c * cw - s * sw; s = ns; L[i] += s * gl; R[i] += s * gr; gl += dl; gr += dr; }
+          const k = 1.5 - .5 * (c * c + s * s); c *= k; s *= k; if ((b & 32767) === 0) yield;
+        }
+        yield;
+      }
+      // hammer knock and soundboard thump
+      burst(L, R, sr, seed, { t: felt ? .03 : .008, a: (felt ? .02 : .03) * (f0 < 200 ? 1.6 : 1), lp: felt ? 700 : 2200, st: .5 });
+      const kn = { f0: cl(f0 * .5, 70, 160), sr }; const knL = BQ('bp', kn.f0, 3, 0, sr); const nr = RNG(seed + 61);
+      for (let i = 0; i < Math.min(n, sr * .25); i++) { const e = Math.exp(-i / (sr * .04)) * (felt ? .08 : .05) * (f0 < 300 ? 1 : .5), x = knL((nr() * 2 - 1) * e); L[i] += x; R[i] += x; }
+      if (felt) burst(L, R, sr, seed + 1, { t: .04, a: .008, lp: 450, hp: 80, st: .3 });
+      yield* filt(L, [BQ('pk', 250, .8, felt ? 1.5 : 1, sr), BQ('hs', 6000, .7, felt ? -6 : -1.5, sr)]); yield* filt(R, [BQ('pk', 270, .8, felt ? 1.5 : 1, sr), BQ('hs', 6000, .7, felt ? -6 : -1.5, sr)]);
+      return yield* finish(L, R, sr, { na: 0, nb: .5, target: tilt(f0), fadeOut: Math.min(1, len * .3) });
+    };
+  }
+
+  /* ---------- instrument registry ---------- */
+  const I = {};
+  const def = (name, meta, fn) => { I[name] = Object.assign({ name, step: 3, rel: .35, atk: .004, gain: 1, vb: false, wet: .35, spread: .25, ped: 'ring' }, meta, { fn }); };
+  const harpT = { t60: 9, fref: 65, tk: .5, tmin: 1.4, tmax: 10, lenMax: 6 };
+  def('harp', { fam: 'pluck', lo: 33, hi: 96, step: 2, gain: 1.02, vb: true, wet: .45, spread: .45, rel: .5, desc: 'Concert harp. Karplus-Strong strings, two polarizations, soundboard. Best 40 to 88, any velocity; arpeggios and gentle chords.' },
+    plucked({ ...harpT, lp: f => .2 * cl(Math.pow(f / 220, -.5), .25, 1.6), beta: .42, noise: .12, exLp: f => 2400 + f * 2, lpHz: 8000, body: [[180, 3, 1.2], [420, 2, 1.5], [1000, -2, 1], [3500, -3, .8]], thump: { t: .004, a: .004, lp: 1800, hp: 200, st: .3 } }));
+  def('guitar', { fam: 'pluck', lo: 40, hi: 84, step: 2, gain: 1.16, vb: true, wet: .3, spread: .2, rel: .3, desc: 'Nylon-string guitar. Plucked strings in a resonant body. Warm in 40 to 76; fingerpicked patterns.' },
+    plucked({ t60: 5, fref: 82, tk: .5, tmin: 1, tmax: 6, lenMax: 5, lp: f => .26 * cl(Math.pow(f / 196, -.4), .3, 1.5), beta: .19, noise: .2, exLp: f => 3200 + f * 2, lpHz: 6500, body: [[100, 6, 2.5], [205, 4, 2.5], [410, 2.5, 2], [1500, -2, 1], [3000, -2, 1]], thump: { t: .005, a: .006, lp: 2500, hp: 300, st: .3 } }));
+  def('pizz', { fam: 'pluck', lo: 28, hi: 96, step: 2, gain: 1.15, vb: true, wet: .4, spread: .35, rel: .2, desc: 'String-section pizzicato: three detuned plucks with small timing spread through a register-matched body. Dry wit, ticking, light comedy.' },
+    plucked({ t60: 1.3, fref: 130, tk: .4, tmin: .35, tmax: 2, lenMax: 2.2, lp: f => .38, beta: .25, noise: .15, exLp: f => 1600 + f * 1.4, lpHz: 5000,
+      strings: [{ det: -6, pan: -.5, g: .5 }, { det: 1, pan: .1, g: .5, delay: .009 }, { det: 6, pan: .55, g: .45, delay: .017 }], body: m => BODY[bodyFor(m)[0]], thump: { t: .006, a: .02, lp: 700, st: .4 } }));
+  def('harpsichord', { fam: 'pluck', lo: 36, hi: 89, gain: 0.84, vb: false, wet: .3, spread: .3, rel: .12, ped: 'gate', speech: true, desc: 'Harpsichord, two 8-foot choirs. Bright and busy: sits in the speech band, so keep it sparse and quiet under a voice.' },
+    plucked({ t60: 7, fref: 65, tk: .6, tmin: 1.5, tmax: 8, lenMax: 6, lp: f => .07, beta: .09, noise: .3, exLp: f => 9000, lpHz: 10000,
+      strings: [{ det: -1, pan: -.3, g: .55 }, { det: 1.2, pan: .3, g: .5, delay: .0015 }], body: [[230, 3, 2], [800, 2, 1.5], [2600, 1, 1.2]], thump: { t: .003, a: .008, hp: 1500, st: .5 } }));
+
+  const bowBase = { slope: 1.0, detune: 7, stagger: .06, vr: [4.7, 6.1], vd: [8, 18], von: .4, jit: 2.5, aj: .25, atk: .12, bn: .012, players: 6 };
+  def('strings', { fam: 'bowed', lo: 28, hi: 96, gain: 0.85, rel: .9, atk: .01, wet: .5, spread: .35, desc: 'String section (6 players per note, detuned, independent vibrato, register-matched body: basses, celli, violas, violins). The workhorse pad. Any register; vel 0.3 to 0.7.' }, bowed(bowBase));
+  def('stringsSoft', { fam: 'bowed', lo: 36, hi: 96, gain: 0.83, rel: 1.2, atk: .02, wet: .55, spread: .35, desc: 'Strings con sordino / flautando: darker, airier, slower bow. The best underscore bed under a voice.' }, bowed({ ...bowBase, slope: 1.4, atk: .25, bn: .016, vd: [6, 12], lpMax: 4800 }));
+  def('stringsTrem', { fam: 'bowed', lo: 28, hi: 91, gain: 0.79, rel: .6, atk: .01, wet: .45, spread: .35, desc: 'Bowed tremolo section, each player unsynchronized. Unease, menace, shimmer. Keep it low and quiet.' }, bowed({ ...bowBase, slope: 1.2, atk: .05, trem: true, vd: [3, 6], bn: .02 }));
+  def('cello', { mono: 1, fam: 'bowed', lo: 36, hi: 76, step: 2, gain: 0.91, rel: .5, atk: .008, wet: .4, spread: 0, desc: 'Solo cello with delayed vibrato and bow noise. Lyrical lines in 43 to 69. A solo synthetic string is the hardest thing to fake: keep it under a pad, vel 0.4 to 0.7.' },
+    bowed({ ...bowBase, players: 1, slope: .9, vr: [5.1, 5.5], vd: [18, 24], von: .35, jit: 4, aj: .35, atk: .08, bn: .02, bite: .15, bowpos: 1 / 7.5, body: BODY.cello }));
+  def('violin', { mono: 1, fam: 'bowed', lo: 55, hi: 96, step: 2, gain: 0.92, rel: .45, atk: .008, wet: .45, spread: 0, speech: true, desc: 'Solo violin, muted (con sordino) by default. Sits in the voice range: use for brief high lines, quietly.' },
+    bowed({ ...bowBase, players: 1, slope: 1.1, vr: [5.5, 6], vd: [20, 26], von: .3, jit: 4, aj: .35, atk: .07, bn: .018, bite: .12, bowpos: 1 / 8, body: BODY.violin, lpMax: 4800 }));
+
+  def('choirAh', { fam: 'voice', lo: 40, hi: 81, step: 2, gain: 0.84, rel: .8, atk: .01, wet: .6, spread: .3, speech: true, desc: 'Choir on "ah" (8 singers per note, blended bass to soprano formants). Opens up the speech band: use for arrivals, not under talk.' }, choir({ vowel: 'a', singers: 8, detune: 10, vd: 22, atk: .2, breath: .03 }));
+  def('choirOo', { fam: 'voice', lo: 40, hi: 81, step: 2, gain: 0.88, rel: .9, atk: .01, wet: .6, spread: .3, desc: 'Choir on "oo": soft, dark, very voice-friendly. Cathedral beds, grief, awe.' }, choir({ vowel: 'oo', singers: 8, detune: 9, vd: 18, atk: .25, breath: .025 }));
+  def('choirMm', { fam: 'voice', lo: 40, hi: 76, step: 2, gain: 0.77, rel: .9, atk: .01, wet: .55, spread: .3, desc: 'Humming choir: closed-mouth "mm". The quietest, most intimate voice texture.' }, choir({ vowel: 'm', singers: 8, detune: 8, vd: 14, atk: .3, breath: .015 }));
+
+  const GED = [1, .03, .22, .02, .07, .01, .03], OPENFL = [1, .2, .08, .03], PRIN = [1, .55, .32, .22, .15, .11, .08, .06, .04, .03, .02, .015];
+  def('organ', { fam: 'organ', lo: 36, hi: 96, gain: 0.9, rel: .25, atk: .005, wet: .55, spread: .3, desc: 'Soft chamber organ: stopped flute 8 plus flute 4. Hymn accompaniment, chorales, a quiet chapel.' }, organ([{ mul: 1, h: GED, g: 1 }, { mul: 2, h: OPENFL, g: .4 }]));
+  def('organPrincipal', { fam: 'organ', lo: 36, hi: 91, gain: 1.11, rel: .3, atk: .005, wet: .6, spread: .3, desc: 'Principal chorus 8 plus 4: the classic church organ. Brighter, so moderate it under speech.' }, organ([{ mul: 1, h: PRIN, g: 1 }, { mul: 2, h: PRIN, g: .5 }]));
+  def('organFull', { fam: 'organ', lo: 24, hi: 91, gain: 0.92, rel: .4, atk: .005, wet: .65, spread: .3, speech: true, desc: 'Full organ with 16 foot and mixture: climaxes only, never under talk.' }, organ([{ mul: .5, h: GED, g: .6 }, { mul: 1, h: PRIN, g: 1 }, { mul: 2, h: PRIN, g: .55 }, { mul: 3, h: PRIN.slice(0, 6), g: .22 }, { mul: 4, h: PRIN.slice(0, 6), g: .28 }]));
+
+  def('flute', { mono: 1, fam: 'wind', lo: 60, hi: 96, step: 2, gain: 0.9, rel: .25, atk: .006, wet: .45, spread: 0, speech: true, desc: 'Breathy flute with amplitude vibrato and a pitch scoop. Fundamentals sit in the voice band from C5 up: short phrases, quietly.' }, flute({ soft: [1, .1, .035, .012], bright: [1, .32, .12, .05, .02], atk: .045, vd: 7, breath: .05, lp: 9000 }));
+  def('altoFlute', { mono: 1, fam: 'wind', lo: 55, hi: 84, step: 2, gain: 1.06, rel: .3, atk: .008, wet: .45, spread: 0, desc: 'Alto flute: darker, breathier, a fourth lower. Childhood, longing, wonder.' }, flute({ soft: [1, .06, .02], bright: [1, .2, .06, .02], atk: .06, vd: 6, breath: .07, lp: 6000 }));
+  def('clarinet', { mono: 1, fam: 'wind', lo: 50, hi: 91, step: 2, gain: 1.01, rel: .2, atk: .006, wet: .4, spread: 0, desc: 'Clarinet: hollow odd-harmonic chalumeau. Sly menace low, nostalgia mid.' }, clarinet({ cut: 3200 }));
+  def('bassClarinet', { mono: 1, fam: 'wind', lo: 34, hi: 70, step: 2, gain: 0.94, rel: .25, atk: .006, wet: .4, spread: 0, desc: 'Bass clarinet: dark and woody. Bureaucratic menace, sneaking bass lines.' }, clarinet({ cut: 1900 }));
+
+  def('horn', { fam: 'brass', lo: 38, hi: 77, step: 2, gain: 0.97, rel: .5, atk: .01, wet: .55, spread: .2, desc: 'French horn section (4) whose tone blooms from dark to warm. Nobility, swells, dawn. Best 43 to 72.' }, brass({ players: 4, slope: 2.4, peak: 450, cut: 2000, atk: .1, b0: 1.2, b1: 1.3 }));
+  def('lowBrass', { fam: 'brass', lo: 28, hi: 60, gain: 0.93, rel: .5, atk: .01, wet: .5, spread: .2, desc: 'Trombones and tuba: low weight for climaxes and dread. Below 55 only.' }, brass({ players: 3, slope: 2.2, peak: 300, cut: 1800, atk: .12, b0: 1.4, b1: 1.4 }));
+
+  def('glassHarmonica', { mono: 1, fam: 'glass', lo: 60, hi: 91, step: 2, gain: 1.06, rel: .6, atk: .02, wet: .6, spread: .2, desc: 'Glass harmonica: rubbed crystal, nearly pure with a slow beat. Otherworldly, use as a high halo.' }, sustain({ tabs: [[1, .05, .015], [1, .07, .02]], players: 2, dets: [0, 1.8], gains: [1, .45], atk: .14, lp: 6000, flutter: true, noise: [.004, 1, 3], bri: () => .5 }));
+  def('warmPad', { fam: 'synth', lo: 36, hi: 84, gain: 1.07, rel: 1.5, atk: .02, wet: .5, spread: .4, desc: 'Warm analog-style pad (6 detuned soft saws, slow filter motion). Arnalds-style ambient beds.' }, sustain({ tabs: [k => Math.pow(k, -2.6), k => Math.pow(k, -1.7)], players: 6, dets: [-11, -6, -2, 3, 7, 12], atk: .7, lp: 3200, jit: 2, maxHz: 6000 }));
+  def('airPad', { fam: 'synth', lo: 55, hi: 91, gain: 0.99, rel: 2, atk: .02, wet: .65, spread: .5, desc: 'Breathy airy pad, high halo. Light touch; it brushes the speech band.' }, sustain({ tabs: [[1, .1, .04, .12], [1, .16, .06, .15]], players: 4, detune: 7, atk: .9, lp: 7000, noise: [.03, 2, 2] }));
+  def('sub', { mono: 1, fam: 'synth', lo: 24, hi: 48, step: 4, gain: 0.9, rel: 1, atk: .02, wet: .1, spread: 0, desc: 'Sine sub-bass for cinematic weight under everything. Felt more than heard: 28 to 43.' }, sustain({ tabs: [[1, .1, .03]], players: 1, atk: .25, lp: 500, jit: .3, aj: .01 }));
+
+  const steelBar = (f0, T) => [[1, 1, T], [2.756, .3, T * .45], [5.404, .12, T * .22], [8.933, .05, T * .12]];
+  def('celesta', { fam: 'mallet', lo: 60, hi: 108, gain: 1.53, vb: true, rel: .4, wet: .5, spread: .3, ped: 'chord', desc: 'Celesta: felt hammers on steel plates over wooden resonators. Snow, wonder, the music-box side of Christmas.' },
+    struck({ T: f => cl(2.8 * Math.pow(f / 523, -.5), .8, 4.5), lenMax: 4.5, contact: f => .0012, modes: (f, T) => [[1, 1, T], [2.01, .04, T * .5], [3.9, .1, T * .15], [9.2, .04, T * .06]], click: { t: .003, a: .004, hp: 2500, st: .3 } }));
+  def('glock', { fam: 'mallet', lo: 72, hi: 108, gain: 1.0, vb: true, rel: .5, wet: .5, spread: .3, speech: true, desc: 'Glockenspiel: steel bars, hard mallets. Its whole range is the speech band: a few soft notes only.' },
+    struck({ T: f => cl(4 * Math.pow(f / 1046, -.4), 1.5, 6), lenMax: 5, contact: f => .0005, modes: steelBar, click: { t: .002, a: .005, hp: 4000, st: .3 } }));
+  def('vibes', { fam: 'mallet', lo: 53, hi: 89, gain: 1.27, vb: true, rel: .5, wet: .5, spread: .3, ped: 'chord', desc: 'Vibraphone, motor off, yarn mallets. Warm and suspended: Thomas Newman territory.' },
+    struck({ T: f => cl(6 * Math.pow(f / 349, -.5), 2, 9), lenMax: 6, contact: f => .0025, modes: (f, T) => [[1, 1, T], [3.98, .22, T * .35], [9.8, .05, T * .12]], click: { t: .004, a: .002, lp: 1500, st: .2 } }));
+  def('tubularBells', { fam: 'bell', lo: 60, hi: 77, step: 2, gain: 1.24, vb: true, rel: 1, wet: .6, spread: .2, desc: 'Tubular bells (chimes). Strike pitch from modes 4 to 6 of a free bar. Tolls and arrivals, sparingly.' },
+    struck({ T: f => 7, lenMax: 6, contact: f => .0008, stereo: .25, modes: (f) => { const b = 2 / 8.933; return [[b * 1, .25, 9, .3], [b * 2.756, .5, 8.5, .4], [b * 5.404, 1, 8, .5], [b * 8.933, .9, 6, .6], [b * 13.344, .7, 4.5, .7], [b * 18.64, .4, 3, .8], [b * 24.81, .15, 2, .9]]; } }));
+  def('churchBell', { fam: 'bell', lo: 36, hi: 72, gain: 1.18, vb: false, rel: 2, wet: .6, spread: .1, desc: 'Church bell with hum, prime, minor tierce, quint and nominal, each a slowly beating doublet. Distant tolls.' },
+    struck({ T: f => 8, lenMax: 6.5, contact: f => .0015, stereo: .2, modes: () => [[.5, .5, 14, .4], [1, .6, 10, .7], [1.183, .55, 8, .9], [1.506, .25, 6, 1.1], [2, .8, 6, 1.3], [2.514, .25, 3.5, 1.5], [2.662, .2, 3, 1.6], [3.011, .2, 2.5, 1.8], [4.166, .1, 1.8, 2], [5.433, .05, 1.2, 2.4]], click: { t: .004, a: .006, hp: 1500, st: .2 } }));
+  def('handbell', { fam: 'bell', lo: 60, hi: 96, gain: 1.43, vb: true, rel: .8, wet: .55, spread: .35, desc: 'Handbells: fundamental plus tuned twelfth. Christmas peals and gentle carillon figures.' },
+    struck({ T: f => cl(3.6 * Math.pow(f / 523, -.3), 1.5, 5), lenMax: 5, contact: f => .0009, modes: (f, T) => [[1, 1, T, .5], [2.99, .35, T * .45, .8], [5.4, .08, T * .2, 1], [8.1, .03, T * .1]], click: { t: .002, a: .003, hp: 3000 } }));
+  def('musicBox', { mono: 1, fam: 'mallet', lo: 72, hi: 103, gain: 1.1, vb: false, rel: .3, wet: .45, spread: .3, speech: true, desc: 'Music box comb: steel tines plucked by pins, with the mechanism click. Fragile memory; very high, so sparse and soft.' },
+    struck({ T: f => cl(2.2 * Math.pow(f / 1046, -.3), 1, 3), lenMax: 3, contact: f => .0003, modes: (f, T) => [[1, 1, T], [6.27, .2, T * .2], [17.55, .05, T * .07]], click: { t: .0025, a: .01, hp: 3000, st: .2 }, body: [[300, 3, 2], [1200, 2, 2]] }));
+  def('woodblock', { mono: 1, fam: 'perc', lo: 60, hi: 84, step: 6, gain: 1.32, vb: false, rel: .1, wet: .3, spread: .2, speech: true, desc: 'Woodblock: a clock tick or a dry comic knock. Short and bright, so keep it soft.' },
+    struck({ T: f => .14, lenMax: .5, contact: f => .0004, modes: (f, T) => [[1, 1, T], [2.57, .4, T * .5], [4.1, .2, T * .3]], click: { t: .002, a: .02, hp: 1500 } }));
+  def('timpani', { mono: 1, fam: 'drum', lo: 38, hi: 57, step: 2, gain: 1.0, vb: true, rel: .6, wet: .45, spread: .1, desc: 'Timpani: air-loaded membrane modes, felt sticks, a small pitch settle. Rolls and soft swells; tune to the root.' },
+    struck({ T: f => 4, lenMax: 4.5, contact: f => .0035, glide: [.015, .08], stereo: .15, modes: (f, T, m) => { const s = Math.pow(f / 110, -.3); return [[.58, .8, .3], [1, 1, 3.5 * s], [1.504, .5, 2.5 * s], [1.98, .32, 1.8 * s], [2.44, .16, 1.2 * s], [2.94, .1, .9 * s], [3.43, .06, .7 * s]]; }, click: { t: .025, a: .015, lp: 400, st: .2 } }));
+  def('bassDrum', { mono: 1, fam: 'drum', lo: 24, hi: 45, roots: [33], gain: 1.02, vb: true, rel: .8, wet: .45, spread: 0, desc: 'Concert bass drum (gran cassa), soft beater: a felt boom, more weight than pitch.' },
+    struck({ T: f => 2.6, lenMax: 3, contact: f => .008, glide: [.05, .05], stereo: .15, modes: () => [[1, 1, 2.6], [1.59, .7, 1.6], [2.14, .5, 1.2], [2.3, .4, 1], [2.65, .35, .9], [2.92, .3, .8], [3.16, .25, .7], [3.5, .2, .6], [4.06, .12, .4]], click: { t: .05, a: .03, lp: 220, st: .2 } }));
+  def('taiko', { mono: 1, fam: 'drum', lo: 34, hi: 52, roots: [40], gain: 1.14, vb: true, rel: .5, wet: .4, spread: 0, desc: 'Taiko: big drum, hard stick, pitch drop and skin slap. Use rarely and low for weight, never as a groove.' },
+    struck({ T: f => 1.2, lenMax: 1.6, contact: f => .002, glide: [.12, .03], stereo: .15, modes: () => [[1, 1, 1.2], [1.59, .6, .7], [2.14, .4, .5], [2.3, .3, .45], [2.65, .25, .4], [2.92, .2, .35]], click: { t: .02, a: .04, lp: 1300, hp: 350, st: .3 } }));
+
+  def('piano', { fam: 'piano', lo: 21, hi: 108, gain: 0.89, vb: true, rel: .3, wet: .4, spread: .35, ped: 'chord', desc: 'Grand piano: inharmonic partials, two-stage decay, unison beating, stereo, hammer knock, sympathetic shimmer. Any register; vel 0.25 to 0.7 for underscore.' }, piano(false));
+  def('feltPiano', { fam: 'piano', lo: 28, hi: 100, gain: 0.99, vb: true, rel: .35, wet: .3, spread: .3, ped: 'chord', desc: 'Felt piano (felt strip between hammer and string): dark, intimate, mechanical thump. The Arnalds and Richter sound, and very voice-friendly.' }, piano(true));
+
+  function* render(name, root, sr) { const m = I[name]; MONO = !!m.mono; return yield* m.fn({ f0: hz(root), sr, midi: root, seed: H(name, root), m }); }
+  let MONO = false;
+  function renderSync(name, root, sr) { const g = render(name, root, sr); let r; while (!(r = g.next()).done); return r.value; }
+  return { I, render, renderSync, RNG, H };
+}
+
+/* =====================================================================================================================
+   2. Shared state, theory and notation
+   ===================================================================================================================== */
+const SCR_D = SCR_DSP(), SCR_M = SCR_D.I;
+const SCR_CUES = {}, SCR_STING = {}, SCR_WARN = [], SCR_ORDER = [];
+const SCR_CFG = { level: 1, space: 'hall', pocket: -3, voices: 0, lookahead: 1.5, base: .28, padTrim: .55 };
+const SCR_cl = (x, a, b) => x < a ? a : x > b ? b : x;
+const SCR_hz = n => 440 * Math.pow(2, (n - 69) / 12);
+const SCR_u = (...k) => SCR_D.H(...k) / 4294967296; // stateless deterministic uniform in [0,1)
+const SCR_PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const SCR_MAJ = [0, 2, 4, 5, 7, 9, 11], SCR_MIN = [0, 2, 3, 5, 7, 8, 10];
+const SCR_MODES = { major: SCR_MAJ, ionian: SCR_MAJ, dorian: [0, 2, 3, 5, 7, 9, 10], phrygian: [0, 1, 3, 5, 7, 8, 10], lydian: [0, 2, 4, 6, 7, 9, 11], mixolydian: [0, 2, 4, 5, 7, 9, 10],
+  minor: SCR_MIN, aeolian: SCR_MIN, locrian: [0, 1, 3, 5, 6, 8, 10], harmonicMinor: [0, 2, 3, 5, 7, 8, 11], melodicMinor: [0, 2, 3, 5, 7, 9, 11], pentatonic: [0, 2, 4, 7, 9], minorPentatonic: [0, 3, 5, 7, 10] };
+const SCR_ROM = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
+function SCR_pc(s) { const m = /^([A-Ga-g])([#b]?)$/.exec(String(s).trim()); if (!m) throw new Error('SCORE: bad key ' + s); return (SCR_PC[m[1].toUpperCase()] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12) % 12; }
+function SCR_note(s) { if (typeof s === 'number') return s; const m = /^([A-G])([#b]?)(-?\d)$/.exec(String(s).trim()); if (!m) throw new Error('SCORE: bad note ' + s); return 12 * (+m[3] + 1) + SCR_PC[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0); }
+const SCR_s7 = sc => sc.length === 7 ? sc : (sc.includes(3) ? SCR_MIN : SCR_MAJ);
+
+// Chords: roman numerals relative to the cue's mode (I ii iii IV V vi vii°, bVII, V7, IVmaj7, ii7, Isus2, I/3, V/V) or absolute (Dm7, Bbmaj7, F/A, Csus4)
+function SCR_chord(sym, key, scale) {
+  let s = String(sym).trim(), slash = null; const k = s.indexOf('/'); if (k > 0) { slash = s.slice(k + 1); s = s.slice(0, k); }
+  let root, minor = false, q, m; const s7 = SCR_s7(scale);
+  if ((m = /^([A-G])([#b]?)(.*)$/.exec(s))) { root = (SCR_PC[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12) % 12; q = m[3]; if (/^(min|m(?!aj)|-)/.test(q)) { minor = true; q = q.replace(/^(min|m|-)/, ''); } }
+  else if ((m = /^([b#]?)(VII|VI|IV|V|III|II|I|vii|vi|iv|v|iii|ii|i)(.*)$/.exec(s))) {
+    const deg = SCR_ROM.indexOf(m[2].toUpperCase()); let base = key;
+    if (slash && /^[b#]?(VII|VI|IV|V|III|II|I|vii|vi|iv|v|iii|ii|i)$/.test(slash)) { const t = SCR_chord(slash, key, scale); base = t.root; slash = null; root = (base + SCR_MAJ[deg] + (m[1] === '#' ? 1 : m[1] === 'b' ? -1 : 0) + 120) % 12; }
+    else root = (key + s7[deg] + (m[1] === '#' ? 1 : m[1] === 'b' ? -1 : 0) + 120) % 12;
+    minor = m[2] === m[2].toLowerCase(); q = m[3];
+  } else throw new Error('SCORE: cannot read chord "' + sym + '"');
+  let third = minor ? 3 : 4, fifth = 7; const ext = [];
+  if (/^(°|o|dim)/.test(q)) { third = 3; fifth = 6; q = q.replace(/^(°|o|dim)/, ''); if (q[0] === '7') { ext.push(9); q = q.slice(1); } }
+  else if (/^(ø|m7b5)/.test(q)) { third = 3; fifth = 6; ext.push(10); q = q.replace(/^(ø7?|m7b5)/, ''); }
+  else if (/^(\+|aug)/.test(q)) { fifth = 8; q = q.replace(/^(\+|aug)/, ''); }
+  const T = [[/^(maj9|M9)/, () => ext.push(11, 14)], [/^(maj7|M7|Δ7?|maj)/, () => ext.push(11)], [/^sus2/, () => third = 2], [/^sus4?/, () => third = 5], [/^(add9|add2)/, () => ext.push(14)], [/^(add11|add4)/, () => ext.push(17)],
+    [/^b9/, () => ext.push(13)], [/^13/, () => ext.push(10, 14, 21)], [/^11/, () => ext.push(10, 14, 17)], [/^9/, () => ext.push(10, 14)], [/^7/, () => ext.push(10)], [/^6/, () => ext.push(9)], [/^(no3|5)/, () => third = null], [/^[()\s,]/, () => 0]];
+  while (q.length) { const t = T.find(([re]) => re.test(q)); if (!t) throw new Error('SCORE: cannot read chord quality "' + q + '" in "' + sym + '"'); t[1](); q = q.replace(t[0], ''); }
+  const ivs = [0]; if (third != null) ivs.push(third); ivs.push(fifth); for (const e of ext) if (!ivs.includes(e)) ivs.push(e);
+  let bass = root; if (slash) { if (/^\d$/.test(slash)) bass = (key + s7[(+slash - 1) % 7]) % 12; else bass = SCR_pc(slash); }
+  return { root, ivs, pcs: [...new Set(ivs.map(i => (root + i) % 12))], bass, sym: String(sym) };
+}
+
+// Melody / figure notation. Tokens split by spaces; "|" is just for the eye.
+//   absolute: D5 Bb4 F#3     scale degree (key-relative, or chord-relative in a figure): 1 2 b3 #4 5' (octave up) 5, (octave down)
+//   r = rest     :n = duration in beats (sticky; :1.5 :.5 :1/3)     ! = accent     ? = soft     ~ = tie into the next note of the same pitch
+function SCR_parse(str) {
+  const out = []; let b = 0, d = 1;
+  for (const tok of String(str).trim().split(/\s+/)) {
+    if (!tok || tok === '|') continue;
+    const m = /^(r|[A-G][#b]?-?\d|[b#]?\d+['’,]*)(?::([\d.]+(?:\/\d+)?))?([!?~]*)$/.exec(tok);
+    if (!m) throw new Error('SCORE: cannot read note "' + tok + '"');
+    if (m[2]) d = m[2].includes('/') ? m[2].split('/').reduce((a, x) => a / +x) : +m[2];
+    const fl = m[3] || '', v = fl.includes('!') ? 1.22 : fl.includes('?') ? .7 : 1;
+    if (m[1] !== 'r') {
+      let n = null, deg = null, acc = 0, oct = 0;
+      if (/^[A-G]/.test(m[1])) n = SCR_note(m[1]);
+      else { const q = /^([b#]?)(\d+)(['’,]*)$/.exec(m[1]); acc = q[1] === 'b' ? -1 : q[1] === '#' ? 1 : 0; deg = +q[2]; for (const c of q[3]) oct += c === ',' ? -1 : 1; }
+      const prev = out[out.length - 1];
+      if (prev && prev.tie && ((n != null && prev.n === n) || (deg != null && prev.deg === deg && prev.acc === acc && prev.oct === oct))) { prev.d += d; prev.tie = fl.includes('~'); b += d; continue; }
+      out.push({ b, d, n, deg, acc, oct, v, tie: fl.includes('~') });
+    }
+    b += d;
+  }
+  return { notes: out, len: b };
+}
+// a key-relative scale degree to MIDI (degree 1 = tonic at or above `base`)
+function SCR_deg(nt, keyPc, scale, base) { const L = scale.length, d = nt.deg - 1, o = Math.floor(d / L); const tonic = base + ((keyPc - base) % 12 + 12) % 12; return tonic + 12 * (o + nt.oct) + scale[((d % L) + L) % L] + nt.acc; }
+// a chord-relative degree (figures): 1 3 5 7 = chord tones, 2 4 6 = scale steps above the root, 8 = root up
+function SCR_cdeg(nt, ch, scale, rootMidi) {
+  const d = nt.deg, o = Math.floor((d - 1) / 7), dd = ((d - 1) % 7) + 1; let iv;
+  if (dd === 1) iv = 0; else if (dd === 3) iv = ch.ivs[1] ?? 4; else if (dd === 5) iv = ch.ivs.find(x => x >= 6 && x <= 8) ?? 7;
+  else if (dd === 7) iv = ch.ivs.find(x => x === 10 || x === 11 || x === 9) ?? 10;
+  else { const s7 = SCR_s7(scale), pcs = s7.map(x => x); const rIdx = pcs.reduce((best, x, i) => Math.abs(((x - ch.root % 12) + 12) % 12) < Math.abs(((pcs[best] - ch.root % 12) + 12) % 12) ? i : best, 0); iv = 0; let cur = 0;
+    for (let s = 1; s < dd; s++) { const a = pcs[(rIdx + s - 1) % 7], b2 = pcs[(rIdx + s) % 7]; cur += ((b2 - a) + 12) % 12; } iv = cur; }
+  return rootMidi + iv + 12 * (o + nt.oct) + nt.acc;
+}
+// voice-led chord voicing: n voices in [lo, hi], least total motion from prev
+function SCR_voicing(ch, n, lo, hi, prev, salt, open) {
+  const tones = ch.ivs.map(i => (ch.root + i) % 12), base = []; const order = [0, 1, 2, 3, 4, 5, 6].filter(i => i < tones.length);
+  let want = order.map(i => tones[i]); if (want.length > n) want = want.filter((x, i) => !(i === 2 && tones.length > n)).slice(0, n);
+  const dbl = [tones[0], tones[2] ?? tones[0], tones[1] ?? tones[0], tones[0]]; let di = 0; while (want.length < n) want.push(dbl[di++ % dbl.length]);
+  const cands = [];
+  for (let r = 0; r < want.length; r++) {
+    const rot = want.slice(r).concat(want.slice(0, r));
+    for (let start = lo - 12; start <= hi; start++) {
+      if (((start % 12) + 12) % 12 !== rot[0]) continue;
+      const v = [start]; for (let i = 1; i < rot.length; i++) { let p = v[i - 1] + 1; while (((p % 12) + 12) % 12 !== rot[i]) p++; v.push(p); }
+      for (const sp of [0, 1]) { let w = v.slice(); if (sp && w.length >= 4) { w[w.length - 2] -= 12; w.sort((a, b) => a - b); } else if (sp) continue;
+        if (w[0] < lo || w[w.length - 1] > hi) continue; let bad = false; for (let i = 1; i < w.length; i++) if (w[i] === w[i - 1] || (w[i - 1] < 50 && w[i] - w[i - 1] < 3)) bad = true; if (!bad) cands.push(w); }
+    }
+  }
+  if (!cands.length) { const w = want.map((pc, i) => { let p = lo + ((pc - lo) % 12 + 12) % 12 + 12 * (i % 2); while (p > hi) p -= 12; return p; }).sort((a, b) => a - b); return w; }
+  const mid = (lo + hi) / 2; let best = null, bc = 1e9;
+  cands.forEach((w, i) => { let c; if (prev && prev.length === w.length) { c = 0; for (let j = 0; j < w.length; j++) c += Math.abs(w[j] - prev[j]); } else c = Math.abs((w[0] + w[w.length - 1]) / 2 - mid) * 1.5;
+    c += Math.max(0, w[w.length - 1] - w[0] - 26) * .5 + SCR_u(salt, i) * .6; if (open) c += Math.max(0, 13 - (w[w.length - 1] - w[0])) * .7; if (c < bc) { bc = c; best = w; } });
+  return best;
+}
+function SCR_curve(spec, seed) {
+  if (typeof spec === 'function') return spec; if (typeof spec === 'number') return () => spec;
+  if (Array.isArray(spec)) return b => { if (b <= spec[0][0]) return spec[0][1]; for (let i = 1; i < spec.length; i++) if (b <= spec[i][0]) { const [b0, v0] = spec[i - 1], [b1, v1] = spec[i]; return v0 + (v1 - v0) * (b - b0) / (b1 - b0); } return spec[spec.length - 1][1]; };
+  const ph = (seed % 97) / 97 * Math.PI * 2;
+  if (spec === 'flat') return () => .65;
+  if (spec === 'swell') return b => b < 32 ? .4 + .5 * b / 32 : .86 + .07 * Math.sin(Math.PI * 2 * b / 16 + ph);
+  if (spec === 'arc') return b => .42 + .48 * Math.sin(Math.PI * ((b % 48) / 48));
+  return b => .62 + .16 * Math.sin(Math.PI * 2 * b / 24 - Math.PI / 2) + .06 * Math.sin(Math.PI * 2 * b / 9.7 + ph); // 'wave'
+}
+
+/* =====================================================================================================================
+   3. Cue compiler
+   ===================================================================================================================== */
+const SCR_ROLE = {
+  pad: { inst: 'strings', register: [48, 72], voices: 4, vel: .5 },
+  drone: { inst: 'strings', register: [36, 50], vel: .45 },
+  bass: { inst: 'strings', register: [31, 50], vel: .55 },
+  arp: { inst: 'harp', register: [55, 79], vel: .5, density: .9, rate: 8, pattern: 'auto', rest: .1 },
+  ostinato: { inst: 'feltPiano', register: [57, 76], vel: .45, figure: '1:.5 5 8 5' },
+  melody: { inst: 'cello', register: [55, 79], vel: .6 },
+  counter: { inst: 'strings', register: [50, 67], vel: .45 },
+  chime: { inst: 'celesta', register: [72, 96], vel: .4, density: .5, rate: 4 },
+  perc: { inst: 'timpani', register: [38, 50], vel: .5, pattern: 'x...' },
+};
+function SCR_compile(name, d) {
+  const warn = s => SCR_WARN.push(name + ': ' + s);
+  const keyPc = SCR_pc(d.key || 'C'), scale = SCR_MODES[d.mode || 'major'] || (warn('unknown mode ' + d.mode), SCR_MAJ);
+  const bpm = d.bpm || 60, meter = d.meter || 4, spb = 60 / bpm;
+  const progs = d.progression && typeof d.progression === 'object' && !Array.isArray(d.progression) ? d.progression : { '*': d.progression || 'I' };
+  const form = String(d.form || Object.keys(progs).filter(k => k !== '*').join('') || 'A').replace(/[^A-Za-z]/g, '').split('');
+  const secs = {};
+  for (const L of new Set(form)) {
+    const src = progs[L] ?? progs['*'] ?? progs[Object.keys(progs)[0]];
+    const items = (Array.isArray(src) ? src : String(src).trim().split(/\s+/)).filter(x => x && x !== '|');
+    let b = 0; const chords = [];
+    for (const it of items) { const [sym, len] = String(it).split(':'); const bars = len ? +len : 1; try { chords.push({ ch: SCR_chord(sym, keyPc, scale), b: b * meter, len: bars * meter }); } catch (e) { warn(e.message); } b += bars; }
+    if (!chords.length) chords.push({ ch: SCR_chord('I', keyPc, scale), b: 0, len: meter });
+    const bars = Math.max(1, Math.ceil(b - 1e-6)); chords[chords.length - 1].len += (bars - b) * meter;
+    secs[L] = { bars, chords };
+  }
+  const names = new Set();
+  const parts = (d.parts || []).map((p, i) => {
+    const role = SCR_ROLE[p.role] ? p.role : (warn('unknown role ' + p.role + ', using pad'), 'pad'), D = SCR_ROLE[role];
+    let inst = p.inst || D.inst; if (!SCR_M[inst]) { warn('unknown inst ' + inst + ', using strings'); inst = 'strings'; }
+    const meta = SCR_M[inst]; let nm = p.name || role; if (names.has(nm)) { let k = 2; while (names.has(nm + k)) k++; nm += k; } names.add(nm);
+    let reg = (p.register || D.register).map(SCR_note); if (!p.register && (reg[0] < meta.lo || reg[1] > meta.hi)) { reg = [Math.max(reg[0], meta.lo), Math.min(reg[1], meta.hi)]; if (reg[0] > reg[1] - 5) reg = [meta.lo, meta.hi]; }
+    if (reg[0] < meta.lo - 5 || reg[1] > meta.hi + 5) warn(`part ${nm}: register ${reg} is outside ${inst} range ${meta.lo}..${meta.hi}`);
+    let notes = null; if (p.notes) { const src = typeof p.notes === 'string' ? { '*': p.notes } : p.notes; notes = {}; for (const k in src) try { notes[k] = SCR_parse(src[k]); } catch (e) { warn(`part ${nm}: ` + e.message); } }
+    let figure = null; if (role === 'ostinato') try { figure = SCR_parse(p.figure || D.figure); } catch (e) { warn(`part ${nm}: ` + e.message); }
+    const rate = p.rate ?? D.rate ?? 8;
+    return { i, name: nm, role, inst, meta, lo: reg[0], hi: reg[1], vel: p.vel ?? D.vel, density: p.density ?? D.density ?? 1, voices: p.voices ?? D.voices ?? 4,
+      rate, stepB: rate === '8t' ? 1 / 3 : rate === '16t' ? 1 / 6 : 4 / rate, pattern: p.pattern ?? D.pattern, gate: p.gate, ped: p.ped ?? (meta.fam === 'piano' || meta.ped === 'chord' ? 'chord' : meta.ped),
+      hum: { t: (p.humanize?.time ?? .012), v: (p.humanize?.vel ?? .08) }, pan: p.pan ?? 0, wet: p.wet ?? meta.wet, gain: p.gain ?? 1, tone: p.tone ?? 1,
+      rest: p.rest ?? D.rest ?? 0, min: p.min ?? 0, max: p.max ?? 1, in: p.in || null, every: p.every || 1, offset: p.offset || 0, from: p.from || 0,
+      notes, figure, vary: p.vary ?? .35, always: !!p.always, fifth: !!p.fifth, follow: !!p.follow, strum: p.strum ?? (meta.loop ? 0 : .025), oct: p.octaves, note: p.note != null ? SCR_note(p.note) : null,
+      expr: p.expr ?? (role === 'melody' || role === 'counter' ? 'swell' : 'flat'), motif: p.motif ? SCR_parse(p.motif) : null, sus: !(meta.fam === 'pluck' || meta.fam === 'mallet' || meta.fam === 'bell' || meta.fam === 'drum' || meta.fam === 'piano' || meta.fam === 'perc') };
+  });
+  const idx = nm => { const p = parts.find(x => x.name === nm); if (!p) warn('layers: no part named ' + nm); return p ? p.i : -1; };
+  const layers = {};
+  for (const k in (d.layers || {})) { const v = d.layers[k], o = Array.isArray(v) || typeof v === 'string' ? { parts: v } : v;
+    layers[k] = { set: o.parts === '*' || o.parts == null ? null : new Set([].concat(o.parts).map(idx).filter(x => x >= 0)), I: o.intensity ?? null }; }
+  const hits = {}; for (const k in (d.hits || {})) { const h = d.hits[k]; hits[k] = typeof h === 'string' ? { name: h } : h; if (!SCR_STING[hits[k].name] && !SCR_STING_BUILTIN[hits[k].name]) warn('hits: unknown stinger ' + hits[k].name); }
+  let cyc = 0; for (const L of form) cyc += secs[L].bars;
+  return { name, keyPc, scale, bpm, meter, spb, form, secs, cyc, parts, layers, hits, seed: d.seed ?? SCR_D.H(name), level: d.level ?? 1, wet: d.wet ?? 1, padBed: d.padBed ?? 0, pad: d.pad || name,
+    fadeIn: d.fadeIn ?? 1.4, swing: d.swing ?? 0, rubato: d.rubato ?? .3, pocket: d.pocket ?? SCR_CFG.pocket, resume: d.resume ?? true, breath: d.breath ?? true, layerQ: d.layerQ || 'beat',
+    curve: SCR_curve(d.intensity ?? 'wave', d.seed ?? SCR_D.H(name)), src: d };
+}
+
+/* =====================================================================================================================
+   4. Buffer cache and builder (Worker when allowed, else time-sliced on the main thread, or synchronous offline)
+   ===================================================================================================================== */
+const SCR_LIVE_SR = 32000, SCR_BUF = new Map(); let SCR_MEM = 0; // live buffers are built at 32 kHz: every instrument is filtered below 10 kHz anyway
+let SCR_Q = [], SCR_W = null, SCR_WBUSY = 0, SCR_SLICE = null, SCR_MODE = '', SCR_JOB = 0;
+const SCR_bkey = (n, r, sr) => n + '|' + r + '|' + sr;
+function SCR_roots(meta) { if (meta.roots) return meta.roots; const r = []; for (let m = meta.lo; m <= meta.hi + meta.step - 1; m += meta.step) r.push(m); return r; }
+function SCR_fold(meta, m) { while (m < meta.lo - 4) m += 12; while (m > meta.hi + 4) m -= 12; return m; }
+function SCR_root(meta, m) { let best = null, bd = 1e9; for (const r of SCR_roots(meta)) { const d = Math.abs(m - r) + (m < r ? .01 : 0); if (d < bd) { bd = d; best = r; } } return best; }
+function SCR_store(e, r) { e.st = 2; e.chs = r.chs; e.loop = r.loop; e.len = r.len; e.abs = new Map(); e.bytes = r.chs.length * r.chs[0].length * 4; SCR_MEM += e.bytes; if (!e.offline) SCR_evict(); }
+const SCR_budget = () => (SCR_CFG.budget || (typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad/.test(navigator.userAgent) ? 70 : 160)) * 1048576;
+// least-recently-used eviction: never touches a buffer used in the last 20 s or one the current cue needs; it is rebuilt if needed later
+function SCR_evict() {
+  if (SCR_MEM <= SCR_budget()) return; const now = typeof performance !== 'undefined' ? performance.now() : 0, keep = new Set(SCR_KEEP);
+  const c = [...SCR_BUF.values()].filter(e => e.st === 2 && !e.offline && !keep.has(e.name + '|' + e.root) && now - (e.last || 0) > 20000).sort((a, b) => (a.last || 0) - (b.last || 0));
+  for (const e of c) { if (SCR_MEM <= SCR_budget() * .85) break; SCR_BUF.delete(e.k); SCR_MEM -= e.bytes; }
+}
+let SCR_KEEP = [];
+function SCR_req(name, root, sr, pri) {
+  const k = SCR_bkey(name, root, sr); let e = SCR_BUF.get(k);
+  if (!e) { if (pri < 1e4 && SCR_MEM > SCR_budget() * .8) return null; e = { k, name, root, sr, st: 0, pri }; SCR_BUF.set(k, e); SCR_Q.push(e); } else if (e.st === 0 && pri > e.pri) e.pri = pri;
+  SCR_kick(); return e;
+}
+function SCR_kick() {
+  if (!SCR_Q.length || typeof window === 'undefined') return;
+  if (!SCR_MODE) { SCR_MODE = 'slice'; try { if (typeof Worker !== 'undefined' && typeof Blob !== 'undefined') {
+    const src = SCR_DSP.toString() + '\nconst D=SCR_DSP();onmessage=e=>{const m=e.data;try{const r=D.renderSync(m.name,m.root,m.sr);postMessage({id:m.id,chs:r.chs,loop:r.loop,len:r.len},r.chs.map(c=>c.buffer));}catch(err){postMessage({id:m.id,err:String(err)});}};';
+    SCR_W = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' }))); SCR_MODE = 'worker';
+    SCR_W.onmessage = ev => { const m = ev.data, e = SCR_W.jobs[m.id]; delete SCR_W.jobs[m.id]; SCR_WBUSY--; if (e) { if (m.err) { console.warn('score build', e.k, m.err); e.st = 3; } else SCR_store(e, m); } SCR_kick(); };
+    SCR_W.onerror = ev => { console.warn('score: worker unavailable, building on the main thread', ev.message || ''); for (const id in SCR_W.jobs) { const e = SCR_W.jobs[id]; e.st = 0; SCR_Q.push(e); } SCR_W.terminate(); SCR_W = null; SCR_MODE = 'slice'; SCR_WBUSY = 0; SCR_kick(); };
+    SCR_W.jobs = {}; } } catch (err) { SCR_W = null; SCR_MODE = 'slice'; } }
+  const next = () => { let bi = -1; for (let i = 0; i < SCR_Q.length; i++) if (SCR_Q[i].st === 0 && (bi < 0 || SCR_Q[i].pri > SCR_Q[bi].pri)) bi = i; if (bi < 0) { SCR_Q = SCR_Q.filter(e => e.st === 0); return null; } const e = SCR_Q[bi]; SCR_Q.splice(bi, 1); return e; };
+  if (SCR_MODE === 'worker') { while (SCR_WBUSY < 2) { const e = next(); if (!e) break; e.st = 1; const id = ++SCR_JOB; SCR_W.jobs[id] = e; SCR_WBUSY++; SCR_W.postMessage({ id, name: e.name, root: e.root, sr: e.sr }); } return; }
+  if (SCR_SLICE) return;
+  const run = () => { const t0 = performance.now();
+    while (performance.now() - t0 < 4) {
+      if (!SCR_SLICE.gen) { const e = next(); if (!e) { SCR_SLICE = null; return; } e.st = 1; SCR_SLICE.e = e; SCR_SLICE.gen = SCR_D.render(e.name, e.root, e.sr); }
+      let r; try { r = SCR_SLICE.gen.next(); } catch (err) { console.warn('score build', SCR_SLICE.e.k, err); SCR_SLICE.e.st = 3; SCR_SLICE.gen = null; continue; }
+      if (r.done) { SCR_store(SCR_SLICE.e, r.value); SCR_SLICE.gen = null; }
+    }
+    setTimeout(run, 6); };
+  SCR_SLICE = { gen: null }; setTimeout(run, 0);
+}
+// AudioBuffer for this context, or null while it is still being built (live). Offline contexts build synchronously.
+function SCR_buf(S, name, root) {
+  const sr = S.bsr, k = SCR_bkey(name, root, sr); let e = SCR_BUF.get(k);
+  if (!e || e.st < 2) { if (S.offline) { if (!e) { e = { k, name, root, sr, st: 0, pri: 0 }; SCR_BUF.set(k, e); } SCR_Q = SCR_Q.filter(x => x !== e); SCR_store(e, SCR_D.renderSync(name, root, sr)); } else { SCR_req(name, root, sr, 1e6); S.missed = true; return null; } }
+  if (e.st === 3) return null; e.last = typeof performance !== 'undefined' ? performance.now() : 0; if (S.offline) e.offline = true;
+  let ab = e.abs.get(S.ac); if (!ab) { if (!e.chs) { SCR_BUF.delete(k); return SCR_buf(S, name, root); } ab = S.ac.createBuffer(e.chs.length, e.chs[0].length, e.sr); e.chs.forEach((c, i) => ab.copyToChannel(c, i)); e.abs.set(S.ac, ab); if (!S.offline) e.chs = null; }
+  return { ab, loop: e.loop, len: e.len };
+}
+
+/* =====================================================================================================================
+   5. Per-graph music bus: cues -> mix -> highpass -> speech pocket -> shelf -> level -> duck -> g.bus; reverb send -> hall -> mix
+   ===================================================================================================================== */
+function SCR_ir(ac, space) {
+  const P = { hall: [3.4, .022, 11000, 2600], cathedral: [5.8, .035, 9000, 1800], room: [1.4, .008, 12000, 4000], chapel: [2.4, .015, 10000, 2600] }[space] || [3.4, .022, 11000, 2600];
+  const [T60, pre, fhi, flo] = P, sr = ac.sampleRate, n = Math.ceil((pre + T60 * 1.05) * sr), b = ac.createBuffer(2, n, sr);
+  for (let c = 0; c < 2; c++) {
+    const r = SCR_D.RNG(901 + c * 17), d = b.getChannelData(c); let y = 0, hx = 0, hy = 0, e = 0; const kh = 1 - 2 * Math.PI * 110 / sr;
+    const p0 = Math.round(pre * sr), dk = Math.exp(-6.9 / (T60 * sr)), bk = Math.exp(-1 / (.045 * sr)); let ed = 1, eb = 1, a = 0;
+    for (let i = p0; i < n; i++) { if (((i - p0) & 63) === 0) { const t = (i - p0) / sr; a = Math.exp(-2 * Math.PI * (flo + (fhi - flo) * Math.exp(-t / (T60 * .28))) / sr); }
+      y = (1 - a) * (r() * 2 - 1) + a * y; const v = y * ed * (1 - eb); ed *= dk; eb *= bk; const h = v - hx + kh * hy; hx = v; hy = h; d[i] = h; }
+    for (let j = 0; j < 14; j++) { const t = pre + .004 + r() * .075, i = Math.round(t * sr); if (i < n) d[i] += (r() < .5 ? -1 : 1) * (.5 - j * .025) * .12; }
+    for (let i = 0; i < n; i++) e += d[i] * d[i]; const k = 1 / Math.sqrt(e); for (let i = 0; i < n; i++) d[i] *= k;
+  }
+  return b;
+}
+function SCR_S(g, offline) {
+  if (g.sc) return g.sc;
+  const ac = g.ac, off = offline ?? (typeof OfflineAudioContext !== 'undefined' && ac instanceof OfflineAudioContext);
+  const S = { g, ac, offline: off, bsr: off ? ac.sampleRate : SCR_LIVE_SR, insts: [], hist: [], cur: null, legacy: null, mem: {}, voices: [], cap: SCR_CFG.voices || (typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad/.test(navigator.userAgent) ? 36 : 64) };
+  S.mix = ac.createGain();
+  const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 32; hp.Q.value = .7;
+  S.pocket = ac.createBiquadFilter(); S.pocket.type = 'peaking'; S.pocket.frequency.value = 2500; S.pocket.Q.value = .8; S.pocket.gain.value = SCR_CFG.pocket;
+  const sh = ac.createBiquadFilter(); sh.type = 'lowshelf'; sh.frequency.value = 160; sh.gain.value = -2;
+  S.lvl = ac.createGain(); S.lvl.gain.value = SCR_CFG.level * SCR_CFG.base; S.duck = ac.createGain();
+  const air = ac.createBiquadFilter(); air.type = 'highshelf'; air.frequency.value = 7000; air.gain.value = 3;
+  S.mix.connect(hp); hp.connect(S.pocket); S.pocket.connect(sh); sh.connect(air); air.connect(S.lvl); S.lvl.connect(S.duck); S.duck.connect(g.bus);
+  S.send = ac.createGain(); const verb = ac.createConvolver(); verb.normalize = false; verb.buffer = SCR_ir(ac, SCR_CFG.space); const ret = ac.createGain(); ret.gain.value = .9;
+  S.send.connect(verb); verb.connect(ret); ret.connect(S.mix);
+  S.sting = ac.createGain(); S.stingWet = ac.createGain(); S.sting.connect(S.mix); S.stingWet.connect(S.send);
+  S.duckUntil = 0;
+  g.sc = S;
+  if (!off) {
+    const tick = () => { if (ac.state === 'closed') { clearInterval(S.timer); return; } if (ac.state !== 'running') return; SCR_pumpAll(S, ac.currentTime + (typeof document !== 'undefined' && document.hidden ? 3 : SCR_CFG.lookahead), ac.currentTime); };
+    S.timer = setInterval(tick, 100); if (typeof document !== 'undefined') document.addEventListener('visibilitychange', tick);
+    setTimeout(() => SCR_prewarm(S), 30);
+  }
+  return S;
+}
+function SCR_pumpAll(S, until, now) {
+  for (const I of S.insts) I.pump(until, now);
+  if (now != null) S.insts = S.insts.filter(I => { if (I.deadAt != null && now > I.deadAt) { I.dispose(); return false; } return true; });
+}
+function SCR_duck(g, t, name, o) {
+  const S = g && g.sc; if (!S) return;
+  const big = { whoosh: 1, rise: 1, swell: 1, boom: 1, orch: 1, piano: 1, pianoUp: 1, heart: 1, glitch: 1, shutter: 1, bell: 1, type: 1 };
+  const depth = big[name] ? .6 : .75, hold = (o && o.dur) || ({ boom: 1.2, swell: 5, orch: 6, piano: 6, pianoUp: 6, heart: 3, bell: 1.5 }[name] || 1);
+  const D = S.duck.gain, end = Math.max(S.duckUntil, t + hold);
+  D.cancelScheduledValues(t); D.setTargetAtTime(depth, t, .03); D.setTargetAtTime(1, end, .5); S.duckUntil = end;
+}
+// SFX that are big enough to deserve room: the music dips under them. tick/key/click/pop/pencil never duck.
+(function SCR_wrapSfx() { if (typeof SFX !== 'object') return; const skip = { tick: 1, key: 1, click: 1, pop: 1, pencil: 1 };
+  for (const k of Object.keys(SFX)) { if (skip[k] || typeof SFX[k] !== 'function') continue; const f = SFX[k]; SFX[k] = function (g, t, o) { SCR_duck(g, t, k, o); return f.call(this, g, t, o); }; } })();
+
+/* =====================================================================================================================
+   6. Voices
+   ===================================================================================================================== */
+function SCR_valAt(pts, T) { if (T <= pts[0][0]) return pts[0][1]; for (let i = 1; i < pts.length; i++) if (T < pts[i][0]) { const [a, va] = pts[i - 1], [b, vb] = pts[i]; return va + (vb - va) * (T - a) / (b - a); } return pts[pts.length - 1][1]; }
+function SCR_release(v, T, rel) {
+  if (v.offAt != null && v.offAt <= T) return; if (T < v.t) T = v.t;
+  // cancelScheduledValues drops the ramp that ends after T, so re-draw that line up to T (a setValueAtTime here would step and click)
+  const G = v.gn.gain, r = rel ?? v.rel, x = SCR_valAt(v.pts, T); G.cancelScheduledValues(T); G.linearRampToValueAtTime(x, T); G.linearRampToValueAtTime(0, T + r);
+  v.pts = v.pts.filter(p => p[0] < T).concat([[T, x], [T + r, 0]]);
+  v.offAt = T; v.endAt = T + r; if (!v.stopped) { try { v.src.stop(T + r + .03); } catch (e) {} v.stopped = true; }
+}
+function SCR_free(v) { if (v.freed) return; v.freed = true; for (const n of v.nodes) if (n) try { n.disconnect(); } catch (e) {} const S = v.S, i = S.voices.indexOf(v); if (i >= 0) S.voices.splice(i, 1); }
+function SCR_play(S, inst, m, t, dur, vel, dest, o = {}) {
+  const meta = SCR_M[inst]; m = SCR_fold(meta, Math.round(m)); const root = SCR_root(meta, m), B = SCR_buf(S, inst, root); if (!B) return null;
+  // voice cap: count by known end times so live and offline agree; steal the oldest decaying voice
+  let n = 0, old = null; for (const v of S.voices) if (v.t <= t && v.endAt > t) { n++; if (!v.sus && (!old || v.t < old.t)) old = v; }
+  if (n >= S.cap) { if (vel < .3 || !old) return null; SCR_release(old, t, .05); if (SCR_CFG.trace) SCR_CFG.trace.push(t.toFixed(5) + ' STEAL ' + n); }
+  const ac = S.ac, src = ac.createBufferSource(); src.buffer = B.ab; const rate = Math.pow(2, (m - root) / 12); src.playbackRate.value = rate;
+  if (B.loop) { src.loop = true; src.loopStart = B.loop[0]; src.loopEnd = B.loop[1]; }
+  let node = src, flt = null;
+  if (meta.vb) { flt = ac.createBiquadFilter(); flt.type = 'lowpass'; flt.Q.value = .4; flt.frequency.value = Math.min(18000, SCR_hz(m) * (2.5 + 26 * vel * vel) + 400); node.connect(flt); node = flt; }
+  const gn = ac.createGain(), amp = meta.gain * Math.pow(SCR_cl(vel, 0, 1.2), 1.4) * (o.gain ?? 1), atk = o.atk ?? meta.atk, pts = [[t, 0], [t + atk, amp]];
+  if (o.expr === 'swell' && B.loop && dur > 1.4 && dur < 60) { pts[1][1] = amp * .72; pts.push([t + Math.min(dur * .45, 4), amp], [t + dur, amp * .8]); }
+  if (o.cresc) { pts[1][1] = amp * .05; pts.push([t + o.cresc, amp]); }
+  const G = gn.gain; G.setValueAtTime(0, t); for (let i = 1; i < pts.length; i++) G.linearRampToValueAtTime(pts[i][1], pts[i][0]);
+  node.connect(gn); let out = gn, pn = null; if (o.pan && Math.abs(o.pan) > .02) { pn = ac.createStereoPanner(); pn.pan.value = SCR_cl(o.pan, -1, 1); gn.connect(pn); out = pn; }
+  out.connect(dest);
+  src.start(t); if (SCR_CFG.trace) SCR_CFG.trace.push(t.toFixed(5) + ' ' + inst + ' ' + m + ' ' + vel.toFixed(4) + ' ' + (dur > 1e8 ? 'ring' : dur.toFixed(4)));
+  const natural = B.loop ? Infinity : B.len / rate;
+  const v = { S, src, gn, out, nodes: [src, flt, gn, pn], t, pts, rel: o.rel ?? meta.rel, natEnd: t + natural, endAt: t + natural, offAt: null, stopped: false, sus: !!B.loop, p: o.p };
+  const off = t + dur;
+  if (B.loop || off < v.natEnd - .05) SCR_release(v, off); else { try { src.stop(v.natEnd + .02); } catch (e) {} v.stopped = true; }
+  src.onended = () => SCR_free(v);
+  S.voices.push(v);
+  return v;
+}
+function SCR_cancel(v) { try { v.out.disconnect(); } catch (e) {} if (!v.stopped) { try { v.src.stop(); } catch (e) {} v.stopped = true; } v.endAt = v.t; SCR_free(v); }
+
+/* =====================================================================================================================
+   7. A running cue: deterministic bar-by-bar generation, lookahead dispatch, per-beat layers, crossfades
+   ===================================================================================================================== */
+class SCR_Inst {
+  constructor(S, c, key, t0, bar0, o = {}) {
+    this.S = S; this.c = c; this.key = key; this.t0 = t0; this.bar0 = bar0; this.G0 = bar0 * c.meter; this.genBar = bar0; this.q = []; this.held = []; this.vo = []; this.retry = [];
+    this.du = t0 - 1; this.stopAt = null; this.deadAt = null; this.k0 = this.secAt(bar0).k; this.vs = c.parts.map(() => ({})); this.lastBass = {}; this.ctr = {}; this.mel = {};
+    this.tl = [{ t: -Infinity, set: null, I: null }];
+    this.rph = [SCR_u(c.seed, 'r1') * 6.28, SCR_u(c.seed, 'r2') * 6.28];
+    if (S) {
+      const ac = S.ac; this.bus = ac.createGain(); this.busW = ac.createGain(); this.bus.connect(S.mix); this.busW.connect(S.send);
+      for (const b of [this.bus, this.busW]) { b.gain.setValueAtTime(0, t0 - .05); b.gain.linearRampToValueAtTime(c.level * (b === this.busW ? c.wet : 1), t0 + Math.max(.05, c.fadeIn)); }
+      this.pn = c.parts.map(p => { const g = ac.createGain(); g.gain.value = p.gain; let out = g;
+        if (p.tone < 1) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 700 * Math.pow(24, p.tone); f.Q.value = .5; g.connect(f); out = f; }
+        out.connect(this.bus); const w = ac.createGain(); w.gain.value = p.wet; out.connect(w); w.connect(this.busW); return { g, out, w }; });
+      if (c.padBed > 0 && typeof MUSIC === 'object' && MUSIC[c.pad]) {
+        const dry = ac.createGain(), wet = ac.createGain(); dry.gain.value = c.padBed * SCR_CFG.padTrim; wet.gain.value = c.padBed * SCR_CFG.padTrim; dry.connect(this.bus); wet.connect(this.busW);
+        const so = S.g.out, sv = S.g.voices; S.g.voices = []; S.g.out = (node, d = 1, w = .3) => { if (d) { const x = ac.createGain(); x.gain.value = d; node.connect(x); x.connect(dry); } if (w) { const x = ac.createGain(); x.gain.value = w; node.connect(x); x.connect(wet); } };
+        try { S.g.music(c.pad, t0); } catch (e) { console.warn('score padBed', e); } this.pad = S.g.voices; S.g.voices = sv; S.g.out = so; this.padNodes = [dry, wet];
+      }
+      if (S.pocket) { S.pocket.gain.cancelScheduledValues(t0); S.pocket.gain.setTargetAtTime(c.pocket, t0, .8); }
+    }
+    this.setBeat(t0 - 1e-4, o.scene || '', o.beat || 0, true);
+  }
+  // ---- time ----
+  rub(G) { const c = this.c; return c.rubato * c.spb * .07 * (Math.sin(Math.PI * 2 * G / (c.meter * 4) + this.rph[0]) + .6 * Math.sin(Math.PI * 2 * G / (c.meter * 7.3) + this.rph[1])); }
+  tOf(G) { return this.t0 + (G - this.G0) * this.c.spb + this.rub(G) - this.rub(this.G0); }
+  Gof(t) { let G = this.G0 + (t - this.t0) / this.c.spb; for (let i = 0; i < 3; i++) G -= (this.tOf(G) - t) / this.c.spb; return G; }
+  nextBarTime(t) { const m = this.c.meter, G = Math.ceil((this.Gof(t) - 1e-6) / m) * m; return this.tOf(G); }
+  secAt(bar) { const c = this.c, cy = Math.floor(bar / c.cyc); let r = bar - cy * c.cyc, k = cy * c.form.length, start = cy * c.cyc;
+    for (let i = 0; i < c.form.length; i++) { const L = c.form[i], b = c.secs[L].bars; if (r < b) { let occ = cy * c.form.filter(x => x === L).length; for (let j = 0; j < i; j++) if (c.form[j] === L) occ++; return { k: k + i, L, occ, bar0: start, bars: b }; } r -= b; start += b; } }
+  // chord record at global beat G
+  chordAt(G) { const c = this.c, bar = Math.floor(G / c.meter), s = this.secAt(bar), off = G - s.bar0 * c.meter, ch = c.secs[s.L].chords; let j = 0; while (j < ch.length - 1 && ch[j + 1].b <= off + 1e-9) j++;
+    return { ch: ch[j].ch, g0: s.bar0 * c.meter + ch[j].b, g1: s.bar0 * c.meter + ch[j].b + ch[j].len, id: s.k * 1000 + j, sec: s }; }
+  nextChord(rec) { return this.chordAt(rec.g1 + 1e-6); }
+  // ---- layers and intensity ----
+  entryAt(t) { let e = this.tl[0]; for (const x of this.tl) if (x.t <= t) e = x; return e; }
+  active(p, t) { const e = this.entryAt(t); return !e.set || e.set.has(p); }
+  Iat(t) { const e = this.entryAt(t); return SCR_cl(e.I != null ? e.I : this.c.curve(Math.floor(this.Gof(t) / this.c.meter) - this.bar0), 0, 1.2); }
+  layerFor(scene, beat) {
+    const L = this.c.layers; if (L[scene + ':' + beat]) return L[scene + ':' + beat];
+    let best = null, bk = -1; for (const k in L) { if (!/^\d+$/.test(k)) continue; const n = +k; if (n <= beat && n > bk) { bk = n; best = L[k]; } } return best || { set: null, I: null };
+  }
+  setBeat(tc, scene, beat, first) {
+    const L = this.layerFor(scene, beat), cur = this.tl[this.tl.length - 1];
+    const same = (cur.set === L.set || (cur.set && L.set && cur.set.size === L.set.size && [...cur.set].every(x => L.set.has(x)))) && cur.I === L.I;
+    if (first) { this.tl = [{ t: -Infinity, set: L.set, I: L.I }]; }
+    else if (!same) {
+      const G = this.c.layerQ === 'bar' ? Math.ceil((this.Gof(tc + .05)) / this.c.meter) * this.c.meter : Math.ceil(this.Gof(tc + .05) - 1e-6);
+      const tq = Math.max(tc + .03, this.tOf(G)); this.tl = this.tl.filter(x => x.t < tq); this.tl.push({ t: tq, set: L.set, I: L.I }); this.rewind(tq);
+    }
+    const hb = this.c.hits[beat] || this.c.hits[scene + ':' + beat];
+    if (hb && !first && (beat > (this.lastBeat ?? -1) || scene !== this.lastScene)) SCORE.hit(this.S.g, hb.name, tc, hb);
+    else if (hb && first && beat === 0 && this.c.hits[0]) SCORE.hit(this.S.g, hb.name, tc, hb);
+    this.lastBeat = beat; this.lastScene = scene;
+  }
+  rewind(tq) {
+    if (!this.S) return;
+    for (const v of this.vo.slice()) if (v.t >= tq - 1e-6) { SCR_cancel(v); if (v.e) v.e.vo = null; }
+    this.vo = this.vo.filter(v => !v.freed || v.t < tq);
+    if (this.du > tq) this.du = tq;
+    const before = this.entryAt(tq - 1e-6), after = this.entryAt(tq);
+    this.c.parts.forEach((p, i) => {
+      const was = !before.set || before.set.has(i), now = !after.set || after.set.has(i);
+      if (was && !now) for (const v of this.vo) if (v.p === i && v.sus && v.t < tq) SCR_release(v, tq, Math.max(v.rel, .8));
+      if (!was && now) for (const e of this.held) if (e.p === i && !e.vo && e.ts < tq && e.te > tq + .5) this.dispatch(e, null, tq);
+    });
+  }
+  plays(p, s) { if (p.in && !p.in.includes(s.L)) return false; if (p.role === 'melody' && !p.always && p.every === 1 && s.occ % 3 === 2) return false; if (s.k - this.k0 < p.from) return false; if (p.every > 1 && ((s.occ + p.offset) % p.every) !== 0) return false; if (p.rest && s.k > this.k0 && SCR_u(this.c.seed, p.i, 'rest', s.k) < p.rest) return false; return true; }
+  // ---- generation: everything a bar holds, for every part, active or not (activity is decided at dispatch) ----
+  gen(bar) {
+    const c = this.c, M = c.meter, s = this.secAt(bar), bIn = bar - s.bar0, G0 = bar * M, G1 = G0 + M, ev = [];
+    const arch = G => 1 + .12 * Math.sin(Math.PI * SCR_cl((G - s.bar0 * M) / (s.bars * M), 0, 1));
+    const push = (p, G, m, d, v, r = -1, extra) => { const h = SCR_u(c.seed, p.i, 'h', Math.round(G * 960)), h2 = SCR_u(c.seed, p.i, 'v', Math.round(G * 960), m);
+      if (c.swing && Math.abs((G % 1) - .5) < 1e-6) G += c.swing / 6;
+      ev.push(Object.assign({ p: p.i, G, m: Math.round(m), d, v: v * arch(G) * (1 + (h2 * 2 - 1) * p.hum.v), r, dt: (h * 2 - 1) * p.hum.t, k: s.k }, extra)); };
+    const breathe = (p, G, salt) => c.breath && bIn === s.bars - 1 && (s.k % 2) === 1 && G >= G0 + M / 2 && SCR_u(c.seed, p.i, 'br', salt) < .6;
+    for (const p of c.parts) {
+      if (!this.plays(p, s)) continue;
+      const R = (...k) => SCR_u(c.seed, p.i, bar, ...k);
+      if (p.role === 'pad') {
+        for (let rec = this.chordAt(G0); rec.g0 < G1; rec = this.nextChord(rec)) {
+          if (rec.g0 < G0 - 1e-9) continue;
+          const V = this.voiceOf(p, rec), prevRec = rec.g0 > this.G0 ? this.chordAt(rec.g0 - 1e-6) : null, P = prevRec && this.plays(p, prevRec.sec) ? this.voiceOf(p, prevRec) : [];
+          V.forEach((m, j) => {
+            if (p.sus && P.includes(m)) return; // common tone: already sounding, tied over
+            let end = rec.g1; if (p.sus) { let r2 = rec; for (let n = 0; n < 12; n++) { const nx = this.nextChord(r2); if (!this.plays(p, nx.sec) || !this.voiceOf(p, nx).includes(m)) break; end = nx.g1; r2 = nx; } }
+            push(p, rec.g0 + (p.sus ? 0 : j * p.strum / c.spb), m, end - rec.g0 + (p.sus ? .15 : 0), 1, -1, { held: p.sus });
+          });
+        }
+      } else if (p.role === 'drone') {
+        if (bIn === 0 || bar === this.bar0) {
+          const prevS = bar > this.bar0 && bIn === 0 ? this.secAt(bar - 1) : null; if (prevS && this.plays(p, prevS) && !p.follow) continue;
+          let endBar = s.bar0 + s.bars; for (let n = 0; n < 8 && !p.follow; n++) { const nx = this.secAt(endBar); if (!this.plays(p, nx) || endBar - bar >= 32) break; endBar += nx.bars; }
+          const pcs = p.follow ? [this.chordAt(G0).ch.root] : [c.keyPc]; if (p.fifth) pcs.push((pcs[0] + 7) % 12);
+          for (const pc of pcs) { const m = p.lo + ((pc - p.lo) % 12 + 12) % 12; push(p, G0, m, (endBar - bar) * M + .2, 1, -1, { held: true }); }
+        }
+      } else if (p.role === 'bass') {
+        const pat = p.pattern ? [].concat(p.pattern)[bIn % [].concat(p.pattern).length].replace(/\s/g, '') : null;
+        if (!pat) {
+          for (let rec = this.chordAt(G0); rec.g0 < G1; rec = this.nextChord(rec)) {
+            const starts = []; if (rec.g0 >= G0 - 1e-9) starts.push(rec.g0); if (!p.sus) for (let g = Math.max(G0, rec.g0 + M); g < Math.min(G1, rec.g1); g += M) if (g > rec.g0 && Math.abs((g - G0) % M) < 1e-9) starts.push(g);
+            for (const g of starts) { const m = this.bassNote(p, rec.ch.bass); let end = rec.g1; if (p.sus) { let r2 = rec; for (let n = 0; n < 8; n++) { const nx = this.nextChord(r2); if (nx.ch.bass !== rec.ch.bass || !this.plays(p, nx.sec)) break; end = nx.g1; r2 = nx; } if (g > this.G0 && this.chordAt(g - 1e-6).ch.bass === rec.ch.bass && this.plays(p, this.chordAt(g - 1e-6).sec)) continue; }
+              push(p, g, m, end - g + (p.sus ? .1 : 0), g === G0 ? 1.05 : .95, -1, { held: p.sus }); }
+          }
+        } else {
+          const st = M / pat.length;
+          for (let i = 0; i < pat.length; i++) { const ch = pat[i]; if (ch === '.' || ch === '-') continue; const G = G0 + i * st, rec = this.chordAt(G);
+            let len = 1; while (i + len < pat.length && pat[i + len] === '-') len++;
+            const iv = { x: 0, X: 0, 5: 7, 8: 12, 3: rec.ch.ivs[1] ?? 4 }[ch] ?? 0, m = this.bassNote(p, ch === 'x' || ch === 'X' ? rec.ch.bass : rec.ch.root) + iv;
+            push(p, G, m, len * st * (p.gate ?? (p.sus ? 1 : 1.5)), ch === 'X' ? 1.25 : 1); }
+        }
+      } else if (p.role === 'arp') {
+        const pats = ['up', 'updown', 'pedal', 'converge', 'down'], pt = p.pattern === 'auto' ? pats[Math.floor(SCR_u(c.seed, p.i, 'pat', s.L, s.occ) * 4)] : p.pattern;
+        for (let G = G0; G < G1 - 1e-9; G += p.stepB) {
+          const rec = this.chordAt(G), T = this.arpTones(p, rec), n = T.length; if (!n) continue;
+          const i = Math.round((G - rec.g0) / p.stepB); let ix;
+          if (Array.isArray(pt)) ix = ((pt[i % pt.length] % n) + n) % n;
+          else if (pt === 'down') ix = n - 1 - i % n; else if (pt === 'updown') { const per = Math.max(1, 2 * n - 2), k = i % per; ix = k < n ? k : per - k; }
+          else if (pt === 'pedal') ix = i % 2 === 0 ? 0 : 1 + ((i >> 1) % Math.max(1, n - 1)); else if (pt === 'converge') { const k = i % n; ix = k % 2 ? n - 1 - (k >> 1) : k >> 1; }
+          else if (pt === 'random') ix = Math.floor(R('a', G) * n); else ix = i % n;
+          if (breathe(p, G, G)) continue;
+          const onBeat = Math.abs(G % 1) < 1e-6, v = (onBeat ? 1 : .84) * (Math.abs(G % M) < 1e-6 ? 1.08 : 1);
+          push(p, G, T[ix], p.stepB * (p.gate ?? (p.sus ? 1.05 : 6)), v, p.density < 1 ? R('d', G) : -1);
+        }
+      } else if (p.role === 'ostinato') {
+        const F = p.figure; if (!F) continue; const secG = s.bar0 * M;
+        for (let rep = Math.floor((G0 - secG) / F.len); secG + rep * F.len < G1; rep++) for (const nt of F.notes) {
+          const G = secG + rep * F.len + nt.b; if (G < G0 - 1e-9 || G >= G1 - 1e-9) continue; if (breathe(p, G, G)) continue;
+          const rec = this.chordAt(G), rm = p.lo + ((rec.ch.root - p.lo) % 12 + 12) % 12; let m = nt.n != null ? nt.n : SCR_cdeg(nt, rec.ch, c.scale, rm);
+          if (s.occ > 0 && nt.b > 0) { const u = R('ov', G); if (u < p.vary * .12) continue; if (u > 1 - p.vary * .1 && m + 12 <= p.hi + 3) m += 12; }
+          push(p, G, m, nt.d * (p.gate ?? (p.sus ? .98 : 3)), nt.v, p.density < 1 ? R('d', G) : -1);
+        }
+      } else if (p.role === 'melody') {
+        const N = this.melodyFor(p, s); if (!N) continue; const secG = s.bar0 * M;
+        for (const nt of N) { const G = secG + nt.b; if (G < G0 - 1e-9 || G >= G1 - 1e-9) continue; push(p, G, nt.m, nt.d * (p.gate ?? (p.sus ? 1.02 : 4)), nt.v, -1, { ex: p.expr }); }
+      } else if (p.role === 'counter') {
+        for (let rec = this.chordAt(G0); rec.g0 < G1; rec = this.nextChord(rec)) {
+          if (rec.g0 < G0 - 1e-9) continue; const a = this.ctrOf(p, rec), b = this.ctrOf(p, this.nextChord(rec)), len = rec.g1 - rec.g0, dif = b - a;
+          if (Math.abs(dif) >= 3 && Math.abs(dif) <= 4 && len >= 2) { const mid = this.scaleBetween(a, b); push(p, rec.g0, a, len / 2, 1, -1, { ex: p.expr }); push(p, rec.g0 + len / 2, mid, len / 2, .9, -1, { ex: p.expr }); }
+          else push(p, rec.g0, a, len, 1, -1, { ex: p.expr });
+        }
+      } else if (p.role === 'chime') {
+        for (let G = G0; G < G1 - 1e-9; G += p.stepB) {
+          const rec = this.chordAt(G), pool = []; for (let m = p.lo; m <= p.hi; m++) { const pc = ((m % 12) + 12) % 12; if (rec.ch.pcs.includes(pc) || [0, 2, 4, 7, 9].map(x => (x + c.keyPc + (c.scale[2] === 3 ? 3 : 0)) % 12).includes(pc) && R('pent', G) < .3) pool.push(m); }
+          if (!pool.length) continue; const m = pool[Math.floor(R('c', G) * pool.length)]; push(p, G, m, 8, .7 + .3 * R('cv', G), R('d', G) * 2.8);
+        }
+      } else if (p.role === 'perc') {
+        const pat = [].concat(p.pattern)[bIn % [].concat(p.pattern).length].replace(/\s/g, ''), st = M / pat.length;
+        for (let i = 0; i < pat.length; i++) { const ch = pat[i]; if (ch === '.' || ch === '-') continue; const G = G0 + i * st, rec = this.chordAt(G);
+          const m = p.note != null ? p.note : p.lo + ((rec.ch.root - p.lo) % 12 + 12) % 12;
+          if (ch === 'r') { let len = 1; while (i + len < pat.length && pat[i + len] === '-') len++; const hits = Math.max(4, Math.round(len * st * c.spb * 11)); for (let h = 0; h < hits; h++) push(p, G + h * len * st / hits, m, 2, .35 + .65 * Math.pow(h / hits, 1.5), p.density < 1 ? R('d', G, h) : -1); }
+          else push(p, G, m, 4, ch === 'X' ? 1.3 : ch === 'o' ? .6 : 1, p.density < 1 ? R('d', G) : -1);
+        }
+      }
+    }
+    return ev;
+  }
+  voiceOf(p, rec) { const V = this.vs[p.i]; if (V[rec.id]) return V[rec.id]; const prev = rec.g0 > this.G0 ? (V[this.chordAt(rec.g0 - 1e-6).id] || null) : null;
+    return (V[rec.id] = SCR_voicing(rec.ch, p.voices, p.lo, p.hi, prev, this.c.seed + p.i * 31 + rec.id, p.voices >= 3 && rec.sec.occ % 2 === 1)); }
+  ctrOf(p, rec) { const C = this.ctr[p.i] || (this.ctr[p.i] = {}); if (C[rec.id] != null) return C[rec.id];
+    const prevRec = rec.g0 > this.G0 ? this.chordAt(rec.g0 - 1e-6) : null, prev = prevRec && C[prevRec.id] != null ? C[prevRec.id] : Math.round((p.lo + p.hi) / 2);
+    let best = prev, bd = 1e9; for (let m = p.lo; m <= p.hi; m++) if (rec.ch.pcs.includes(((m % 12) + 12) % 12)) { const d = Math.abs(m - prev) + (m === prev ? 1.5 : 0) + SCR_u(this.c.seed, p.i, rec.id, m) * .8; if (d < bd) { bd = d; best = m; } }
+    return (C[rec.id] = best); }
+  scaleBetween(a, b) { const sc = this.c.scale, k = this.c.keyPc, inS = m => sc.includes((((m - k) % 12) + 12) % 12), dir = b > a ? 1 : -1; for (let m = a + dir; m !== b; m += dir) if (inS(m)) return m; return a + dir * 2; }
+  bassNote(p, pc) { const last = this.lastBass[p.i] ?? (p.lo + 5); let best = null, bd = 1e9; for (let m = p.lo; m <= p.hi; m++) if (((m % 12) + 12) % 12 === pc) { const d = Math.abs(m - last); if (d < bd) { bd = d; best = m; } } best = best ?? p.lo + ((pc - p.lo) % 12 + 12) % 12; this.lastBass[p.i] = best; return best; }
+  arpTones(p, rec) { const T = []; for (let m = p.lo; m <= p.hi; m++) if (rec.ch.pcs.includes(((m % 12) + 12) % 12)) T.push(m); return p.oct ? T.slice(0, Math.max(2, Math.round(p.oct * rec.ch.pcs.length) + 1)) : T.slice(0, 8); }
+  // explicit themes (with variation on repeats) or a generated melody per section letter
+  melodyFor(p, s) {
+    const K = this.mel[p.i] || (this.mel[p.i] = {}); if (K[s.k]) return K[s.k];
+    const c = this.c, M = c.meter, base = p.lo; let N;
+    const src = p.notes ? (p.notes[s.L] || p.notes['*']) : null;
+    if (p.notes && !src) return (K[s.k] = []);
+    if (src) {
+      N = src.notes.map(nt => ({ b: nt.b, d: nt.d, v: nt.v, m: nt.n != null ? nt.n : SCR_deg(nt, c.keyPc, c.scale, base) }));
+      if (s.occ > 0 && p.vary > 0) N = this.vary({ ...p, vary: Math.min(1, p.vary * (1 + .5 * (s.occ - 1))) }, s, N);
+    } else N = this.genMelody(p, s);
+    return (K[s.k] = N.filter(n => n.b < s.bars * M - 1e-9));
+  }
+  vary(p, s, N) {
+    const c = this.c, R = (...k) => SCR_u(c.seed, p.i, 'var', s.L, s.occ, ...k), sc = c.scale, k = c.keyPc, inS = m => sc.includes((((m - k) % 12) + 12) % 12);
+    const step = (m, dir) => { let x = m + dir; while (!inS(x)) x += dir; return x; }, out = [];
+    N.forEach((n, i) => {
+      const nx = N[i + 1];
+      if (n.d >= 2 && nx && R('pass', i) < p.vary * .5 && Math.abs(nx.m - n.m) >= 3) { const h = n.d / 2; out.push({ ...n, d: h }, { ...n, b: n.b + h, d: n.d - h, m: step(n.m, nx.m > n.m ? 1 : -1), v: n.v * .85 }); }
+      else if (n.d >= 2 && R('nb', i) < p.vary * .3) { out.push({ ...n, d: n.d - .5 }, { ...n, b: n.b + n.d - .5, d: .5, m: step(n.m, R('dir', i) < .5 ? 1 : -1), v: n.v * .8 }); }
+      else if (i > 0 && n.d <= 1 && R('drop', i) < p.vary * .12) {}
+      else out.push({ ...n });
+    });
+    if (s.occ % 3 === 2 && R('oct') < p.vary * .6) { const up = out.every(n => n.m + 12 <= p.hi + 2), dn = out.every(n => n.m - 12 >= p.lo - 2); if (up && R('od') < .5) out.forEach(n => n.m += 12); else if (dn) out.forEach(n => n.m -= 12); }
+    return out;
+  }
+  genMelody(p, s) {
+    const c = this.c, M = c.meter, R = (...k) => SCR_u(c.seed, p.i, 'mel', s.L, ...k), sc = c.scale, key = c.keyPc, total = s.bars * M;
+    const cells = M === 3 ? [[2, 1], [3], [1, 1, 1], [1.5, .5, 1], [2, .5, .5]] : M === 6 ? [[3, 3], [2, 1, 2, 1], [3, 2, 1], [6]] : [[2, 2], [3, 1], [1, 1, 2], [1.5, .5, 2], [4], [2, 1, 1], [1, 1, 1, 1], [.5, .5, 1, 2]];
+    const rh = []; for (let b = 0; b < s.bars; b++) { if (b === s.bars - 1) { rh.push([M - 1, 'end'], [1, 'r']); break; } const cell = cells[Math.floor(R('cell', b) * (c.bpm > 90 ? 5 : cells.length))]; let x = 0; for (const d of cell) { rh.push([d, R('rest', b, x) < .08 && x > 0 ? 'r' : 'n']); x += d; } }
+    const inS = m => sc.includes((((m - key) % 12) + 12) % 12), pool = []; for (let m = p.lo; m <= p.hi; m++) if (inS(m)) pool.push(m);
+    const mid = (p.lo + p.hi) / 2, peakAt = .55 + R('pk') * .2, out = []; let b = 0, cur = null;
+    const motif = p.motif ? p.motif.notes.map(nt => nt.n != null ? nt.n : SCR_deg(nt, key, sc, p.lo)) : null;
+    let mi = 0;
+    for (const [d, kind] of rh) {
+      if (kind === 'r') { b += d; continue; }
+      const G = s.bar0 * M + b, rec = this.chordAt(G), strong = Math.abs(b % (M / (M === 4 ? 2 : 1))) < 1e-6, u = b / total;
+      const target = mid - 4 + 9 * Math.sin(Math.PI * Math.min(1, u / peakAt) * .5) * (u < peakAt ? 1 : Math.max(0, 1 - (u - peakAt) / (1 - peakAt)) * .9 + .1);
+      let m;
+      if (motif && mi < motif.length && s.occ % 2 === 0) m = motif[mi++] ;
+      else if (cur == null || strong || kind === 'end') { const tones = pool.filter(x => rec.ch.pcs.includes(((x % 12) + 12) % 12)); const ref = cur == null ? target : cur + (target - cur) * .5; m = tones.reduce((a, x) => Math.abs(x - ref) + R('t', b, x) * 1.5 < Math.abs(a - ref) + R('t', b, a) * 1.5 ? x : a, tones[0] ?? Math.round(target)); }
+      else { const dir = target > cur ? 1 : -1, leap = R('lp', b) < .15; const i0 = pool.indexOf(cur); const ii = i0 < 0 ? pool.findIndex(x => x >= cur) : i0; m = pool[SCR_cl(ii + dir * (leap ? 2 + Math.floor(R('ls', b) * 2) : 1) * (R('back', b) < .2 ? -1 : 1), 0, pool.length - 1)]; }
+      out.push({ b, d, m, v: strong ? 1 : .88 }); cur = m; b += d;
+    }
+    if (s.occ > 0) return this.vary(p, s, out);
+    return out;
+  }
+  // ---- dispatch: lookahead window [du, until) ----
+  pump(until, now) {
+    const c = this.c, M = c.meter;
+    while (this.tOf(this.genBar * M) < until + c.spb && (this.stopAt == null || this.tOf(this.genBar * M) < this.stopAt + .01)) {
+      const ev = this.gen(this.genBar); this.genBar++;
+      for (const e of ev) { e.ts = this.tOf(e.G) + e.dt; e.te = this.tOf(e.G + e.d) + e.dt; this.q.push(e); if (e.held) this.held.push(e); }
+    }
+    if (now != null && this.retry.length) for (const e of this.retry.splice(0)) if (!e.vo && e.te > now + .8) this.dispatch(e, now, Math.max(now + .05, e.ts));
+    if (until <= this.du) return;
+    const from = this.du; this.du = until;
+    for (const e of this.q) if (e.ts >= from && e.ts < until) this.dispatch(e, now);
+    const keep = Math.min(from, until) - 6; this.q = this.q.filter(e => e.ts >= keep);
+    if (now != null) { this.held = this.held.filter(e => e.te > now - 1); this.vo = this.vo.filter(v => !v.freed); }
+  }
+  dispatch(e, now, catchAt) {
+    if (!this.S || e.vo) return;
+    const p = this.c.parts[e.p]; let ts = catchAt ?? e.ts; const te = e.te;
+    if (this.stopAt != null && ts >= this.stopAt) return;
+    if (!this.active(e.p, ts)) {
+      if (!e.held) return; let ta = null; for (const x of this.tl) if (x.t > ts && x.t < te - .5 && (!x.set || x.set.has(e.p))) { ta = x.t; break; } if (ta == null) return; ts = ta;
+    }
+    const I = this.Iat(ts); if (I < p.min || I > p.max) return;
+    if (e.r >= 0 && e.r > p.density * (.45 + .75 * I)) return;
+    let end = te; for (const x of this.tl) if (x.t > ts && x.t < end && x.set && !x.set.has(e.p)) { end = x.t; break; } if (this.stopAt != null && end > this.stopAt && p.sus) end = this.stopAt;
+    if (now != null && ts < now - .02) { if (e.held && end > now + .5) ts = now + .03; else return; }
+    if (this.S.g.master && this.S.g.master.gain.value < .005 && now != null) return; // muted live: save the CPU
+    let vel = SCR_cl(p.vel * e.v * (.75 + .4 * I), .02, 1.15), dur = end - ts;
+    if (!p.sus && p.ped === 'chord' && e.d > 0) { const rec = this.chordAt(e.G); dur = Math.max(dur, this.tOf(rec.g1) - ts + .12); }
+    if (!p.sus && p.ped === 'ring') dur = 1e9;
+    const pan = p.pan + (p.meta.spread || 0) * SCR_cl((e.m - 66) / 30, -1, 1) + (SCR_u(this.c.seed, e.p, 'pan', e.m) - .5) * .1;
+    this.S.missed = false; const v = SCR_play(this.S, p.inst, e.m, ts, dur, vel, this.pn[e.p].g, { pan, expr: e.ex, p: e.p });
+    if (v) { v.e = e; e.vo = v; this.vo.push(v); } else if (this.S.missed && e.held && now != null && !this.retry.includes(e)) this.retry.push(e); // buffer still building: enter late
+  }
+  stop(t, stopAt, xf) {
+    this.stopAt = stopAt; this.deadAt = stopAt + xf + 9;
+    if (this.S) {
+      for (const v of this.vo.slice()) if (v.t >= stopAt - 1e-6) SCR_cancel(v); else if (v.sus) SCR_release(v, stopAt, Math.max(v.rel, xf * .6));
+      for (const b of [this.bus, this.busW]) { b.gain.cancelScheduledValues(t); b.gain.setValueAtTime(b.gain.value, t); b.gain.setTargetAtTime(0, t + .05, xf / 3.5); }
+      if (this.pad) this.pad.forEach(v => { v.gain.gain.cancelScheduledValues(t); v.gain.gain.setTargetAtTime(0, t, xf / 3); v.stops.forEach(o => { try { o.stop(t + xf * 2 + 1); } catch (e) {} }); });
+    }
+  }
+  dispose() { try { this.bus.disconnect(); this.busW.disconnect(); this.pn.forEach(x => { x.g.disconnect(); x.out.disconnect(); x.w.disconnect(); }); if (this.padNodes) this.padNodes.forEach(n => n.disconnect()); } catch (e) {} }
+}
+
+/* =====================================================================================================================
+   8. Stingers and prewarm
+   ===================================================================================================================== */
+const SCR_STING_BUILTIN = {
+  swell: [{ inst: 'strings', notes: 'chord', register: [48, 79], voices: 5, vel: .7, dur: 5, cresc: 2.6 }, { inst: 'timpani', notes: 'root', register: [38, 50], vel: .5, roll: 2.4 }],
+  boom: [{ inst: 'bassDrum', notes: [33], vel: .8 }, { inst: 'sub', notes: 'root', register: [26, 38], vel: .7, dur: 3 }, { inst: 'lowBrass', notes: 'chord', register: [36, 55], voices: 3, vel: .55, dur: 2.5 }],
+  shimmer: [{ inst: 'celesta', notes: 'chord', register: [72, 96], voices: 6, vel: .45, arp: .09 }, { inst: 'glassHarmonica', notes: 'chord', register: [72, 84], voices: 2, vel: .35, dur: 4 }],
+  toll: [{ inst: 'churchBell', notes: 'root', register: [43, 55], vel: .8 }, { inst: 'sub', notes: 'root', register: [26, 38], vel: .4, dur: 4 }],
+  glint: [{ inst: 'vibes', notes: 'chord', register: [67, 84], voices: 3, vel: .45, arp: .05 }, { inst: 'glock', notes: 'top', register: [84, 96], vel: .3 }],
+  resolve: [{ inst: 'horn', notes: 'chord', register: [50, 70], voices: 4, vel: .6, dur: 4, cresc: .8 }, { inst: 'harp', notes: 'chord', register: [48, 84], voices: 7, vel: .55, arp: .06 }],
+  low: [{ inst: 'timpani', notes: 'root', register: [38, 50], vel: .55 }, { inst: 'strings', notes: 'root', register: [28, 40], vel: .5, dur: 3 }],
+};
+function SCR_prewarm(S, key, p0) {
+  const list = key ? [key] : SCR_ORDER.slice(); let pri = p0 || (key ? 1e5 : 1000);
+  for (const k of list) { const c = SCR_CUES[k]; if (!c) continue; for (const [inst, root] of SCR_need(c)) SCR_req(inst, root, S ? S.bsr : SCR_LIVE_SR, pri); pri -= key ? 1 : 10; }
+}
+function SCR_need(c) { if (c.need) return c.need; const I = new SCR_Inst(null, c, c.name, 0, 0), set = new Map();
+  for (let b = 0; b < Math.min(64, c.cyc * 2); b++) for (const e of I.gen(b)) { const p = c.parts[e.p], meta = SCR_M[p.inst], r = SCR_root(meta, SCR_fold(meta, e.m)); set.set(p.inst + '|' + r, [p.inst, r]); }
+  return (c.need = [...set.values()]); }
+
+/* =====================================================================================================================
+   9. Public API
+   ===================================================================================================================== */
+const SCORE = {
+  version: 1,
+  get warnings() { return SCR_WARN.slice(); },
+  instruments() { return Object.values(SCR_M).map(m => ({ name: m.name, family: m.fam, range: [m.lo, m.hi], speechBand: !!m.speech, about: m.desc })); },
+  config(o) { Object.assign(SCR_CFG, o); return SCR_CFG; },
+  set level(v) { SCR_CFG.level = v; }, get level() { return SCR_CFG.level; },
+  // define a cue (looked up by music key)
+  cue(name, def) { const c = SCR_compile(name, def); SCR_CUES[name] = c; if (!SCR_ORDER.includes(name)) SCR_ORDER.push(name); return c; },
+  // define a stinger; also playable from a beat as sfx: 'score:<name>'
+  stinger(name, layers) { SCR_STING[name] = [].concat(layers); if (typeof SFX === 'object') SFX['score:' + name] = (g, t, o) => SCORE.hit(g, name, t, o); return SCR_STING[name]; },
+  has(key) { return !!SCR_CUES[key]; },
+  attach(g) { return SCR_S(g); },
+  // the deck calls this through Sound.music(key, { beat, scene, tr })
+  music(g, key, t, o = {}) {
+    const S = SCR_S(g), cue = SCR_CUES[key], beat = o.beat ?? 0, scene = o.scene ?? '';
+    if (S.cur && S.cur.key === key && S.cur.stopAt == null) { S.cur.setBeat(t, scene, beat); return; }
+    if (!cue && S.legacy === key) return;
+    const xf = SCR_cl((o.tr || 1) * 1.8, 1.6, 4.5); let start = t + .06;
+    if (S.cur) { const nb = S.cur.nextBarTime(t + .2); if (nb - t < 1.8) start = nb; S.mem[S.cur.key] = S.cur.genBar; S.cur.stop(t, start, xf); S.cur = null; }
+    if (S.legacy != null) { try { g.music('\u0000off', t); } catch (e) {} S.legacy = null; }
+    if (!cue) { if (key && key !== 'off' && typeof MUSIC === 'object' && MUSIC[key]) { g.music(key, t); S.legacy = key; } return; }
+    let bar0 = 0; if (cue.resume && S.mem[key] != null) { let b = S.mem[key]; const I = new SCR_Inst(null, cue, key, 0, 0); const s = I.secAt(b); if (b !== s.bar0) b = s.bar0 + s.bars; bar0 = b; }
+    if (!S.offline) { SCR_KEEP = SCR_need(cue).map(x => x.join('|')); SCR_prewarm(S, key); const i = SCR_ORDER.indexOf(key); for (const k of SCR_ORDER.slice(i + 1, i + 3)) SCR_prewarm(S, k, 5e4); }
+    const I = new SCR_Inst(S, cue, key, start, bar0, { scene, beat }); S.cur = I; S.insts.push(I); S.hist.push(I);
+    if (S.offline) return I; SCR_pumpAll(S, g.ac.currentTime + SCR_CFG.lookahead, g.ac.currentTime); return I;
+  },
+  // play a stinger now (quantized to the running cue's beat or bar), in the running cue's key
+  hit(g, name, t, o = {}) {
+    const S = SCR_S(g), L = SCR_STING[name] || SCR_STING_BUILTIN[name]; if (!L) return;
+    let I = null; for (const x of S.hist) if (x.t0 <= t + .01 && (x.stopAt == null || x.stopAt > t)) I = x;
+    const q = o.q ?? 'beat'; let tq = t + .02;
+    if (I && q) { const G = q === 'bar' ? Math.ceil(I.Gof(t + .03) / I.c.meter) * I.c.meter : Math.ceil(I.Gof(t + .03) - 1e-6); tq = Math.max(t + .02, I.tOf(G)); }
+    const rec = I ? I.chordAt(I.Gof(tq) + 1e-6) : { ch: SCR_chord('I', 0, SCR_MAJ) }, ch = rec.ch;
+    for (const l of L) {
+      const lo = SCR_note((l.register || [48, 72])[0]), hi = SCR_note((l.register || [48, 72])[1]); let ns;
+      if (l.notes === 'chord') ns = SCR_voicing(ch, l.voices || 4, lo, hi, null, 7);
+      else if (l.notes === 'root') ns = [lo + ((ch.root - lo) % 12 + 12) % 12];
+      else if (l.notes === 'fifth') ns = [lo + ((ch.root + 7 - lo) % 12 + 12) % 12];
+      else if (l.notes === 'top') { const v = SCR_voicing(ch, 3, lo, hi, null, 9); ns = [v[v.length - 1]]; }
+      else if (Array.isArray(l.notes)) ns = l.notes.map(SCR_note);
+      else { const P = SCR_parse(l.notes), spb = I ? I.c.spb : .8; P.notes.forEach(nt => SCR_play(S, l.inst, nt.n ?? SCR_deg(nt, I ? I.c.keyPc : 0, I ? I.c.scale : SCR_MAJ, lo), tq + nt.b * spb, nt.d * spb * 1.05, (l.vel ?? .6) * nt.v, S.sting)); continue; }
+      const at = tq + (l.at || 0) * (I ? I.c.spb : .8);
+      ns.forEach((m, i) => {
+        if (l.roll) { const n = Math.round(l.roll * 12); for (let h = 0; h < n; h++) SCR_play(S, l.inst, m, at - l.roll + h * l.roll / n, 1.5, (l.vel ?? .6) * (.2 + .6 * Math.pow(h / n, 1.6)), S.sting, { gain: .7 }); }
+        SCR_play(S, l.inst, m, at + i * (l.arp || 0), l.dur ?? 1e9, l.vel ?? .6, S.sting, { cresc: l.cresc, pan: (i / Math.max(1, ns.length - 1) - .5) * .5 });
+      });
+    }
+  },
+  // offline replay for Sound.renderWav: each cue is scheduled up to the next music event
+  async offline(g, log, total) {
+    const S = SCR_S(g, true), ms = log.filter(e => e.k === 'm');
+    for (let i = 0; i < ms.length; i++) { const ev = ms[i]; SCORE.music(g, ev.key, ev.t + .02, ev.o || {}); SCR_pumpAll(S, i + 1 < ms.length ? ms[i + 1].t + .02 : total + 8); }
+  },
+  // build every buffer the given cues need (all cues when omitted); resolves when done. Handy before a live talk.
+  ready(keys, sr = SCR_LIVE_SR) {
+    const list = keys ? [].concat(keys) : SCR_ORDER.slice(), es = []; for (const k of list) { const c = SCR_CUES[k]; if (c) for (const [inst, root] of SCR_need(c)) es.push(SCR_req(inst, root, sr, 500)); }
+    return new Promise(res => { const chk = () => es.every(e => !e || e.st >= 2) ? res(es.length) : setTimeout(chk, 50); chk(); });
+  },
+  prewarm(keys) { for (const k of keys ? [].concat(keys) : SCR_ORDER) SCR_prewarm(null, k); },
+  progress() { let q = 0, b = 0, by = 0; for (const e of SCR_BUF.values()) { if (e.st >= 2) { b++; by += e.bytes || 0; } else q++; } return { built: b, pending: q, mode: SCR_MODE, mb: +(SCR_MEM / 1048576).toFixed(1), budgetMb: Math.round(SCR_budget() / 1048576) }; },
+  describe(key) { const c = SCR_CUES[key]; if (!c) return null; const barS = c.spb * c.meter; return { key, bpm: c.bpm, meter: c.meter, form: c.form.join(''), barsPerCycle: c.cyc, cycleSeconds: +(c.cyc * barS).toFixed(1), parts: c.parts.map(p => `${p.name}:${p.role}:${p.inst}`), need: SCR_need(c).length }; },
+  // play one note directly (audition tools)
+  note(g, inst, m, t, dur = 2, vel = .6) { const S = SCR_S(g); return SCR_play(S, inst, SCR_note(m), t, dur, vel, S.sting); },
+  // stop whatever is playing (e.g. leaving the deck)
+  stop(g, t) { const S = g.sc; if (!S) return; if (S.cur) { S.mem[S.cur.key] = S.cur.genBar; S.cur.stop(t, t, 2); S.cur = null; } },
+};
+// Background prewarm before the first click, only when a Worker can do it off the main thread
+if (typeof window !== 'undefined' && typeof RENDER !== 'undefined' && !RENDER) setTimeout(() => { if (SCR_ORDER.length && typeof Worker !== 'undefined') SCORE.prewarm(); }, 2500);
+// built-in stingers are playable from any beat as sfx: 'score:swell' (and so on), and replay offline like any SFX
+if (typeof SFX === 'object') for (const n in SCR_STING_BUILTIN) SFX['score:' + n] = (g, t, o) => SCORE.hit(g, n, t, o);
+if (typeof window !== 'undefined') window.__score = SCORE; // for consoles and test tools
 
 // ----- lib.js -----
 // ===== lib.js : shared builders (sky, terrain, water, stars, glyphs, glow) =====
@@ -9068,6 +10171,729 @@ const whipsnade = {
   s.textContent = '.g-fell{font-family:"IM Fell English",Newsreader,Georgia,serif!important;font-weight:400!important;letter-spacing:0!important}' +
     '.g-ls{position:relative}.g-ls::before{content:"";position:absolute;left:-200px;top:-150px;width:calc(100% + 520px);height:calc(100% + 360px);background:radial-gradient(closest-side,rgba(246,240,226,.78),rgba(246,240,226,.42) 55%,rgba(246,240,226,0));z-index:-1;pointer-events:none}';
   document.head.append(s); })();
+
+// ----- cues.js -----
+// ===== cues.js : the score for Surprised by Joy. One SCORE.cue per music key (45 keys, all scored). =====
+// Read _shared/score/FORScore.md first. Audition: node ../_shared/score/tools/audition.mjs --cues src/cues.js --audio src/audio.js --cue <key> --analyze --png
+//
+// THE PLAN
+// Two worlds of key. Memory (the sepia Rackham life) lives in plain and flat keys: G, C, F, A minor, C minor, D minor.
+// Joy, Northernness and Holiness live in the "two sharps" pitch set (E dorian, B minor, D major, G lydian). That is not a whim:
+// the deck's own pitched effects already sit there (the Joy tears ring E and B, SFX.swell is a D major chord, the Ride call is
+// B minor), so every time the paper tears the score lifts into that set, and when the tear closes it drops back.
+//
+// THEME 1, JOY (the stab): a leap of a fifth, another fifth to the ninth, a sigh down, and it stops on the sixth, unresolved.
+//   E dorian: E B F# E | D B | C# |   ("1 5 2' 1' | 7 5 | 6")   Dorian has no leading tone, so it never arrives.
+//   Heard: garden_joy (alto flute), garden beat 5 ("I call it Joy", vibes, in G), northern_vision (horns, Wagner's colour),
+//   trenches_homer (horn, mixolydian, "almost"), board beat 2 ("the wave's imprint on the sand", vibes), whipsnade beat 4
+//   (signposts, celesta), whipsnade_lost (the last stab, E dorian again) and whipsnade_end, where it is given a leading tone
+//   (C# to D) and finally lands: "1 5 2' 1' | 7 6 7 | 1'".
+// THEME 2, THE APPROACH (the Adversary): plain steps upward, one square at a time, closing in: "5, 1 2 3 | 4 . . 3 | 2 3 4 5 | 6 . . 5".
+//   It first shows itself as Holiness (phantastes_holy, choir, D major), then turns minor at "Check" (pizzicato, one plucked
+//   step per move), stalks the board (low horns), hunts the fox in 6/8 (bus2), walks up the Magdalen stairs night after night
+//   (cello, A minor), opens the high gates (horns, D major), takes wing (magdalen_free, A major) and sounds under Joy at the end.
+// THEME 3, THE NURSERY (memory): a small falling tune on alto flute in the garden (G major). It sinks into E minor at Atlantis,
+//   is found again in the Gurney library (F), and comes home in G, in full colour, on the road to Whipsnade.
+// PUBLIC DOMAIN: Old Hundredth (Louis Bourgeois, Genevan Psalter, 1551) on the chamber organ in Oldie's church (belsen_church,
+//   G major, matching the church bells in the SFX); its first line comes back in E minor on a lone alto flute as the faith is
+//   dropped (chartres_dusk, beat 5). The Ride of the Valkyries horn call (Wagner, 1856) is already in the northern_ride SFX; the
+//   cue under it only holds B minor in the low strings so the quotation stays the deck's own.
+//
+// Engine notes: every cue here is played under a live voice, so melodies sit below C5 or are soft, beats that start a new
+// thought are the sparsest layer, and stingers are avoided (the deck's own SFX already carry the hits).
+
+SCORE.config({ space: 'hall' });
+
+// ENGINE WORKAROUND (score.js is shared and must not be edited here). When a cue stops, SCR_Inst.stop does
+// cancelScheduledValues(t) then setValueAtTime(bus.gain.value, t). Live, .value is the current automated gain, so that is
+// seamless. In an OfflineAudioContext (the video render) every event is scheduled before rendering starts, so .value is not
+// the gain at t, and the outgoing cue's bus steps at every key change: a small click (measured 0.01 to 0.03 full scale) on
+// about twenty scene and beat changes. Offline only, and only where the browser has it, hold the real automated value with
+// cancelAndHoldAtTime instead. Live playback is untouched.
+{
+  const sbjStop = SCR_Inst.prototype.stop;
+  SCR_Inst.prototype.stop = function (t, stopAt, xf) {
+    const buses = this.S && this.S.offline ? [this.bus, this.busW].filter(b => b && b.gain && b.gain.cancelAndHoldAtTime) : [];
+    const saved = buses.map(b => { const P = b.gain, c = P.cancelScheduledValues, s = P.setValueAtTime;
+      P.cancelScheduledValues = tt => { P.cancelAndHoldAtTime(tt); return P; }; P.setValueAtTime = () => P; return [P, c, s]; });
+    try { return sbjStop.call(this, t, stopAt, xf); }
+    finally { for (const [P] of saved) { delete P.cancelScheduledValues; delete P.setValueAtTime; } }
+  };
+}
+
+// ---------- the themes, as notation ----------
+const SBJ_JOY = "1:1 5:1 2':2.5 1':.5 | 7:2 5:2 | 6:4 | r:4";                  // over i III IV IV (dorian) or I V vi IV (major)
+const SBJ_JOY_HOME = "1:1 5:1 2':2.5 1':.5 | 7:1.5 6:.5 7:2 | 1':4 | r:4";      // over I V I I: the leading tone, at last
+const SBJ_APP_MIN = "5,:1 1:1 2:1 3:1 | 4:3 3:1 | 2:1 3:1 4:1 5:1 | 6:3 5:1";   // over i iv iiø VI
+const SBJ_APP_MAJ = "5,:1 1:1 2:1 3:1 | 4:3 3:1 | 2:1 3:1 4:1 5:1 | 6:3 5:1 | 4:1 3:1 2:1 1:1 | 2:3 5,:1 | 1:4 | r:4"; // I IV ii7 IV I/3 Vsus4-V I I
+const SBJ_APP_MAJ_P = 'I IV ii7 IV I/3 Vsus4:.5 V:.5 I I';
+const SBJ_NURSERY = "3:1.5 2:.5 1:2 | 5,:2 1:1 2:1 | 3:3 5:1 | 4:4 | 3:1.5 2:.5 1:2 | 7,:2 1:1 2:1 | 3:2 4:2 | 1:4";
+const SBJ_NURSERY_P = 'Iadd9 V vi7 IVmaj7 Iadd9 iii:.5 ii7:.5 IVmaj7 I';
+
+// =====================================================================================================
+// ACT I. The first glimpses
+// =====================================================================================================
+
+// garden: the nursery and the toy garden in a biscuit tin. G major, felt piano broken chords under soft strings, the nursery tune
+// on alto flute, celesta like dust in the sunlit attic. Beat 5 ("I call it Joy") names the stab: vibes play the Joy theme in G.
+SCORE.cue('garden', {
+  level: 1.29, key: 'G', mode: 'major', bpm: 66, form: 'AABA', intensity: 'wave',
+  progression: { A: SBJ_NURSERY_P, B: 'vi:2 IVmaj7:2 I/3:2 ii7:1 Vsus4:1' },
+  parts: [
+    { name: 'pad', inst: 'stringsSoft', role: 'pad', register: [55, 71], voices: 4, vel: .34 },
+    { name: 'low', inst: 'stringsSoft', role: 'bass', register: [38, 50], vel: .38 },
+    { name: 'keys', inst: 'feltPiano', role: 'arp', register: [55, 74], rate: 8, pattern: 'pedal', density: .8, vel: .34, humanize: { time: .02, vel: .12 } },
+    { name: 'flute', inst: 'altoFlute', role: 'melody', register: [62, 81], vel: .42, notes: { A: SBJ_NURSERY } },
+    { name: 'dust', inst: 'celesta', role: 'chime', register: [76, 91], density: .25, rate: 2, vel: .22 },
+    { name: 'echo', inst: 'vibes', role: 'melody', register: [67, 86], vel: .4, always: true, notes: { A: SBJ_JOY + ' | r:4 | r:4 | r:4 | r:4' } },
+  ],
+  layers: { 0: ['pad', 'keys'], 1: ['pad', 'low', 'keys', 'flute'], 2: ['pad', 'low', 'flute', 'dust'], 3: ['pad', 'low', 'keys', 'flute', 'dust'], 5: ['pad', 'low', 'keys', 'echo'] },
+});
+
+// garden_joy: the flowering currant, and the first tear onto the cold distance. E dorian (the tear's own bells ring E and B).
+// The Joy theme, first time, on alto flute over wide strings, a harp spread and a glass halo.
+SCORE.cue('garden_joy', {
+  level: 1.03, key: 'E', mode: 'dorian', bpm: 60, form: 'A', intensity: .8, fadeIn: .7, wet: 1.2,
+  progression: 'iadd9 III IV:2',
+  parts: [
+    { name: 'pad', inst: 'strings', role: 'pad', register: [52, 76], voices: 5, vel: .4 },
+    { name: 'low', inst: 'stringsSoft', role: 'bass', register: [35, 47], vel: .42 },
+    { name: 'harp', inst: 'harp', role: 'arp', register: [52, 86], rate: 8, pattern: 'up', density: .85, vel: .34 },
+    { name: 'joy', inst: 'altoFlute', role: 'melody', register: [64, 84], vel: .48, always: true, notes: SBJ_JOY },
+    { name: 'halo', inst: 'glassHarmonica', role: 'pad', register: [76, 88], voices: 2, vel: .2 },
+  ],
+  layers: { 0: '*' },
+});
+
+// atlantis: illness in the house, rain, two urchins huddled for warmth, the mother's death and a child's will-power prayers.
+// C minor at 56: soft strings and a sub, humming choir for the huddle, the cello's lament at the death, a few celesta notes for the prayer.
+SCORE.cue('atlantis', {
+  level: 1.18, key: 'C', mode: 'minor', bpm: 56, form: 'A', intensity: .55, rubato: .6,
+  progression: 'i:2 VI:2 iv:2 i/5:1 V:1',
+  parts: [
+    { name: 'pad', inst: 'stringsSoft', role: 'pad', register: [48, 67], voices: 4, vel: .34 },
+    { name: 'deep', inst: 'sub', role: 'drone', register: [24, 36], vel: .3 },
+    { name: 'hum', inst: 'choirMm', role: 'pad', register: [53, 67], voices: 3, vel: .28 },
+    { name: 'cello', inst: 'cello', role: 'melody', register: [48, 67], vel: .44, every: 1, notes: "5:3 4:1 | 3:2 2:1 1:1 | 3:2 1:2 | 6,:4 | 4:2 6:2 | 5:3 4:1 | 3:2 2:2 | #7,:4" },
+    { name: 'prayer', inst: 'celesta', role: 'chime', register: [72, 86], density: .3, rate: 2, vel: .2 },
+  ],
+  layers: { 0: ['pad', 'deep'], 1: ['pad', 'deep', 'hum'], 2: ['pad', 'deep', 'hum', 'cello'], 3: ['pad', 'hum', 'prayer'] },
+});
+
+// atlantis_sea: "sea and islands now". E minor at 50 (the ship's horn in the SFX is G and B), the nursery tune sunk into minor on
+// a low alto flute, choir and strings like a swell of grey water.
+SCORE.cue('atlantis_sea', {
+  level: 1.10, key: 'E', mode: 'minor', bpm: 50, form: 'A', intensity: .6, rubato: .6, wet: 1.2,
+  progression: 'i v III iv i VII VI i',
+  parts: [
+    { name: 'pad', inst: 'stringsSoft', role: 'pad', register: [47, 66], voices: 4, vel: .36 },
+    { name: 'choir', inst: 'choirOo', role: 'pad', register: [52, 67], voices: 3, vel: .28 },
+    { name: 'deep', inst: 'sub', role: 'drone', register: [28, 40], vel: .32 },
+    { name: 'flute', inst: 'altoFlute', role: 'melody', register: [58, 76], vel: .4, always: true, notes: SBJ_NURSERY },
+    { name: 'swell', inst: 'harp', role: 'arp', register: [40, 64], rate: 4, pattern: 'up', density: .6, vel: .28 },
+  ],
+  layers: { 4: ['pad', 'deep', 'choir', 'swell'], 5: ['pad', 'deep', 'choir', 'flute'] },
+});
+
+// =====================================================================================================
+// ACT II. Schools and Northernness
+// =====================================================================================================
+
+// belsen: Oldie's school in the Hertfordshire fog, and the "shoreless ocean of arithmetic". A minor at 76: low tremolo, a dour
+// pizzicato that counts, a bass clarinet that knows it is being watched, a woodblock clock for the sums.
+SCORE.cue('belsen', {
+  level: 1.76, key: 'A', mode: 'minor', bpm: 76, form: 'AAB', intensity: .6,
+  progression: { A: 'i:2 iv:1 V:1', B: 'VI:1 iv:1 i:1 V:1' },
+  parts: [
+    { name: 'shade', inst: 'stringsTrem', role: 'drone', register: [33, 45], fifth: true, vel: .26, tone: .45 },
+    { name: 'pad', inst: 'stringsSoft', role: 'pad', register: [48, 64], voices: 3, vel: .3 },
+    { name: 'count', inst: 'pizz', role: 'ostinato', register: [45, 60], figure: '1:.5 r 5,:.5 r 1:.5 r 3:.5 r', vel: .42 },
+    { name: 'oldie', inst: 'bassClarinet', role: 'melody', register: [45, 64], vel: .46, notes: { A: "1:1 2:1 3:2 | 2:1 1:1 7,:2 | 4:1 6:1 1':1 6:1 | #7,:4", B: 'r:4 | 6:2 4:2 | 3:1 2:1 1:2 | #7,:4' } },
+    { name: 'sums', inst: 'woodblock', role: 'perc', note: 72, pattern: ['x...x...', 'x...x.x.'], vel: .16 },
+  ],
+  layers: { 0: ['shade', 'pad'], 4: ['shade', 'pad', 'count', 'oldie', 'sums'] },
+});
+
+// belsen_room: the curtainless dormitory under the full moon, then Oldie in his solitude of power, then "Think... THINK!!".
+// G minor at 60: glass harmonica moonlight over soft strings; a low horn for the sea-captain; tremolo and timpani for the shouting.
+SCORE.cue('belsen_room', {
+  level: 1.43, key: 'G', mode: 'minor', bpm: 60, form: 'A', intensity: .6,
+  progression: 'i:2 VI:2 iv:2 V:2',
+  parts: [
+    { name: 'pad', inst: 'stringsSoft', role: 'pad', register: [50, 67], voices: 3, vel: .32 },
+    { name: 'drone', inst: 'stringsSoft', role: 'drone', register: [31, 43], fifth: true, vel: .34 },
+    { name: 'moon', inst: 'glassHarmonica', role: 'chime', register: [74, 86], density: .35, rate: 1, vel: .22 },
+    { name: 'captain', inst: 'horn', role: 'melody', register: [50, 67], vel: .42, always: true, notes: '1:3 5,:1 | 1:4 | 3:2 1:2 | 6,:4 | 4:2 6,:2 | 1:4 | #7,:2 2:2 | 5,:4' },
+    { name: 'trem', inst: 'stringsTrem', role: 'pad', register: [43, 60], voices: 3, vel: .3, tone: .5 },
+    { name: 'timp', inst: 'timpani', role: 'perc', pattern: ['x...x...', 'x.x.x.x.'], vel: .3 },
+  ],
+  layers: { 1: ['pad', 'drone', 'moon'], 2: ['pad', 'drone', 'captain'], 3: { parts: ['drone', 'trem', 'timp'], intensity: .9 } },
+});
+
+// belsen_church: "There first I became an effective believer." Old Hundredth (Bourgeois, 1551) on the soft chamber organ in G,
+// the key of the SFX bells (D B G D), a humming choir underneath.
+SCORE.cue('belsen_church', {
+  level: 1.33, key: 'G', mode: 'major', bpm: 72, form: 'A', intensity: .6, rubato: .5, wet: 1.2,
+  progression: 'I vi:.5 I:.5 I iii ii7:.5 IV:.5 V I ii7:.5 vi:.5 I I ii7:.5 V:.5 I',
+  parts: [
+    { name: 'organ', inst: 'organ', role: 'pad', register: [47, 64], voices: 3, vel: .3 },
+    { name: 'hum', inst: 'choirMm', role: 'pad', register: [50, 64], voices: 2, vel: .26 },
+    { name: 'pedal', inst: 'organ', role: 'bass', register: [31, 43], vel: .34 },
+    { name: 'hymn', inst: 'organ', role: 'melody', register: [62, 79], vel: .38, always: true, expr: 'flat',
+      notes: "1:2 1:1 7,:1 | 6,:1 5,:1 1:1 2:1 | 3:2 r:2 | 3:2 3:1 3:1 | 2:1 1:1 4:1 3:1 | 2:2 r:2 | 1:2 2:1 3:1 | 2:1 1:1 6,:1 7,:1 | 1:2 r:2 | 5:2 3:1 1:1 | 2:1 4:1 3:1 2:1 | 1:4" },
+  ],
+  layers: { 5: '*' },
+});
+
+// chartres: the bright white prep school up the hill, "I broaden my mind"; later the train, "term, holidays, term, holidays".
+// C major at 92: harp and a light clarinet, pizzicato; at beat 4 a chugging felt-piano ostinato that will not stop.
+SCORE.cue('chartres', {
+  level: 1.80, key: 'C', mode: 'major', bpm: 92, form: 'AB', intensity: .6,
+  progression: { A: 'I IV ii7 V', B: 'I V/3 vi IV I/5 V I V' },
+  parts: [
+    { name: 'pad', inst: 'stringsSoft', role: 'pad', register: [52, 69], voices: 3, vel: .3 },
+    { name: 'harp', inst: 'harp', role: 'arp', register: [55, 84], rate: 8, pattern: 'updown', density: .7, vel: .3 },
+    { name: 'bass', inst: 'pizz', role: 'bass', register: [36, 50], pattern: 'x...x...', vel: .45 },
+    { name: 'clar', inst: 'clarinet', role: 'melody', register: [58, 77], vel: .4, in: 'A', notes: "5:1 3:1 4:1 2:1 | 6:2 4:2 | 2:1 4:1 6:1 4:1 | 5:4" },
+    { name: 'chug', inst: 'feltPiano', role: 'ostinato', register: [48, 67], figure: '1:.5 5 1 5 1 5 1 5', vel: .32, humanize: { time: .006, vel: .1 } },
+  ],
+  layers: { 0: ['pad', 'harp', 'clar'], 4: ['pad', 'bass', 'chug'] },
+});
+
+// chartres_lamp: the matron's candle and the whiff of the occult; "altering 'I believe' to 'one does feel'". D minor at 58:
+// harp and glass harmonica in the dark, the clarinet dissolving downward as the letters fall away.
+SCORE.cue('chartres_lamp', {
+  level: 1.84, key: 'D', mode: 'minor', bpm: 58, form: 'A', intensity: .55, wet: 1.15,
+  progression: 'iadd9:2 VImaj7:2 iiø:1 V:1 i:2',
+  parts: [
+    { name: 'pad', inst: 'stringsSoft', role: 'pad', register: [50, 67], voices: 3, vel: .32 },
+    { name: 'harp', inst: 'harp', role: 'arp', register: [50, 79], rate: 4, pattern: 'pedal', density: .7, vel: .28 },
+    { name: 'glass', inst: 'glassHarmonica', role: 'chime', register: [69, 84], density: .3, rate: 1, vel: .2 },
+    { name: 'fall', inst: 'clarinet', role: 'melody', register: [55, 74], vel: .38, always: true, notes: "5:2 4:1 3:1 | 2:2 1:1 7,:1 | 6,:3 5,:1 | 4,:4 | 2:2 1:2 | #7,:2 5,:2 | 1:4 | r:4" },
+  ],
+  layers: { 1: ['pad', 'harp', 'glass'], 2: ['pad', 'glass', 'fall'] },
+});
+
+// chartres_dusk: "the cool evening twilight of Higher Thought"; then the apostasy, "with the greatest relief". E minor at 54
+// (the SFX piano plays E G B E). Air and vagueness at beat 3; at beat 5 the first line of Old Hundredth, in minor, alone.
+SCORE.cue('chartres_dusk', {
+  level: 1.64, key: 'E', mode: 'minor', bpm: 54, form: 'A', intensity: .55, wet: 1.2,
+  progression: 'i:2 VI:2 III:2 v:1 VI:1',
+  parts: [
+    { name: 'pad', inst: 'stringsSoft', role: 'pad', register: [52, 69], voices: 3, vel: .32 },
+    { name: 'air', inst: 'airPad', role: 'pad', register: [64, 76], voices: 2, vel: .18 },
+    { name: 'low', inst: 'stringsSoft', role: 'bass', register: [35, 47], vel: .34 },
+    { name: 'vague', inst: 'vibes', role: 'chime', register: [60, 76], density: .3, rate: 2, vel: .26 },
+    { name: 'ghost', inst: 'altoFlute', role: 'melody', register: [62, 79], vel: .36, always: true, notes: "1:2 1:1 7,:1 | 6,:1 5,:1 1:1 2:1 | 3:4 | r:4 | r:4 | r:4 | r:4 | r:4" },
+  ],
+  layers: { 3: ['pad', 'air', 'vague'], 5: ['pad', 'low', 'ghost'] },
+});
+
+// northern: the schoolroom, the clock, and the page with the words "Siegfried and the Twilight of the Gods". D minor at 60,
+// almost nothing: a low string chord, then a held horn A (the dominant) that the tear will not resolve the way you expect.
+SCORE.cue('northern', {
+  level: 1.78, key: 'D', mode: 'minor', bpm: 60, form: 'A', intensity: .5,
+  progression: 'i:2 VI:2 iv:2 V:2',
+  parts: [
+    { name: 'pad', inst: 'stringsSoft', role: 'pad', register: [45, 62], voices: 3, vel: .32 },
+    { name: 'low', inst: 'stringsSoft', role: 'bass', register: [33, 45], vel: .34 },
+    { name: 'call', inst: 'horn', role: 'drone', register: [45, 57], vel: .32 },
+    { name: 'trem', inst: 'stringsTrem', role: 'pad', register: [57, 69], voices: 2, vel: .2, tone: .5 },
+  ],
+  layers: { 0: ['pad', 'low'], 1: ['pad', 'low', 'call', 'trem'] },
+});
+
+// northern_vision: "huge, clear spaces hanging above the Atlantic in the endless twilight of Northern summer". E dorian at 60
+// (the tear's bells: E B E B E; SFX.swell is D major, inside the set). The Joy theme on horns, Wagner's colour, strings wide,
+// a humming choir and a glass halo; the cranes add the harp and the alto flute's answer; the classroom returns at beat 4.
+SCORE.cue('northern_vision', {
+  level: 1.05, key: 'E', mode: 'dorian', bpm: 60, form: 'AB', intensity: .75, fadeIn: .8, wet: 1.25,
+  progression: { A: 'iadd9 III IV:2', B: 'IV v VII i' },
+  parts: [
+    { name: 'strings', inst: 'strings', role: 'pad', register: [52, 79], voices: 5, vel: .38 },
+    { name: 'basses', inst: 'strings', role: 'bass', register: [28, 43], vel: .4, tone: .6 },
+    { name: 'choir', inst: 'choirOo', role: 'pad', register: [52, 67], voices: 3, vel: .26 },
+    { name: 'horn', inst: 'horn', role: 'melody', register: [52, 72], vel: .5, always: true, notes: { A: SBJ_JOY, B: "4:2 5:2 | 5:1 6:1 7:2 | 7:2 6:1 4:1 | 5:4" } },
+    { name: 'harp', inst: 'harp', role: 'arp', register: [52, 86], rate: 8, pattern: 'up', density: .75, vel: .3 },
+    { name: 'answer', inst: 'altoFlute', role: 'counter', register: [64, 81], vel: .34, in: 'B' },
+    { name: 'halo', inst: 'glassHarmonica', role: 'pad', register: [76, 88], voices: 2, vel: .18 },
+  ],
+  layers: { 2: ['strings', 'basses', 'choir', 'horn', 'halo'], 3: ['strings', 'basses', 'choir', 'horn', 'harp', 'answer', 'halo'], 4: { parts: ['strings', 'choir', 'answer'], intensity: .5 } },
+});
+
+// northern_ride: "the Ride came like a thunderbolt". The SFX plays Wagner's horn call in B minor with thunder; the score only
+// holds B minor underneath in low tremolo strings and a soft sub, so the quotation keeps the floor.
+SCORE.cue('northern_ride', {
+  level: 1.33, key: 'B', mode: 'minor', bpm: 60, form: 'A', intensity: .7, fadeIn: .5,
+  progression: 'i:4 VI:2 VII:2',
+  parts: [
+    { name: 'trem', inst: 'stringsTrem', role: 'pad', register: [35, 59], voices: 4, vel: .36 },
+    { name: 'deep', inst: 'sub', role: 'drone', register: [23, 35], vel: .3 },
+    { name: 'horns', inst: 'horn', role: 'pad', register: [47, 62], voices: 3, vel: .3, from: 1 },
+  ],
+  layers: { 5: '*' },
+});
+
+// bloods: Wyvern, the Gothic nave, "the adored athletes and prefects". G major at 72, a pompous processional (organ, low brass,
+// a horn tune that is too pleased with itself, timpani on the downbeat). The labour pool (beat 1) is only drudging pizzicato;
+// the cricket (beat 3) gets the processional back, lighter.
+SCORE.cue('bloods', {
+  level: 1.55, key: 'G', mode: 'major', bpm: 72, form: 'A', intensity: .65,
+  progression: 'I I vi I IV V vi:.5 ii7:.5 I',
+  parts: [
+    { name: 'organ', inst: 'organPrincipal', role: 'pad', register: [52, 69], voices: 3, vel: .26 },
+    { name: 'brass', inst: 'lowBrass', role: 'bass', register: [31, 48], vel: .36 },
+    { name: 'tune', inst: 'horn', role: 'melody', register: [55, 74], vel: .46, notes: "1:1.5 1:.5 3:1 5:1 | 1':2 7:1 5:1 | 3:1.5 3:.5 2:1 1:1 | 3:3 r:1 | 4:1.5 4:.5 6:1 1':1 | 7:2 5:2 | 3:1 2:1 1:1 6,:1 | 1:3 r:1" },
+    { name: 'timp', inst: 'timpani', role: 'perc', pattern: ['x.......', 'x...x...'], vel: .3 },
+    { name: 'drudge', inst: 'pizz', role: 'ostinato', register: [50, 67], figure: '1:1 5:1 3:1 5:1', vel: .36 },
+    { name: 'pbass', inst: 'pizz', role: 'bass', register: [36, 50], pattern: 'x...x...', vel: .4 },
+  ],
+  layers: { 0: ['organ', 'brass', 'tune', 'timp'], 1: ['drudge', 'pbass', 'organ'], 3: ['pbass', 'drudge', 'tune'] },
+});
+
+// bloods_weary: "such aching and continuous weariness"; "I came to hate Wyvern". C dorian at 46 (the night bell is A natural):
+// a low sub, soft strings, a felt piano tolling like the corridor clock, a cello sinking a step at a time.
+SCORE.cue('bloods_weary', {
+  level: 1.78, key: 'C', mode: 'dorian', bpm: 46, form: 'A', intensity: .5, rubato: .6,
+  progression: 'i:2 IV:2 i:2 VII:1 IV:1',
+  parts: [
+    { name: 'pad', inst: 'stringsSoft', role: 'pad', register: [46, 63], voices: 3, vel: .32 },
+    { name: 'deep', inst: 'sub', role: 'drone', register: [24, 36], vel: .3 },
+    { name: 'toll', inst: 'feltPiano', role: 'ostinato', register: [43, 60], figure: '1:2 5,:2', vel: .3 },
+    { name: 'cello', inst: 'cello', role: 'melody', register: [48, 67], vel: .4, notes: '5:4 | 4:2 3:2 | 2:4 | 1:4 | 3:4 | 2:2 1:2 | 7,:4 | 1:4' },
+  ],
+  layers: { 2: ['pad', 'deep', 'toll'], 4: ['pad', 'deep', 'toll', 'cello'] },
+});
+
+// bloods_gurney: the Gurney library, "books, silence, leisure, the distant sound of bat and ball, bees". F major at 64: the
+// nursery tune found again on the alto flute, harp, warm strings. A refuge that sounds like the nursery.
+SCORE.cue('bloods_gurney', {
+  level: 1.38, key: 'F', mode: 'major', bpm: 64, form: 'A', intensity: .6,
+  progression: SBJ_NURSERY_P,
+  parts: [
+    { name: 'pad', inst: 'stringsSoft', role: 'pad', register: [53, 70], voices: 4, vel: .32 },
+    { name: 'low', inst: 'stringsSoft', role: 'bass', register: [36, 48], vel: .34 },
+    { name: 'harp', inst: 'harp', role: 'arp', register: [53, 81], rate: 8, pattern: 'up', density: .7, vel: .3 },
+    { name: 'flute', inst: 'altoFlute', role: 'melody', register: [60, 79], vel: .42, always: true, notes: SBJ_NURSERY },
+  ],
+  layers: { 5: '*' },
+});
+
+// =====================================================================================================
+// ACT III. Fortune, war and friends
+// =====================================================================================================
+
+// knock: Great Bookham, "My heart laughed". G major at 100: walking pizzicato, harp, a cheerful clarinet. Brisk, happy, Surrey.
+SCORE.cue('knock', {
+  level: 1.57, key: 'G', mode: 'major', bpm: 100, form: 'AB', intensity: .65, rubato: .15,
+  progression: { A: 'I V7 IV:.5 I:.5 V', B: 'vi ii7 V7 I' },
+  parts: [
+    { name: 'pad', inst: 'stringsSoft', role: 'pad', register: [55, 71], voices: 3, vel: .28 },
+    { name: 'pbass', inst: 'pizz', role: 'bass', register: [36, 52], pattern: ['x.5.x.5.', 'x.8.5.x.'], vel: .44 },
+    { name: 'harp', inst: 'harp', role: 'arp', register: [62, 86], rate: 8, pattern: 'updown', density: .55, vel: .26 },
+    { name: 'clar', inst: 'clarinet', role: 'melody', register: [55, 76], vel: .42, vary: .45,
+      notes: { A: "5:.5 6:.5 5:.5 3:.5 1:1 3:1 | 2:.5 3:.5 4:.5 2:.5 5:2 | 3:.5 4:.5 5:.5 6:.5 5:1 1':1 | 7:1 6:.5 7:.5 1':2", B: '3:1 1:1 6,:1 1:1 | 2:1 4:1 6:1 4:1 | 5:1.5 4:.5 2:2 | 1:2 r:2' } },
+  ],
+  layers: { 0: ['pad', 'pbass', 'harp'], 1: ['pad', 'pbass', 'harp', 'clar'], 3: ['pad', 'pbass', 'clar'] },
+});
+
+// knock_logic: "Stop!" Kirk's logic. Everything drops out but a dry pizzicato tick and a bass clarinet laying out premises.
+SCORE.cue('knock_logic', {
+  level: 2.09, key: 'G', mode: 'major', bpm: 100, form: 'A', intensity: .6, fadeIn: .3, rubato: .05,
+  progression: 'I ii V I',
+  parts: [
+    { name: 'tick', inst: 'pizz', role: 'ostinato', register: [43, 60], figure: '1:.5 r:1.5 5,:.5 r:1.5', vel: .4 },
+    { name: 'premise', inst: 'bassClarinet', role: 'melody', register: [43, 62], vel: .46, from: 1, notes: '1:1 2:1 3:1 r:1 | 2:1 4:1 6:1 r:1 | 5:1 4:1 2:1 7,:1 | 1:2 r:2' },
+    { name: 'pad', inst: 'stringsSoft', role: 'pad', register: [50, 64], voices: 2, vel: .22 },
+  ],
+  layers: { 2: '*' },
+});
+
+// knock_homer: "Behind Naus... a dark, slender mass with sail or oars". D dorian at 72: a modal line on the alto flute over a
+// sung-out drone of the fifth and a lyre-like harp. Ancient, sunlit, salt.
+SCORE.cue('knock_homer', {
+  level: 1.86, key: 'D', mode: 'dorian', bpm: 72, form: 'A', intensity: .6, wet: 1.1,
+  progression: 'i:2 VII:1 i:1',
+  parts: [
+    { name: 'drone', inst: 'stringsSoft', role: 'drone', register: [38, 50], fifth: true, vel: .36 },
+    { name: 'lyre', inst: 'harp', role: 'arp', register: [50, 76], rate: 8, pattern: 'pedal', density: .75, vel: .32 },
+    { name: 'aulos', inst: 'altoFlute', role: 'melody', register: [62, 79], vel: .42, always: true, notes: '5:1.5 4:.5 5:1 6:1 | 7:2 6:1 5:1 | 4:1.5 3:.5 2:1 1:1 | 1:4' },
+  ],
+  layers: { 4: '*' },
+});
+
+// knock_winter: "On a Saturday afternoon in winter... tea... the whole week-end's reading". F major at 60 (the SFX bells are
+// E C A, inside Fmaj7): felt piano, celesta snow, soft strings. The warmest room in the talk.
+SCORE.cue('knock_winter', {
+  level: 1.48, key: 'F', mode: 'major', bpm: 60, form: 'A', intensity: .55,
+  progression: 'Imaj7:2 vi7:2 IVmaj7:2 Vsus4:1 V:1',
+  parts: [
+    { name: 'pad', inst: 'stringsSoft', role: 'pad', register: [53, 69], voices: 4, vel: .32 },
+    { name: 'low', inst: 'stringsSoft', role: 'bass', register: [36, 48], vel: .34 },
+    { name: 'keys', inst: 'feltPiano', role: 'ostinato', register: [53, 72], figure: "1:.5 5 8 5 3' 5 8 5", vel: .32, humanize: { time: .02, vel: .12 } },
+    { name: 'snow', inst: 'celesta', role: 'chime', register: [77, 91], density: .3, rate: 2, vel: .2 },
+  ],
+  layers: { 5: '*' },
+});
+
+// phantastes: Leatherhead platform on a frosty October evening, the bookstall, the train coming in. B minor at 66 (the teal
+// dusk): felt piano waiting, celesta frost; at the bookstall the celesta lets slip the first steps of the Approach theme.
+SCORE.cue('phantastes', {
+  level: 1.95, key: 'B', mode: 'minor', bpm: 66, form: 'A', intensity: .55,
+  progression: 'i iv i VI iv VI V i',
+  parts: [
+    { name: 'pad', inst: 'stringsSoft', role: 'pad', register: [50, 66], voices: 3, vel: .3 },
+    { name: 'keys', inst: 'feltPiano', role: 'arp', register: [50, 71], rate: 8, pattern: 'pedal', density: .7, vel: .3 },
+    { name: 'frost', inst: 'celesta', role: 'chime', register: [79, 91], density: .25, rate: 2, vel: .18 },
+    { name: 'hint', inst: 'celesta', role: 'melody', register: [66, 84], vel: .3, always: true, notes: '5,:1 1:1 2:1 3:1 | 4:3 3:1 | r:4 | r:4 | r:4 | r:4 | r:4 | r:4' },
+    { name: 'low', inst: 'stringsSoft', role: 'bass', register: [35, 47], vel: .34 },
+  ],
+  layers: { 0: ['pad', 'keys'], 1: ['pad', 'keys', 'hint'], 2: ['pad', 'keys', 'low', 'frost'] },
+});
+
+// phantastes_holy: "the bright shadow... It was Holiness." D major at 54 (SFX.swell at beat 4 is D major). The Approach theme's
+// first full statement, and it is not yet an Adversary: a humming choir, a glass halo, harp, strings opening at beat 4.
+SCORE.cue('phantastes_holy', {
+  level: 1.19, key: 'D', mode: 'major', bpm: 54, form: 'A', intensity: .7, fadeIn: .9, wet: 1.3,
+  progression: SBJ_APP_MAJ_P,
+  parts: [
+    { name: 'choir', inst: 'choirOo', role: 'pad', register: [50, 66], voices: 3, vel: .28 },
+    { name: 'halo', inst: 'glassHarmonica', role: 'pad', register: [74, 86], voices: 2, vel: .18 },
+    { name: 'theme', inst: 'choirMm', role: 'melody', register: [57, 74], vel: .44, always: true, notes: SBJ_APP_MAJ },
+    { name: 'harp', inst: 'harp', role: 'arp', register: [55, 86], rate: 8, pattern: 'up', density: .7, vel: .28 },
+    { name: 'strings', inst: 'stringsSoft', role: 'pad', register: [45, 69], voices: 4, vel: .32 },
+    { name: 'low', inst: 'stringsSoft', role: 'bass', register: [33, 45], vel: .34 },
+  ],
+  layers: { 3: ['choir', 'halo', 'theme'], 4: ['choir', 'halo', 'theme', 'harp', 'strings', 'low'] },
+});
+
+// phantastes_check: "That night my imagination was baptised; the rest of me took longer." The floor becomes a chessboard.
+// D minor at 60, same tonic, darker: the Approach theme turns minor, one pizzicato pluck per move, a timpani tap every other bar.
+SCORE.cue('phantastes_check', {
+  level: 1.66, key: 'D', mode: 'minor', bpm: 60, form: 'A', intensity: .6,
+  progression: 'i iv iiø VI',
+  parts: [
+    { name: 'pad', inst: 'stringsSoft', role: 'pad', register: [45, 62], voices: 3, vel: .3 },
+    { name: 'moves', inst: 'pizz', role: 'melody', register: [45, 64], vel: .5, always: true, expr: 'flat', notes: SBJ_APP_MIN },
+    { name: 'timp', inst: 'timpani', role: 'perc', pattern: ['x.......', '........'], vel: .26 },
+    { name: 'low', inst: 'stringsSoft', role: 'bass', register: [33, 45], vel: .32 },
+  ],
+  layers: { 5: '*' },
+});
+
+// trenches: the front line at dusk, then winter, "weariness and water", marching asleep. A minor at 52: tremolo far down,
+// soft strings, timpani like guns a long way off; at beat 2 a slow pizzicato march.
+SCORE.cue('trenches', {
+  level: 1.95, key: 'A', mode: 'minor', bpm: 52, form: 'A', intensity: .55,
+  progression: 'i:2 VI:2 iv:2 V:2',
+  parts: [
+    { name: 'pad', inst: 'stringsSoft', role: 'pad', register: [45, 62], voices: 3, vel: .3 },
+    { name: 'shade', inst: 'stringsTrem', role: 'drone', register: [28, 40], fifth: true, vel: .26, tone: .4 },
+    { name: 'guns', inst: 'timpani', role: 'perc', pattern: ['x.......', '........', '....x...', '........'], vel: .22 },
+    { name: 'march', inst: 'pizz', role: 'ostinato', register: [40, 55], figure: '1:1 5,:1 1:1 5,:1', vel: .34 },
+  ],
+  layers: { 0: ['pad', 'shade', 'guns'], 2: ['pad', 'shade', 'march'] },
+});
+
+// trenches_dugout: Johnson by candlelight, "a man of conscience", who would have been a lifelong friend. D minor at 60: felt
+// piano, soft strings, the cello's song (under the pad, as the engine needs).
+SCORE.cue('trenches_dugout', {
+  level: 1.68, key: 'D', mode: 'minor', bpm: 60, form: 'A', intensity: .55,
+  progression: 'i v VI III iv i iv:.5 V:.5 i',
+  parts: [
+    { name: 'pad', inst: 'stringsSoft', role: 'pad', register: [50, 67], voices: 3, vel: .3 },
+    { name: 'keys', inst: 'feltPiano', role: 'arp', register: [50, 69], rate: 4, pattern: 'up', density: .8, vel: .3 },
+    { name: 'cello', inst: 'cello', role: 'melody', register: [50, 69], vel: .42, always: true, notes: '3:2 2:1 1:1 | 5,:3 r:1 | 6,:1 7,:1 1:1 2:1 | 3:4 | 4:2 3:1 2:1 | 1:2 5,:2 | 6,:1.5 7,:.5 1:1 #7,:1 | 1:4' },
+    { name: 'low', inst: 'stringsSoft', role: 'bass', register: [33, 45], vel: .32 },
+  ],
+  layers: { 1: '*' },
+});
+
+// trenches_dawn: "I came to know and pity and reverence the ordinary man... dear Sergeant Ayres". C major at 56: a horn
+// chorale over a humming choir. It does not stop for the shell (at about 6 s): reverence outlasts it.
+SCORE.cue('trenches_dawn', {
+  level: 1.26, key: 'C', mode: 'major', bpm: 56, form: 'A', intensity: .6, wet: 1.15,
+  progression: 'I IV:.5 V:.5 vi:.5 iii:.5 I iii:.5 IV:.5 I/5 ii:.5 V:.5 I',
+  parts: [
+    { name: 'choir', inst: 'choirMm', role: 'pad', register: [48, 64], voices: 3, vel: .28 },
+    { name: 'pad', inst: 'stringsSoft', role: 'pad', register: [48, 67], voices: 3, vel: .28 },
+    { name: 'low', inst: 'stringsSoft', role: 'bass', register: [31, 43], vel: .34 },
+    { name: 'chorale', inst: 'horn', role: 'melody', register: [55, 72], vel: .44, always: true, notes: '3:2 2:2 | 1:2 5,:2 | 6,:2 7,:2 | 1:4 | 3:2 4:2 | 5:3 4:1 | 4:2 2:2 | 1:4' },
+  ],
+  layers: { 3: '*' },
+});
+
+// trenches_fade: "the landscape of sheer earth... all this shows rarely and faintly in memory". A minor at 44, almost nothing:
+// a sub, thin high strings, a humming choir, a felt-piano note now and then. The quietest cue in the talk.
+SCORE.cue('trenches_fade', {
+  level: 2.37, key: 'A', mode: 'minor', bpm: 44, form: 'A', intensity: .45, rubato: .7,
+  progression: 'i:2 VI:2 iv:2 i:2',
+  parts: [
+    { name: 'deep', inst: 'sub', role: 'drone', register: [28, 40], vel: .3 },
+    { name: 'thin', inst: 'stringsSoft', role: 'pad', register: [57, 72], voices: 2, vel: .26 },
+    { name: 'hum', inst: 'choirMm', role: 'pad', register: [45, 60], voices: 2, vel: .24 },
+    { name: 'notes', inst: 'feltPiano', role: 'chime', register: [57, 72], density: .2, rate: 2, vel: .26 },
+  ],
+  layers: { 4: '*' },
+});
+
+// trenches_homer: "This is War. This is what Homer wrote about." D mixolydian at 58 (the SFX whine is D F# A D). The horn plays
+// the Joy theme's shape, bent mixolydian and ending on the fourth: almost Joy, an imaginative moment.
+SCORE.cue('trenches_homer', {
+  level: 1.11, key: 'D', mode: 'mixolydian', bpm: 58, form: 'A', intensity: .7, wet: 1.2,
+  progression: 'I:2 VII:1 IV:1',
+  parts: [
+    { name: 'strings', inst: 'strings', role: 'pad', register: [50, 72], voices: 4, vel: .34 },
+    { name: 'low', inst: 'stringsSoft', role: 'bass', register: [31, 45], vel: .38 },
+    { name: 'horn', inst: 'horn', role: 'melody', register: [50, 70], vel: .48, always: true, notes: "1:1 5:1 2':2 | 1':4 | 7:2 5:2 | 4:4" },
+    { name: 'halo', inst: 'glassHarmonica', role: 'pad', register: [74, 86], voices: 1, vel: .16 },
+  ],
+  layers: { 5: '*' },
+});
+
+// barfield: Oxford, January 1919 (the SFX bells are a C major change), rain on the window, Arthur and Barfield, the First Friend
+// and the Second. C major at 72: harp under the bells, then felt piano rain and the clarinet's tune, then the argument: a bass
+// clarinet comes in against it in contrary motion, "hammer and tongs".
+SCORE.cue('barfield', {
+  level: 2.04, key: 'C', mode: 'major', bpm: 72, form: 'AB', intensity: .6,
+  progression: { A: 'I IV ii V', B: 'vi iii IV V' },
+  parts: [
+    { name: 'pad', inst: 'stringsSoft', role: 'pad', register: [52, 69], voices: 3, vel: .3 },
+    { name: 'harp', inst: 'harp', role: 'arp', register: [48, 79], rate: 4, pattern: 'up', density: .7, vel: .28 },
+    { name: 'rain', inst: 'feltPiano', role: 'arp', register: [60, 79], rate: 8, pattern: 'random', density: .55, vel: .26 },
+    { name: 'first', inst: 'clarinet', role: 'melody', register: [55, 76], vel: .4, notes: { A: '5:1 3:1 4:1 5:1 | 6:2 5:2 | 4:1 2:1 3:1 4:1 | 5:4', B: "3:2 2:1 1:1 | 7,:2 5,:2 | 6,:1 7,:1 1:1 2:1 | 2:4" } },
+    { name: 'second', inst: 'bassClarinet', role: 'counter', register: [43, 62], vel: .42, notes: { A: '1:2 5,:2 | 4,:2 6,:2 | 2:2 6,:2 | 5,:4', B: '6,:2 3:2 | 3:2 7,:2 | 4:2 1:2 | 5,:4' } },
+  ],
+  layers: { 0: ['pad', 'harp'], 1: ['pad', 'rain', 'first'], 2: ['pad', 'first', 'second'] },
+});
+
+// barfield_war: "Why... damn it... it's medieval." The Great War between them. C minor at 88: the friends' tune in minor as a
+// canon, clarinet against bass clarinet a half bar apart, over agitated pizzicato.
+SCORE.cue('barfield_war', {
+  level: 1.35, key: 'C', mode: 'minor', bpm: 88, form: 'A', intensity: .65,
+  progression: 'i iv iiø V',
+  parts: [
+    { name: 'pad', inst: 'stringsSoft', role: 'pad', register: [50, 65], voices: 3, vel: .28 },
+    { name: 'pizz', inst: 'pizz', role: 'ostinato', register: [43, 60], figure: '1:.5 5 3 5 1 5 3 5', vel: .36 },
+    { name: 'first', inst: 'clarinet', role: 'melody', register: [55, 74], vel: .4, always: true, notes: '5:1 3:1 4:1 5:1 | 6:2 5:2 | 4:1 2:1 3:1 4:1 | #7,:2 2:2' },
+    { name: 'second', inst: 'bassClarinet', role: 'counter', register: [43, 62], vel: .42, notes: 'r:2 5:1 3:1 | 4:1 5:1 6:2 | 5:2 4:1 2:1 | 3:1 2:1 #7,:2' },
+  ],
+  layers: { 3: '*' },
+});
+
+// barfield_ages: chronological snobbery, the city of all the ages in fog ("Was it ever refuted... or did it merely die away?").
+// E dorian at 54 (the SFX.swell is D major): a stately chorale for strings and choir with a harp; at beat 5 the horn sounds the
+// first steps of the Approach theme, the first sign that the next move is near.
+SCORE.cue('barfield_ages', {
+  level: 1.32, key: 'E', mode: 'dorian', bpm: 54, form: 'A', intensity: .6, wet: 1.2,
+  progression: 'i VII IV i III VII IV:.5 v:.5 i',
+  parts: [
+    { name: 'strings', inst: 'stringsSoft', role: 'pad', register: [50, 69], voices: 4, vel: .32 },
+    { name: 'choir', inst: 'choirOo', role: 'pad', register: [52, 66], voices: 2, vel: .24 },
+    { name: 'low', inst: 'stringsSoft', role: 'bass', register: [31, 45], vel: .34 },
+    { name: 'harp', inst: 'harp', role: 'arp', register: [52, 79], rate: 4, pattern: 'converge', density: .7, vel: .28 },
+    { name: 'horn', inst: 'horn', role: 'melody', register: [47, 66], vel: .4, always: true, notes: '5,:1 1:1 2:1 3:1 | 4:3 3:1 | 2:4 | r:4 | r:4 | r:4 | r:4 | r:4' },
+  ],
+  layers: { 4: ['strings', 'choir', 'low', 'harp'], 5: ['strings', 'choir', 'low', 'horn'] },
+});
+
+// =====================================================================================================
+// ACT IV. Checkmate
+// =====================================================================================================
+
+// board: "My Adversary began to make His final moves." D minor at 60. The Approach theme in low horns, a pizzicato pluck for each
+// step; at beat 2 ("not the wave but the wave's imprint on the sand") the horns rest and the vibes leave the Joy theme in the sand;
+// at beat 3 (mate in a few moves) tremolo and timpani close in.
+SCORE.cue('board', {
+  level: 1.53, key: 'D', mode: 'minor', bpm: 60, form: 'AJ', intensity: .6,
+  progression: { A: 'i iv iiø VI', J: 'iadd9 v IV:2' },
+  parts: [
+    { name: 'pad', inst: 'stringsSoft', role: 'pad', register: [45, 62], voices: 3, vel: .3 },
+    { name: 'low', inst: 'stringsSoft', role: 'bass', register: [31, 43], vel: .34 },
+    { name: 'adv', inst: 'horn', role: 'melody', register: [45, 64], vel: .44, always: true, notes: { A: SBJ_APP_MIN } },
+    { name: 'step', inst: 'pizz', role: 'melody', register: [33, 52], vel: .36, always: true, expr: 'flat', notes: { A: SBJ_APP_MIN } },
+    { name: 'joy', inst: 'vibes', role: 'melody', register: [62, 81], vel: .36, always: true, notes: { J: "1:1 5:1 2':2.5 1':.5 | 7:2 5:2 | #6:4 | r:4" } },
+    { name: 'trem', inst: 'stringsTrem', role: 'pad', register: [50, 65], voices: 3, vel: .26, tone: .5 },
+    { name: 'timp', inst: 'timpani', role: 'perc', pattern: ['x...x...', 'x.......'], vel: .28 },
+  ],
+  layers: { 0: ['pad', 'low'], 1: ['pad', 'low', 'adv', 'step'], 2: ['pad', 'low', 'joy'], 3: { parts: ['pad', 'low', 'adv', 'step', 'trem', 'timp'], intensity: .75 } },
+});
+
+// board2: Chesterton's Everlasting Man, "the whole Christian outline of history... in a form that seemed to me to make sense"
+// (SFX.swell is D major); then "Rum thing. It almost looks as if it had really happened once." D major at 58: the Approach
+// theme turns major in the strings over harp; at beat 5 it is quieter, in wonder, on the alto flute over a humming choir.
+SCORE.cue('board2', {
+  level: 1.53, key: 'D', mode: 'major', bpm: 58, form: 'A', intensity: .65,
+  progression: SBJ_APP_MAJ_P,
+  parts: [
+    { name: 'pad', inst: 'stringsSoft', role: 'pad', register: [50, 69], voices: 4, vel: .32 },
+    { name: 'basses', inst: 'stringsSoft', role: 'bass', register: [31, 45], vel: .36 },
+    { name: 'harp', inst: 'harp', role: 'arp', register: [50, 84], rate: 8, pattern: 'up', density: .7, vel: .28 },
+    { name: 'theme', inst: 'strings', role: 'melody', register: [57, 74], vel: .4, always: true, notes: SBJ_APP_MAJ },
+    { name: 'hum', inst: 'choirMm', role: 'pad', register: [50, 64], voices: 3, vel: .26 },
+    { name: 'wonder', inst: 'altoFlute', role: 'melody', register: [62, 79], vel: .38, always: true, notes: SBJ_APP_MAJ },
+  ],
+  layers: { 4: ['pad', 'basses', 'harp', 'theme'], 5: ['hum', 'basses', 'wonder'] },
+});
+
+// bus: up Headington Hill on top of a bus; the armour (a lobster); "I could open the door or keep it shut"; "I chose to open";
+// the snowman beginning to melt. G major at 72: a riding harp; a stiff bass-clarinet figure for the armour; at beat 2 everything
+// stops but one held chord (the choice); at beat 3 it opens (SFX.swell is D major, the dominant); at beat 4 the thaw: drips on
+// celesta and pizzicato, and the Approach theme, warm now, on the alto flute.
+SCORE.cue('bus', {
+  level: 1.80, key: 'G', mode: 'major', bpm: 72, form: 'A', intensity: .6,
+  progression: 'I IV ii7 IV I/3 Vsus4:.5 V:.5 I I',
+  parts: [
+    { name: 'pad', inst: 'stringsSoft', role: 'pad', register: [50, 69], voices: 3, vel: .3 },
+    { name: 'ride', inst: 'harp', role: 'arp', register: [55, 81], rate: 8, pattern: 'updown', density: .65, vel: .28 },
+    { name: 'pbass', inst: 'pizz', role: 'bass', register: [36, 50], pattern: 'x...x...', vel: .38 },
+    { name: 'armour', inst: 'bassClarinet', role: 'ostinato', register: [40, 57], figure: '1:.5 r:.5 1:.5 r:.5 5,:.5 r:1.5', vel: .4 },
+    { name: 'held', inst: 'stringsSoft', role: 'drone', register: [43, 55], fifth: true, vel: .3 },
+    { name: 'bloom', inst: 'strings', role: 'pad', register: [55, 76], voices: 4, vel: .34 },
+    { name: 'low', inst: 'stringsSoft', role: 'bass', register: [31, 45], vel: .34 },
+    { name: 'drip', inst: 'celesta', role: 'chime', register: [74, 91], density: .35, rate: 4, vel: .2 },
+    { name: 'thaw', inst: 'altoFlute', role: 'melody', register: [62, 79], vel: .38, always: true, notes: SBJ_APP_MAJ },
+  ],
+  layers: { 0: ['pad', 'ride', 'pbass'], 1: ['pad', 'pbass', 'armour'], 2: ['held'], 3: ['pad', 'bloom', 'low', 'ride'], 4: ['pad', 'low', 'drip', 'thaw'] },
+});
+
+// bus2: "The fox had been dislodged from Hegelian Wood and was now running in the open... hounds barely a field behind."
+// A hunt in 6/8, D major (the SFX hunting horn sounds D and A): the Approach theme as a hunting call on horns, galloping pizzicato.
+SCORE.cue('bus2', {
+  level: 1.32, key: 'D', mode: 'major', bpm: 168, meter: 6, form: 'A', intensity: .7, rubato: .1, fadeIn: .6,
+  progression: 'I IV ii7 IV I Vsus4:.5 V:.5 I I',
+  parts: [
+    { name: 'gallop', inst: 'pizz', role: 'ostinato', register: [43, 62], figure: '1:1 r:1 5:1 8:1 r:1 5:1', vel: .38 },
+    { name: 'pad', inst: 'stringsSoft', role: 'pad', register: [50, 67], voices: 3, vel: .28 },
+    { name: 'call', inst: 'horn', role: 'melody', register: [50, 70], vel: .46, always: true, notes: '5,:2 1:1 2:2 3:1 | 4:5 3:1 | 2:2 3:1 4:2 5:1 | 6:5 5:1 | 4:2 3:1 2:2 1:1 | 2:5 5,:1 | 1:6 | r:6' },
+    { name: 'harp', inst: 'harp', role: 'arp', register: [62, 86], rate: 8, pattern: 'up', density: .45, vel: .24 },
+  ],
+  layers: { 5: '*' },
+});
+
+// magdalen: his room in Magdalen, "night after night... the steady, unrelenting approach of Him whom I so earnestly desired not
+// to meet". A minor at 50: a felt-piano tock like footsteps on the stair, a sub, and the Approach theme in the cello and low horn.
+SCORE.cue('magdalen', {
+  level: 1.82, key: 'A', mode: 'minor', bpm: 50, form: 'A', intensity: .55, rubato: .5,
+  progression: 'i iv iiø VI',
+  parts: [
+    { name: 'pad', inst: 'stringsSoft', role: 'pad', register: [45, 62], voices: 3, vel: .3 },
+    { name: 'deep', inst: 'sub', role: 'drone', register: [28, 40], vel: .3 },
+    { name: 'tock', inst: 'feltPiano', role: 'ostinato', register: [45, 60], figure: '1:1 5,:1 1:1 5,:1', vel: .28 },
+    { name: 'approach', inst: 'cello', role: 'melody', register: [45, 64], vel: .42, always: true, notes: SBJ_APP_MIN },
+    { name: 'horn', inst: 'horn', role: 'counter', register: [45, 60], vel: .3, from: 1 },
+  ],
+  layers: { 0: ['pad', 'deep', 'tock'], 1: ['pad', 'deep', 'tock', 'approach', 'horn'] },
+});
+
+// magdalen_knee: "I gave in, and admitted that God was God, and knelt and prayed: perhaps, that night, the most dejected and
+// reluctant convert in all England." D minor at 46 (the SFX bell is D). Intimate: humming choir, soft strings, a few felt notes.
+SCORE.cue('magdalen_knee', {
+  level: 1.68, key: 'D', mode: 'minor', bpm: 46, form: 'A', intensity: .45, rubato: .7, fadeIn: 1.8,
+  progression: 'i:2 VI:2 iv:2 i:2',
+  parts: [
+    { name: 'hum', inst: 'choirMm', role: 'pad', register: [50, 65], voices: 3, vel: .3 },
+    { name: 'pad', inst: 'stringsSoft', role: 'pad', register: [45, 62], voices: 3, vel: .26 },
+    { name: 'notes', inst: 'feltPiano', role: 'chime', register: [57, 74], density: .2, rate: 2, vel: .26 },
+  ],
+  layers: { 2: '*' },
+});
+
+// magdalen_gate: "that Love which will open the high gates to a prodigal who is brought in kicking"; "compelle intrare".
+// D major at 56: the Approach theme in horns, major and broad, over strings and harp; at beat 4 the choir and a soft organ join.
+SCORE.cue('magdalen_gate', {
+  level: 1.02, key: 'D', mode: 'major', bpm: 56, form: 'A', intensity: .7, wet: 1.2,
+  progression: SBJ_APP_MAJ_P,
+  parts: [
+    { name: 'strings', inst: 'strings', role: 'pad', register: [50, 72], voices: 4, vel: .34 },
+    { name: 'basses', inst: 'stringsSoft', role: 'bass', register: [31, 45], vel: .38 },
+    { name: 'harp', inst: 'harp', role: 'arp', register: [55, 84], rate: 8, pattern: 'up', density: .65, vel: .28 },
+    { name: 'horn', inst: 'horn', role: 'melody', register: [50, 69], vel: .48, always: true, notes: SBJ_APP_MAJ },
+    { name: 'choir', inst: 'choirOo', role: 'pad', register: [50, 67], voices: 3, vel: .28 },
+    { name: 'organ', inst: 'organ', role: 'pad', register: [45, 62], voices: 3, vel: .22 },
+  ],
+  layers: { 3: ['strings', 'basses', 'harp', 'horn'], 4: ['strings', 'basses', 'horn', 'choir', 'organ'] },
+});
+
+// magdalen_free: "The hardness of God is kinder than the softness of men, and His compulsion is our liberation." The birds go up
+// (the SFX wings ring A D E A). A major at 60: the Approach theme rises past where it used to stop, harp wings, glass halo.
+SCORE.cue('magdalen_free', {
+  level: 1.00, key: 'A', mode: 'major', bpm: 60, form: 'A', intensity: .8, fadeIn: .8, wet: 1.2,
+  progression: 'I IV ii7 IV I/3 V I I',
+  parts: [
+    { name: 'strings', inst: 'strings', role: 'pad', register: [52, 76], voices: 5, vel: .38 },
+    { name: 'basses', inst: 'stringsSoft', role: 'bass', register: [33, 45], vel: .4 },
+    { name: 'wings', inst: 'harp', role: 'arp', register: [57, 88], rate: 16, pattern: 'up', density: .6, vel: .28 },
+    { name: 'horn', inst: 'horn', role: 'melody', register: [52, 72], vel: .5, always: true, notes: "5,:1 1:1 2:1 3:1 | 4:3 3:1 | 2:1 3:1 4:1 5:1 | 6:2 7:1 1':1 | 2':2 1':2 | 7:1 6:1 5:2 | 1':4 | r:4" },
+    { name: 'halo', inst: 'glassHarmonica', role: 'pad', register: [76, 88], voices: 2, vel: .18 },
+  ],
+  layers: { 5: '*' },
+});
+
+// whipsnade: "I was driven to Whipsnade one sunny morning." The deck's first full colour. G major at 76: a fingerpicked guitar
+// and harp like the road going by, warm strings, and the nursery tune on the alto flute, home in its own key. At beat 4
+// ("passing signposts every few miles") the celesta drops the Joy theme by the roadside now and then, unresolved: a signpost.
+SCORE.cue('whipsnade', {
+  level: 1.53, key: 'G', mode: 'major', bpm: 76, form: 'AB', intensity: .65,
+  progression: { A: SBJ_NURSERY_P, B: 'IV:2 I/3:2 vi:2 ii7:1 V:1' },
+  parts: [
+    { name: 'pad', inst: 'stringsSoft', role: 'pad', register: [55, 72], voices: 4, vel: .3 },
+    { name: 'low', inst: 'stringsSoft', role: 'bass', register: [36, 50], vel: .34 },
+    { name: 'road', inst: 'guitar', role: 'arp', register: [47, 71], rate: 8, pattern: 'pedal', density: .8, vel: .34 },
+    { name: 'flute', inst: 'altoFlute', role: 'melody', register: [62, 81], vel: .42, notes: { A: SBJ_NURSERY } },
+    { name: 'post', inst: 'celesta', role: 'melody', register: [67, 86], vel: .28, always: true, notes: { A: SBJ_JOY + ' | r:4 | r:4 | r:4 | r:4' } },
+    { name: 'harp', inst: 'harp', role: 'arp', register: [67, 88], rate: 8, pattern: 'up', density: .4, vel: .22 },
+  ],
+  layers: { 0: ['pad', 'road'], 1: ['pad', 'low', 'road', 'flute'], 4: ['pad', 'low', 'road', 'harp', 'post'] },
+});
+
+// whipsnade_wood: "Wallaby Wood, with the birds singing overhead and the bluebells underfoot... almost Eden come again."
+// A lydian at 66: harp, a glass halo, celesta like birdsong high up, the alto flute singing a new, open line.
+SCORE.cue('whipsnade_wood', {
+  level: 1.51, key: 'A', mode: 'lydian', bpm: 66, form: 'A', intensity: .65, wet: 1.15,
+  progression: 'Imaj7:2 II:2 Imaj7:2 vi:1 II:1',
+  parts: [
+    { name: 'pad', inst: 'stringsSoft', role: 'pad', register: [52, 71], voices: 4, vel: .3 },
+    { name: 'low', inst: 'stringsSoft', role: 'bass', register: [33, 45], vel: .32 },
+    { name: 'harp', inst: 'harp', role: 'arp', register: [57, 86], rate: 8, pattern: 'updown', density: .7, vel: .28 },
+    { name: 'birds', inst: 'celesta', role: 'chime', register: [84, 96], density: .3, rate: 4, vel: .16 },
+    { name: 'flute', inst: 'altoFlute', role: 'melody', register: [64, 81], vel: .4, always: true, notes: "5:2 4:1 3:1 | 2:3 5:1 | 6:2 5:1 3:1 | 2:4 | 3:2 2:1 1:1 | 2:3 4:1 | 3:2 2:2 | 2:4" },
+  ],
+  layers: { 2: '*' },
+});
+
+// whipsnade_lost: "When we are lost in the woods the sight of a signpost is a great matter." The last tear (the SFX stab is
+// E B E G B). E dorian at 60, the Joy theme one last time as it first came, on alto flute and horn, unresolved.
+SCORE.cue('whipsnade_lost', {
+  level: 1.04, key: 'E', mode: 'dorian', bpm: 60, form: 'A', intensity: .75, fadeIn: .7, wet: 1.25,
+  progression: 'iadd9 III IV:2',
+  parts: [
+    { name: 'strings', inst: 'strings', role: 'pad', register: [52, 76], voices: 5, vel: .36 },
+    { name: 'low', inst: 'strings', role: 'bass', register: [28, 43], vel: .38, tone: .6 },
+    { name: 'joy', inst: 'horn', role: 'melody', register: [52, 72], vel: .46, always: true, notes: SBJ_JOY },
+    { name: 'flute', inst: 'altoFlute', role: 'melody', register: [64, 84], vel: .4, always: true, notes: SBJ_JOY },
+    { name: 'halo', inst: 'glassHarmonica', role: 'pad', register: [76, 88], voices: 2, vel: .18 },
+  ],
+  layers: { 3: '*' },
+});
+
+// whipsnade_end: "We would be at Jerusalem." D major at 60 (SFX.swell at +2 s is D major). Joy, given its leading tone, lands:
+// the horns play it home while the strings and choir carry the Approach theme beneath, the two themes in one chord at last.
+// Harp, timpani roll into the arrival. The only cue mixed to the arrival target.
+SCORE.cue('whipsnade_end', {
+  level: 1.08, key: 'D', mode: 'major', bpm: 64, form: 'A', intensity: 'swell', fadeIn: 1, wet: 1.2,
+  progression: 'I IVmaj7 Iadd9 IV I/3 Vsus4:.5 V:.5 I I',
+  parts: [
+    { name: 'strings', inst: 'strings', role: 'pad', register: [50, 79], voices: 5, vel: .38 },
+    { name: 'basses', inst: 'strings', role: 'bass', register: [26, 43], vel: .44 },
+    { name: 'choir', inst: 'choirOo', role: 'pad', register: [52, 69], voices: 4, vel: .28 },
+    { name: 'joy', inst: 'horn', role: 'melody', register: [57, 76], vel: .5, always: true, notes: SBJ_JOY_HOME + " | r:4 | 5:2 7:2 | 1':4 | r:4" },
+    { name: 'under', inst: 'stringsSoft', role: 'counter', register: [50, 66], vel: .36, always: true, notes: SBJ_APP_MAJ },
+    { name: 'harp', inst: 'harp', role: 'arp', register: [50, 88], rate: 8, pattern: 'updown', density: .8, vel: .3 },
+    { name: 'timp', inst: 'timpani', role: 'perc', pattern: ['........', 'r-------', 'x.......', '........', '........', 'r-------', 'x.......', '........'], vel: .28 },
+  ],
+  layers: { 5: '*' },
+});
 
 // ----- order.js -----
 // ===== order.js : the running order (written by tools/merge.mjs). Every scene named here is defined in a scenes-x.js file =====
